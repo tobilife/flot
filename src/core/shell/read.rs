@@ -1,16 +1,20 @@
 //! The reader loop: a command line, token by token.
 
-use std::collections::HashSet;
+mod scope;
+mod whole;
 
-use crate::core::reading::{merge, overflowed, told, Code, Command, Reading, Script, DEPTH};
+use crate::core::reading::{merge, told, Code, Command, Reading, Script, DEPTH};
 
 use super::lex::{is_word, tokens, Token};
-use super::paths::{joined, lexical, located, moved, output_of, program_of};
+use super::paths::{lexical, located, moved, output_of, program_of};
 use super::run::{changed, Input};
 use super::substitution::resolved;
-use super::tables::{runs_code, FETCHERS, KEYWORDS};
+use super::tables::KEYWORDS;
 use super::vars::Variables;
 use super::Origin;
+
+use scope::{here_at, Interrupted, Scope, FED};
+use whole::{finish, past_depth};
 
 /// Read `command`, code handed over as a string `depth` times, started as
 /// `origin` says. A script's text is read one deeper than the code that
@@ -20,61 +24,12 @@ pub fn read_at(command: &str, depth: usize, origin: &Origin) -> Reading {
     read_in(command, depth, &Variables::default(), origin)
 }
 
-/// The absolute directory commands run in, from `here`, where the line
-/// starts, past the `cd`s that led to `dirs`: `None` unless that is one
-/// directory this reader can name.
-fn here_at(here: Option<&str>, dirs: &[Option<String>]) -> Option<String> {
-    match dirs {
-        [Some(dir)] if dir.starts_with('/') => Some(lexical(dir)),
-        [Some(dir)] if !dir.starts_with('~') => Some(lexical(&joined(here?, dir))),
-        _ => None,
-    }
-}
-
-/// A command that a `<(..)` in it interrupts, read on once that closes.
-struct Interrupted {
-    words: Vec<String>,
-    redirected: Vec<String>,
-    input: Option<String>,
-    from: Option<String>,
-    piped: bool,
-    output: Option<String>,
-}
-
-/// What a `(` or `<(` opened: the directories and variables to go back to
-/// when it closes, and the command a `<(` interrupts.
-struct Scope {
-    dirs: Vec<Option<String>>,
-    vars: Variables,
-    outer: Option<Interrupted>,
-}
-
-/// The file a command reads what a `<(..)` prints from, as the shell
-/// names it.
-const FED: &str = "/dev/fd/63";
-
 /// Read `command`, `depth` strings deep, seeing the variables `vars` the
 /// code around it set, where `origin` says.
 pub(super) fn read_in(command: &str, depth: usize, vars: &Variables, origin: &Origin) -> Reading {
     let tokens = tokens(command, origin);
     if depth > DEPTH {
-        // The words of each simple command, split at every operator.
-        let mut simple: Vec<Vec<String>> = vec![Vec::new()];
-        for token in tokens {
-            match token {
-                Token::Word(word) => simple
-                    .last_mut()
-                    .expect("one at least")
-                    .push(resolved(word, DEPTH, vars, origin)),
-                _ => simple.push(Vec::new()),
-            }
-        }
-        let mut reading = Reading {
-            writes: simple.concat(),
-            ..Reading::default()
-        };
-        overflowed(&mut reading, &simple);
-        return reading;
+        return past_depth(tokens, vars, origin);
     }
     let mut reading = Reading::default();
     let mut vars = vars.clone();
@@ -328,28 +283,6 @@ pub(super) fn read_in(command: &str, depth: usize, vars: &Variables, origin: &Or
         place.dir = here_at(origin.dir.as_deref(), &dirs);
     }
 
-    let remote = commands.windows(2).find_map(|pair| {
-        let [(Some(first), end), (Some(second), _)] = pair else {
-            return None;
-        };
-        match end {
-            Some(Token::Pipe) if FETCHERS.contains(&first.as_str()) && runs_code(second) => {
-                Some(format!("{first} | {second}"))
-            }
-            Some(Token::Feeds) if runs_code(first) && FETCHERS.contains(&second.as_str()) => {
-                Some(format!("{first} <({second})"))
-            }
-            _ => None,
-        }
-    });
-    reading.remote_code = remote.or(nested_remote);
-    let mut seen = HashSet::new();
-    reading.writes.retain(|path| {
-        !path.is_empty() && path != "/dev/null" && path != "-" && seen.insert(path.clone())
-    });
-    let mut seen = HashSet::new();
-    reading
-        .named
-        .retain(|path| !path.is_empty() && seen.insert(path.clone()));
+    finish(&mut reading, &commands, nested_remote);
     reading
 }

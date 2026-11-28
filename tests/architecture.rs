@@ -419,10 +419,7 @@ const LONG: &[(&str, usize)] = &[
     ("src/core/shell/writers.rs", 631),
     ("src/service/audit.rs", 418),
     ("src/service/bundle.rs", 1393),
-    ("src/service/guard/git.rs", 623),
-    ("src/service/guard/judge.rs", 701),
-    ("src/service/guard/rules.rs", 751),
-    ("tests/architecture.rs", 503),
+    ("tests/architecture.rs", 500),
     ("tests/guard_corpus.rs", 364),
 ];
 

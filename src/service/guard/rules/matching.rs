@@ -160,8 +160,9 @@ impl Guard {
                 .map(|(_, part)| part)
                 .take(32)
                 .collect();
+            // No name is `.`, so a lone `.` names nothing either way.
             let parts = match parts.split_first() {
-                Some((&".", rest)) if !rest.is_empty() => rest.to_vec(),
+                Some((&".", rest)) => rest.to_vec(),
                 _ => parts,
             };
             let starts = if glued { parts.len() } else { 1 };
@@ -169,9 +170,14 @@ impl Guard {
                 if start > 0 && parts[start].is_empty() {
                     continue;
                 }
-                for end in (start + 1..=parts.len()).rev() {
-                    let name = parts[start..end].join("/");
-                    let table = if end == parts.len() { &exact } else { &inside };
+                let from = &parts[start..];
+                for length in (1..=from.len()).rev() {
+                    let name = from[..length].join("/");
+                    let table = if length == from.len() {
+                        &exact
+                    } else {
+                        &inside
+                    };
                     if let Some(path) = table.get(&name) {
                         if !changes && path.is_dir() && self.secret_reason(path).is_none() {
                             continue;

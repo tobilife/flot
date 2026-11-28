@@ -279,3 +279,6 @@ fn noted(secrets: &mut Vec<Guarded>, found: Option<Guarded>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

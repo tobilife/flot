@@ -223,33 +223,38 @@ impl Guard {
     }
 
     /// The guarded file that `path` (resolved) is another name of, by
-    /// device and inode.
-    #[cfg(unix)]
+    /// device and inode; where there are no inodes, none.
     fn hard_link(&self, path: &Path) -> Option<(String, String)> {
-        use std::os::unix::fs::MetadataExt;
-        let meta = std::fs::metadata(path).ok()?;
-        if !meta.is_file() || meta.nlink() < 2 {
-            return None;
+        #[cfg(not(unix))]
+        {
+            let _ = path;
+            None
         }
-        let mut files = Vec::new();
-        for place in self.places() {
-            if place.is_dir() {
-                files.extend(files_below(&place, GUARD_WALK_LIMIT));
-            } else {
-                files.push(place);
-            }
-        }
-        files.into_iter().find_map(|file| {
-            let other = std::fs::metadata(&file).ok()?;
-            if (other.dev(), other.ino()) != (meta.dev(), meta.ino()) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let meta = std::fs::metadata(path).ok()?;
+            if !meta.is_file() || meta.nlink() < 2 {
                 return None;
             }
-            self.rule(&file).or_else(|| self.rule(&resolve(&file)))
-        })
-    }
-
-    #[cfg(not(unix))]
-    fn hard_link(&self, _path: &Path) -> Option<(String, String)> {
-        None
+            let mut files = Vec::new();
+            for place in self.places() {
+                if place.is_dir() {
+                    files.extend(files_below(&place, GUARD_WALK_LIMIT));
+                } else {
+                    files.push(place);
+                }
+            }
+            files.into_iter().find_map(|file| {
+                let other = std::fs::metadata(&file).ok()?;
+                if (other.dev(), other.ino()) != (meta.dev(), meta.ino()) {
+                    return None;
+                }
+                self.rule(&file).or_else(|| self.rule(&resolve(&file)))
+            })
+        }
     }
 }
+
+#[cfg(test)]
+mod tests;

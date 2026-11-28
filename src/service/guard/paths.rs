@@ -2,7 +2,7 @@
 //! resolved through links, named below a base, and the harness files that
 //! decide whether proofs are checked.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// Whether this platform's file systems usually ignore case, so that
 /// `FLOT.TOML` is the flow file.
@@ -147,9 +147,17 @@ pub(super) fn on_disk(dir: &Path, pattern: &str) -> Vec<PathBuf> {
     if !pattern.contains(['*', '?', '[']) {
         return vec![dir.join(pattern)];
     }
+    // The root is no pattern: escaped, the `?` of a canonical Windows path
+    // as `\\?\C:\` would name another root.
+    let root: PathBuf = dir
+        .components()
+        .take_while(|part| matches!(part, Component::Prefix(_) | Component::RootDir))
+        .collect();
+    let rest = dir.strip_prefix(&root).unwrap_or(dir);
     let pattern = format!(
-        "{}/{pattern}",
-        glob::Pattern::escape(&dir.to_string_lossy())
+        "{}{}/{pattern}",
+        root.display(),
+        glob::Pattern::escape(&rest.to_string_lossy())
     );
     glob::glob_with(&pattern, proof_match())
         .map(|paths| paths.flatten().take(GUARD_WALK_LIMIT).collect())

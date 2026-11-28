@@ -37,17 +37,16 @@ fn git_operands<'a>(
 ) -> (Vec<&'a str>, Vec<&'a str>, Option<Vec<&'a str>>) {
     let mut operands = Vec::new();
     let mut options = Vec::new();
-    let mut at = 0;
-    while let Some(arg) = args.get(at) {
-        at += 1;
+    let mut words = args.iter();
+    while let Some(arg) = words.next() {
         if arg == "--" {
-            let paths = args[at..].iter().map(String::as_str).collect();
+            let paths = words.map(String::as_str).collect();
             return (operands, options, Some(paths));
         }
         if arg.starts_with('-') && arg.len() > 1 {
             options.push(arg.as_str());
             if valued.contains(&arg.as_str()) {
-                at += 1;
+                words.next();
             }
         } else {
             operands.push(arg.as_str());
@@ -74,24 +73,26 @@ pub(super) fn git_would_change(dir: &Path, args: &[String]) -> Option<Result<Vec
     // passed on; `-c` and the like are not, so a command line cannot
     // configure the git the guard runs.
     let mut place: Vec<String> = Vec::new();
-    let mut at = 0;
-    while let Some(arg) = args.get(at) {
+    let mut left = args;
+    while let Some((arg, after)) = left.split_first() {
         match arg.as_str() {
             "-C" | "--git-dir" | "--work-tree" => {
                 place.push(arg.clone());
-                place.extend(args.get(at + 1).cloned());
-                at += 2;
+                place.extend(after.first().cloned());
+                left = after.get(1..).unwrap_or_default();
             }
-            "-c" | "--namespace" | "--config-env" | "--super-prefix" => at += 2,
+            "-c" | "--namespace" | "--config-env" | "--super-prefix" => {
+                left = after.get(1..).unwrap_or_default()
+            }
             _ if arg.starts_with("--git-dir=") || arg.starts_with("--work-tree=") => {
                 place.push(arg.clone());
-                at += 1;
+                left = after;
             }
-            _ if arg.starts_with('-') => at += 1,
+            _ if arg.starts_with('-') => left = after,
             _ => break,
         }
     }
-    let (command, rest) = args.get(at..)?.split_first()?;
+    let (command, rest) = left.split_first()?;
     let ask = match command.as_str() {
         "stash" => stash_changes(rest)?,
         "reset" => reset_changes(rest)?,

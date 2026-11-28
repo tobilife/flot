@@ -114,3 +114,6 @@ impl Guard {
         found
     }
 }
+
+#[cfg(all(test, unix))]
+mod tests;

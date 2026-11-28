@@ -169,7 +169,9 @@ fn script_text(path: &Path) -> Result<Option<String>> {
     if bytes.contains(&0) {
         return Ok(None);
     }
-    file.take(SCRIPT_BYTES + 1 - bytes.len() as u64)
+    // Past what was read, at most the limit again: enough to tell a script
+    // larger than it.
+    file.take(SCRIPT_BYTES)
         .read_to_end(&mut bytes)
         .with_context(|| format!("cannot read {}", path.display()))?;
     if bytes.len() as u64 > SCRIPT_BYTES {

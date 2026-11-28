@@ -1,6 +1,8 @@
 //! What git is asked of a merge, a pick or a clean, and the files read
 //! from what git answers.
 
+use std::path::Path;
+
 use super::*;
 
 #[test]
@@ -32,4 +34,50 @@ fn a_merge_or_a_pick_changes_only_what_head_does_not_already_hold() {
         panic!("a clean is asked of git");
     };
     assert_eq!(asked, ["--dry-run", "-d", "-x", "-e", "keep", "--"]);
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let status = std::process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_GLOBAL", dir.join("no-global-gitconfig"))
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {args:?}");
+}
+
+#[test]
+fn the_options_before_a_git_command_choose_where_it_runs_or_are_passed_over() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().join("repo");
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::create_dir_all(&repo).unwrap();
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+    git(&repo, &["init", "-q", "-b", "main"]);
+    git(&repo, &["add", "-A"]);
+    git(&repo, &["commit", "-qm", "base"]);
+    std::fs::write(repo.join("a.txt"), "two\n").unwrap();
+    let changes = |dir: &Path, line: &str| {
+        let args: Vec<String> = line.split(' ').map(str::to_string).collect();
+        git_would_change(dir, &args).map(|changed| changed.map_err(|error| error.to_string()))
+    };
+    let stashed = changes(&repo, "stash").expect("a stash is asked of git");
+    assert!(!stashed.as_ref().unwrap().is_empty(), "{stashed:?}");
+    for line in ["-c core.pager=cat stash", "--no-pager stash"] {
+        assert_eq!(changes(&repo, line), Some(stashed.clone()), "{line}");
+    }
+    let repo = repo.to_string_lossy();
+    for line in [
+        format!("--git-dir={repo}/.git --work-tree={repo} stash"),
+        format!("--work-tree={repo} --git-dir={repo}/.git stash"),
+        format!("-C {repo} stash"),
+    ] {
+        assert_eq!(changes(&elsewhere, &line), Some(stashed.clone()), "{line}");
+    }
+    assert!(changes(&elsewhere, "stash").unwrap().is_err());
+    assert_eq!(changes(&elsewhere, "-C"), None);
 }

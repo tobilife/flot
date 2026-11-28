@@ -173,3 +173,6 @@ pub(super) fn am_changes(args: &[String]) -> Option<GitAsk> {
     ask.extend(operands.into_iter().map(str::to_string));
     Some(GitAsk::Apply(ask))
 }
+
+#[cfg(test)]
+mod tests;

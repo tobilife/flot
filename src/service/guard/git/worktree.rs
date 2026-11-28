@@ -93,20 +93,16 @@ pub(super) fn clean_changes(args: &[String]) -> Option<GitAsk> {
     // The options that choose what is removed stay; those that force or
     // ask go, and `--dry-run` takes their place.
     let mut ask = vec!["--dry-run".to_string()];
-    let mut at = 0;
-    while let Some(arg) = args.get(at) {
-        at += 1;
+    let mut words = args.iter();
+    while let Some(arg) = words.next() {
         match arg.as_str() {
             "--" => break,
             "-e" | "--exclude" => {
                 ask.push(arg.clone());
-                ask.extend(args.get(at).cloned());
-                at += 1;
+                ask.extend(words.next().cloned());
             }
-            "-d" | "-x" | "-X" => ask.push(arg.clone()),
-            _ if arg.starts_with("--exclude=") || arg.starts_with("-e") && arg.len() > 2 => {
-                ask.push(arg.clone())
-            }
+            // `-e` alone took the word after it above.
+            _ if arg.starts_with("--exclude=") || arg.starts_with("-e") => ask.push(arg.clone()),
             // Bundled short options, such as `-fdx`.
             _ if arg.starts_with('-') && !arg.starts_with("--") => {
                 for flag in arg[1..]
@@ -164,3 +160,6 @@ pub(super) fn apply_changes(args: &[String]) -> GitAsk {
     ask.extend(patches.into_iter().map(str::to_string));
     GitAsk::Apply(ask)
 }
+
+#[cfg(test)]
+mod tests;

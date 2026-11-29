@@ -1,0 +1,135 @@
+//! The gate end to end on a crate of its own, in a git repository of its
+//! own, with cargo-mutants as it is installed: the verdicts, the receipt
+//! and its check, and what of a change it judges.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use anyhow::Result;
+
+use super::{gate, Gated, Request};
+
+/// A weak test fails, the test that catches the mutants passes, and the
+/// receipt holds until the repository or it changes.
+mod verdicts;
+
+/// What of a change the gate judges: nothing, only comments, deletions,
+/// mutants that do not build, build files, renames, features.
+mod scope;
+
+/// The crate before the change: one function and its test.
+const BASE: &str = "pub fn add(a: u32, b: u32) -> u32 {
+    a + b
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn adds() {
+        assert_eq!(super::add(2, 3), 5);
+    }
+}
+";
+
+/// A crate in a repository whose `main` is [`BASE`], on a branch `work`,
+/// and a directory outside it for the policy, the key and the output.
+pub(super) struct Fixture {
+    repo: tempfile::TempDir,
+    outside: tempfile::TempDir,
+    made: AtomicU32,
+}
+
+impl Fixture {
+    /// The crate, its base also holding `files`.
+    pub(super) fn with(files: &[(&str, &str)]) -> Fixture {
+        let fixture = Fixture {
+            repo: tempfile::tempdir().unwrap(),
+            outside: tempfile::tempdir().unwrap(),
+            made: AtomicU32::new(0),
+        };
+        fixture.write(
+            "Cargo.toml",
+            "[package]\nname = \"gated\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[features]\nextra = []\n",
+        );
+        fixture.write("src/lib.rs", BASE);
+        fixture.write(".gitignore", "target\n");
+        for (path, text) in files {
+            fixture.write(path, text);
+        }
+        fixture.git(&["init", "-q", "-b", "main"]);
+        fixture.commit("base");
+        fixture.git(&["checkout", "-q", "-b", "work"]);
+        fixture
+    }
+
+    pub(super) fn new() -> Fixture {
+        Fixture::with(&[])
+    }
+
+    pub(super) fn root(&self) -> &Path {
+        self.repo.path()
+    }
+
+    pub(super) fn write(&self, path: &str, text: &str) {
+        let path = self.root().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    /// `src/lib.rs` with `before` replaced by `after`.
+    pub(super) fn edit(&self, before: &str, after: &str) {
+        let path = self.root().join("src/lib.rs");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(before), "{before:?} is not in {text}");
+        std::fs::write(path, text.replacen(before, after, 1)).unwrap();
+    }
+
+    /// Run git here, as a host with no git identity of its own.
+    pub(super) fn git(&self, args: &[&str]) -> String {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(self.root())
+            .env(
+                "GIT_CONFIG_GLOBAL",
+                self.outside.path().join("no-gitconfig"),
+            )
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "git {args:?}: {output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_string()
+    }
+
+    pub(super) fn commit(&self, message: &str) {
+        self.git(&["add", "-A"]);
+        self.git(&["commit", "-q", "--allow-empty", "-m", message]);
+    }
+
+    /// A path outside the repository, made for this test once.
+    pub(super) fn outside(&self, name: &str) -> PathBuf {
+        let made = self.made.fetch_add(1, Ordering::SeqCst);
+        self.outside.path().join(format!("{made}-{name}"))
+    }
+
+    /// A policy outside the repository, testing one mutant at a time.
+    pub(super) fn policy(&self, text: &str) -> PathBuf {
+        let path = self.outside("policy.toml");
+        std::fs::write(&path, format!("jobs = 1\n{text}")).unwrap();
+        path
+    }
+
+    /// The gate on HEAD since `main`, by `policy`, into a directory of its
+    /// own, signed with `key` when given.
+    pub(super) fn gate(&self, policy: &Path, key: Option<&Path>) -> Result<Gated> {
+        let out = self.outside("out");
+        gate(&Request {
+            root: self.root(),
+            base: "main",
+            policy,
+            out: &out,
+            key,
+        })
+    }
+}

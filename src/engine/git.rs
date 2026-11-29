@@ -12,6 +12,23 @@ use anyhow::{bail, Context, Result};
 
 use crate::core::fault;
 
+mod commits;
+
+/// `git diff` as flot reads it: by one algorithm in one form whatever git
+/// is configured to show, a rename as a deletion and an addition, paths
+/// relative to the root.
+const DIFF: [&str; 9] = [
+    "diff",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-renames",
+    "--histogram",
+    "--relative",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+];
+
 pub struct Git<'a> {
     root: &'a Path,
 }
@@ -183,19 +200,8 @@ impl<'a> Git<'a> {
         let index = std::path::absolute(index)
             .with_context(|| format!("cannot resolve {}", index.display()))?;
         self.index_with_untracked(&index)?;
-        let args = [
-            "diff",
-            "--no-color",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--no-renames",
-            "--histogram",
-            "--relative",
-            "--src-prefix=a/",
-            "--dst-prefix=b/",
-            commit,
-            "--",
-        ];
+        let mut args = DIFF.to_vec();
+        args.extend([commit, "--"]);
         let bytes = self.indexed(&index, &args, None)?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }

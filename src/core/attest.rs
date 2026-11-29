@@ -25,7 +25,8 @@ use crate::core::digest;
 pub use authorship::{assess, Authorship, SignerCheck};
 pub use handover::{check_handover, hand_over, Handover, HANDOVER_KIND};
 pub use signing::{
-    canonical_key, check, fingerprint, manifest_digest, parse_key, public_key_of, sign, KEY_PREFIX,
+    canonical_key, check, check_digest, fingerprint, manifest_digest, parse_key, public_key_of,
+    sign, sign_digest, KEY_PREFIX,
 };
 pub use vouching::{vouched, Endorsements, VouchedStep, Voucher};
 

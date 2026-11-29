@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, Context, Result};
 
 use crate::core::attest::{self, Attestation};
+use crate::core::gate::{Envelope, Receipt};
 use crate::core::receipt::RunManifest;
 use crate::store::HostSecret;
 
@@ -40,6 +41,11 @@ impl SigningKeyFile {
 
     pub fn sign(&self, manifest: &RunManifest) -> Attestation {
         attest::sign(&self.secret, manifest)
+    }
+
+    /// `receipt` signed with this key.
+    pub fn sign_gate(&self, receipt: Receipt) -> Envelope {
+        receipt.sign(&self.secret)
     }
 }
 

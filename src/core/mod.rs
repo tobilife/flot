@@ -6,6 +6,7 @@ pub mod compare;
 pub mod digest;
 pub mod fault;
 pub mod flow;
+pub mod gate;
 pub mod metrics;
 pub mod mutants;
 pub mod powershell;

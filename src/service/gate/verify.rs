@@ -1,0 +1,109 @@
+//! `flot gate verify`: whether a receipt is what the gate wrote of the
+//! repository as it is, by the policy given.
+
+use std::path::Path;
+
+use anyhow::{Context, Result};
+
+use crate::core::attest;
+use crate::core::digest;
+use crate::core::gate::{Envelope, SCHEMA};
+use crate::engine::git::Git;
+
+/// A receipt read, and each way it does not hold of the repository here.
+pub struct Checked {
+    pub envelope: Envelope,
+    /// The key that signed it, `None` when it says it is unsigned.
+    pub signer: Option<String>,
+    /// Each way it does not hold; none when it does.
+    pub refusals: Vec<String>,
+}
+
+/// Check the receipt at `path` against HEAD of the work tree at `root`
+/// and the policy at `policy`, and against `trust`, a key it must be
+/// signed by, when given.
+pub fn verify(root: &Path, path: &Path, policy: &Path, trust: Option<&str>) -> Result<Checked> {
+    let text = std::fs::read(path)
+        .with_context(|| format!("cannot read the receipt {}", path.display()))?;
+    let envelope: Envelope = serde_json::from_slice(&text)
+        .with_context(|| format!("{} is not a gate receipt", path.display()))?;
+    let receipt = &envelope.receipt;
+    let mut refusals = Vec::new();
+    if receipt.schema != SCHEMA {
+        refusals.push(format!("its schema is {}, not {SCHEMA}", receipt.schema));
+    }
+    let signer = match envelope.signer() {
+        Ok(signer) => signer.map(str::to_string),
+        Err(error) => {
+            refusals.push(error);
+            None
+        }
+    };
+    if let Some(trusted) = trust {
+        let trusted =
+            attest::canonical_key(trusted).map_err(|error| anyhow::anyhow!("--trust: {error}"))?;
+        match &signer {
+            Some(key) if *key == trusted => {}
+            Some(key) => refusals.push(format!(
+                "it is signed by {}, not by the key trusted, {}",
+                attest::fingerprint(key),
+                attest::fingerprint(&trusted)
+            )),
+            None => refusals.push(format!(
+                "it is not signed by the key trusted, {}",
+                attest::fingerprint(&trusted)
+            )),
+        }
+    }
+    let (_, policy_digest) = super::policy(policy)?;
+    let differs = |what: &str, judged: &str, here: &str| {
+        (judged != here).then(|| {
+            format!(
+                "{what} differs: the receipt judged {}, here it is {}",
+                digest::short(judged),
+                digest::short(here)
+            )
+        })
+    };
+    refusals.extend(differs(
+        "the policy",
+        &receipt.policy_digest,
+        &policy_digest,
+    ));
+
+    let git = Git::open(root)?;
+    if let Err(error) = git.committed_only() {
+        refusals.push(format!("{error:#}"));
+    }
+    let head = git.commit_of("HEAD")?;
+    refusals.extend(differs("HEAD", &receipt.head.commit, &head));
+    refusals.extend(differs(
+        "HEAD's tree",
+        &receipt.head.tree,
+        &git.tree_of(&head)?,
+    ));
+    match git
+        .commit_of(&receipt.base.commit)
+        .and_then(|base| git.merge_base(&base, &head))
+    {
+        Ok(merge_base) => {
+            refusals.extend(differs(
+                "where HEAD left the base",
+                &receipt.base.merge_base,
+                &merge_base,
+            ));
+            let raw = git.raw_between(&merge_base, &head)?;
+            refusals.extend(differs(
+                "the change",
+                &receipt.diff_digest,
+                &digest::bytes(&raw),
+            ));
+        }
+        Err(error) => refusals.push(format!("its base: {error:#}")),
+    }
+    Ok(Checked {
+        envelope,
+        signer,
+        refusals,
+    })
+}

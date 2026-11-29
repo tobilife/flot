@@ -1,0 +1,18 @@
+//! The gate: whether the tests of a commit catch the mutants cargo-mutants
+//! makes of what it changed since a base, by a policy the orchestrator
+//! owns, with a receipt that binds the verdict to the commits, tree, diff
+//! and policy. It shows how well the tests catch a change, not that the
+//! code is right.
+
+mod policy;
+mod receipt;
+mod scope;
+mod verdict;
+
+pub use policy::{parse as parse_policy, Policy, BUDGET_SECS};
+pub use receipt::{Base, Envelope, Head, Mutant, Receipt, Signature, Signed, Unsigned, SCHEMA};
+pub use scope::{hides_mutants, scope, Scope, Unproven};
+pub use verdict::{judge, Verdict};
+
+#[cfg(test)]
+mod tests;

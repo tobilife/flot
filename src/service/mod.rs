@@ -7,6 +7,7 @@ pub mod bundle;
 pub mod doctor;
 pub mod explain;
 pub mod flaky;
+pub mod gate;
 mod guard;
 mod init;
 pub mod keys;

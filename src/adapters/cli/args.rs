@@ -6,8 +6,10 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 
 mod actions;
+mod gate;
 
 pub(super) use actions::{KeyAction, Progress, TrustAction};
+pub(super) use gate::{GateAction, GateArgs};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -227,6 +229,9 @@ pub(super) enum Command {
         #[arg(long)]
         require_trusted: bool,
     },
+    /// Judge HEAD's change since a base by whether its tests catch the
+    /// mutants of it. Exits 0 PASS, 1 FAIL, 2 UNPROVEN, 3 ERROR.
+    Gate(GateArgs),
     /// Manage the host signing key.
     Key {
         #[command(subcommand)]

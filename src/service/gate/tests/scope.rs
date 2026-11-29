@@ -1,0 +1,174 @@
+//! What of a change the gate judges, and what it makes of a change nothing
+//! shows the tests catch: none, one only to comments, one that only
+//! deletes, one whose mutants do not build, build files, code hidden from
+//! the mutants, a rename, code behind a feature, and a tree or a place
+//! outside the commit.
+
+use crate::core::gate::Verdict;
+
+use super::Fixture;
+
+/// The verdict on HEAD by `policy`, and its reasons.
+fn judged(fixture: &Fixture, policy: &str) -> (Verdict, Vec<String>, crate::core::gate::Scope) {
+    let gated = fixture.gate(&fixture.policy(policy), None).unwrap();
+    let receipt = gated.envelope.receipt;
+    (receipt.verdict, receipt.reasons, receipt.scope)
+}
+
+#[test]
+fn a_change_with_nothing_to_mutate_is_unproven_and_says_why() {
+    let fixture = Fixture::new();
+    let (verdict, reasons, _) = judged(&fixture, "");
+    assert_eq!(
+        (verdict, reasons),
+        (
+            Verdict::Unproven,
+            vec!["no code changed since the base".into()]
+        )
+    );
+
+    // A comment, and a file that is not code.
+    fixture.edit("pub fn add", "/// The sum.\npub fn add");
+    fixture.write("README.md", "gated\n");
+    fixture.commit("docs");
+    let (verdict, reasons, scope) = judged(&fixture, "");
+    assert_eq!(verdict, Verdict::Unproven);
+    assert!(
+        reasons[0].starts_with("the change only moves code, or changes comments"),
+        "{reasons:?}"
+    );
+    assert_eq!(
+        (scope.left_out, scope.other),
+        (vec!["src/lib.rs".into()], vec!["README.md".into()])
+    );
+
+    // A deletion.
+    fixture.edit(
+        "/// The sum.\npub fn add(a: u32, b: u32) -> u32 {\n    a + b\n}\n",
+        "",
+    );
+    fixture.edit(
+        "    #[test]\n    fn adds() {\n        assert_eq!(super::add(2, 3), 5);\n    }\n",
+        "",
+    );
+    fixture.commit("no add");
+    let (verdict, reasons, scope) = judged(&fixture, "");
+    assert_eq!(verdict, Verdict::Unproven);
+    assert!(
+        reasons[0].starts_with("the change only deletes code"),
+        "{reasons:?}"
+    );
+    assert_eq!(scope.deleted, ["src/lib.rs"]);
+}
+
+#[test]
+fn a_change_none_of_whose_mutants_build_is_unproven() {
+    let fixture = Fixture::new();
+    fixture.edit(
+        "#[cfg(test)]",
+        "pub struct Thing(pub Box<u8>);\n\npub fn make() -> Thing {\n    Thing(Box::new(5))\n}\n\n#[cfg(test)]",
+    );
+    fixture.commit("make");
+    let (verdict, reasons, _) = judged(&fixture, "");
+    assert_eq!(
+        (verdict, reasons),
+        (
+            Verdict::Unproven,
+            vec!["none of the 1 mutants made of the change built, so none was tested".into()]
+        )
+    );
+}
+
+#[test]
+fn a_build_file_or_code_hidden_from_the_mutants_is_unproven_and_named() {
+    let fixture = Fixture::new();
+    fixture.write("build.rs", "fn main() {\n    let _ = 1 + 2;\n}\n");
+    fixture.edit(
+        "#[cfg(test)]",
+        "#[mutants::skip]\npub fn hidden(a: u32) -> u32 {\n    a * 2\n}\n\n#[cfg(test)]",
+    );
+    fixture.commit("a build script, and code it skips");
+    let (verdict, reasons, scope) = judged(&fixture, "");
+    assert_eq!(verdict, Verdict::Unproven, "{reasons:?}");
+    let named: Vec<(&str, &str)> = scope
+        .unproven
+        .iter()
+        .map(|u| (u.path.as_str(), &u.reason[..20]))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            ("build.rs", "the policy names it "),
+            ("src/lib.rs", "it has `#[mutants::s")
+        ]
+    );
+    assert_eq!(
+        reasons[0],
+        "2 changed files no mutant can prove: build.rs, src/lib.rs"
+    );
+}
+
+#[test]
+fn a_renamed_file_is_judged_at_its_new_path_and_code_behind_a_feature_is_built() {
+    let fixture = Fixture::with(&[("src/old.rs", "pub fn three() -> u32 {\n    3\n}\n\n#[test]\nfn is_three() {\n    assert_eq!(three(), 3);\n}\n")]);
+    std::fs::remove_file(fixture.root().join("src/old.rs")).unwrap();
+    fixture.write(
+        "src/new.rs",
+        "pub fn three() -> u32 {\n    3\n}\n\n#[test]\nfn is_three() {\n    assert_eq!(three(), 3);\n}\n\n#[cfg(feature = \"extra\")]\npub fn twice(a: u32) -> u32 {\n    a * 2\n}\n\n#[cfg(all(test, feature = \"extra\"))]\n#[test]\nfn doubles() {\n    assert_eq!(twice(3), 6);\n}\n",
+    );
+    fixture.edit("pub fn add", "pub mod new;\n\npub fn add");
+    fixture.commit("old.rs as new.rs, with twice");
+    let (verdict, reasons, scope) = judged(&fixture, "");
+    assert_eq!(verdict, Verdict::Pass, "{reasons:?}");
+    assert_eq!(scope.judged, ["src/lib.rs", "src/new.rs"]);
+    assert_eq!(scope.deleted, ["src/old.rs"]);
+    // Without the feature, nothing builds `twice`, and its mutants live.
+    let (verdict, reasons, _) = judged(&fixture, "all_features = false");
+    assert_eq!(verdict, Verdict::Fail, "{reasons:?}");
+}
+
+#[test]
+fn the_gate_keeps_what_it_reads_and_writes_outside_the_work() {
+    let fixture = Fixture::new();
+    let inside = fixture.root().join("policy.toml");
+    std::fs::write(&inside, "").unwrap();
+    let out = fixture.outside("out");
+    let error = |policy: &std::path::Path, out: &std::path::Path| {
+        let request = super::Request {
+            root: fixture.root(),
+            base: "main",
+            policy,
+            out,
+            key: None,
+        };
+        format!("{:#}", super::gate(&request).err().unwrap())
+    };
+    let said = error(&inside, &out);
+    assert!(
+        said.starts_with("the policy ") && said.contains("is inside the work tree"),
+        "{said}"
+    );
+    let policy = fixture.policy("");
+    let said = error(&policy, &fixture.root().join("target/gate"));
+    assert!(said.starts_with("the output directory "), "{said}");
+    std::fs::create_dir_all(&out).unwrap();
+    std::fs::write(out.join("x"), "").unwrap();
+    std::fs::remove_file(&inside).unwrap();
+    let said = error(&policy, &out);
+    assert!(
+        said.ends_with("is not empty; the gate writes into a directory of its own"),
+        "{said}"
+    );
+    let key = fixture.root().join("gate.key");
+    let request = super::Request {
+        root: fixture.root(),
+        base: "main",
+        policy: &policy,
+        out: &fixture.outside("fresh"),
+        key: Some(&key),
+    };
+    let said = format!("{:#}", super::gate(&request).err().unwrap());
+    assert!(said.starts_with("the signing key "), "{said}");
+    let gated = fixture.gate(&policy, None).unwrap();
+    assert_eq!(gated.envelope.receipt.verdict, Verdict::Unproven);
+}

@@ -1,0 +1,102 @@
+//! The gate's policy, what it makes of a change, its verdict, and its
+//! receipt.
+
+use super::*;
+
+/// What a change judges.
+mod judging;
+/// The receipt, signed or not.
+mod receipt;
+
+#[test]
+fn a_policy_left_empty_judges_rust_with_every_feature_and_reviews_build_files() {
+    let policy = parse_policy("").unwrap();
+    assert_eq!(policy.code, ["**/*.rs"]);
+    assert!(Policy::matches(&policy.review, "build.rs"));
+    assert!(Policy::matches(&policy.review, "crates/a/build.rs"));
+    assert!(Policy::matches(&policy.review, ".cargo/mutants.toml"));
+    assert!(Policy::matches(&policy.review, "rust-toolchain.toml"));
+    assert!(!Policy::matches(&policy.review, "src/build.rs.txt"));
+    assert!(Policy::matches(&policy.code, "lib.rs"));
+    assert!(Policy::matches(&policy.code, "src/a/b.rs"));
+    assert_eq!(policy.budget_secs, BUDGET_SECS);
+    assert_eq!(
+        policy.args(),
+        ["--no-config", "--all-features", "--cap-lints=true"]
+    );
+}
+
+#[test]
+fn a_policy_says_how_cargo_mutants_runs() {
+    let policy = parse_policy(
+        r#"
+code = ["src/**/*.rs"]
+exclude = ["src/gen/**"]
+exclude_re = ["tests::"]
+all_features = false
+features = ["a", "b"]
+cap_lints = false
+timeout_secs = 60
+build_timeout_secs = 120
+jobs = 2
+memory_mb = 1024
+allow_timeouts = true
+budget_secs = 600
+test_args = ["--", "--test-threads=4"]
+"#,
+    )
+    .unwrap();
+    assert_eq!(
+        policy.args(),
+        [
+            "--no-config",
+            "--exclude",
+            "src/gen/**",
+            "--exclude-re",
+            "tests::",
+            "--features",
+            "a,b",
+            "--timeout",
+            "60",
+            "--build-timeout",
+            "120",
+        ]
+    );
+    assert!(!Policy::matches(&policy.code, "build.rs"));
+    assert!(policy.allow_timeouts);
+    assert_eq!((policy.jobs, policy.memory_mb), (Some(2), Some(1024)));
+    assert_eq!(policy.budget_secs, 600);
+}
+
+#[test]
+fn a_policy_that_cannot_be_held_is_refused() {
+    for (text, said) in [
+        ("skip = true", "not a gate policy"),
+        ("code = []", "`code` is empty"),
+        ("code = [\"[\"]", "`[` is not a glob"),
+        ("features = [\"a\"]", "`features` and `all_features`"),
+        ("jobs = 0", "more than 0"),
+        ("memory_mb = 0", "more than 0"),
+        ("budget_secs = 0", "more than 0"),
+    ] {
+        let error = format!("{:#}", parse_policy(text).unwrap_err());
+        assert!(error.contains(said), "{text}: {error}");
+    }
+}
+
+#[test]
+fn each_verdict_has_an_exit_code_of_its_own() {
+    let codes: Vec<u8> = [
+        Verdict::Pass,
+        Verdict::Fail,
+        Verdict::Unproven,
+        Verdict::Error,
+    ]
+    .map(Verdict::exit_code)
+    .to_vec();
+    assert_eq!(codes, [0, 1, 2, 3]);
+    assert_eq!(
+        serde_json::to_string(&Verdict::Unproven).unwrap(),
+        "\"UNPROVEN\""
+    );
+}

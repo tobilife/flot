@@ -1,0 +1,230 @@
+//! What the gate reads of the repository and runs: the committed change
+//! since a base, and cargo-mutants on it, by the policy's arguments alone.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use anyhow::{bail, Context, Result};
+use serde::Deserialize;
+
+use crate::core::gate::Policy;
+use crate::core::mutants::{self, CargoMutant, Outcome};
+use crate::engine::exec::{self, Limits, StopSignal};
+use crate::engine::git::Git;
+
+/// The committed change the gate judges.
+pub struct Change {
+    pub head: String,
+    pub tree: String,
+    pub base: String,
+    pub merge_base: String,
+    /// The diff since the merge base, as git has it.
+    pub whole: String,
+    /// The diff as `git diff --raw` lists it, which the receipt binds.
+    pub raw: Vec<u8>,
+}
+
+/// The change HEAD made since where it left `base`, refused unless `root`
+/// is the top of a git work tree that holds only HEAD.
+pub fn change(root: &Path, base: &str) -> Result<Change> {
+    let git = Git::open(root)?;
+    let top = PathBuf::from(git.top()?);
+    let same = |path: &Path| std::fs::canonicalize(path).ok();
+    if same(&top).is_none() || same(&top) != same(root) {
+        bail!(
+            "the gate runs from the top of the work tree, {}",
+            top.display()
+        );
+    }
+    git.committed_only()?;
+    let head = git.commit_of("HEAD")?;
+    let base_commit = git.commit_of(base)?;
+    let merge_base = git.merge_base(&base_commit, &head)?;
+    Ok(Change {
+        tree: git.tree_of(&head)?,
+        whole: git.diff_between(&merge_base, &head)?,
+        raw: git.raw_between(&merge_base, &head)?,
+        head,
+        base: base_commit,
+        merge_base,
+    })
+}
+
+/// cargo-mutants' variables, which would change what it does past the
+/// policy, and cargo's for one build directory, which would make the
+/// mutants tested at once build over each other.
+const ITS_VARIABLES: &str = "unset CARGO_MUTANTS_JOBS CARGO_MUTANTS_MINIMUM_TEST_TIMEOUT CARGO_MUTANTS_OUTPUT CARGO_MUTANTS_TRACE_LEVEL CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR";
+
+/// `text` as one word to `sh`.
+fn quoted(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "'\\''"))
+}
+
+/// `cargo mutants` with `args`, as `sh` runs it.
+fn command(args: &[String]) -> String {
+    let args: Vec<String> = args.iter().map(|arg| quoted(arg)).collect();
+    format!("{ITS_VARIABLES}\ncargo mutants {}", args.join(" "))
+}
+
+/// Builds without debug info: about a seventh faster, the same outcomes,
+/// unless the environment says otherwise.
+fn environment() -> BTreeMap<String, String> {
+    ["CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG"]
+        .into_iter()
+        .filter(|key| std::env::var_os(key).is_none())
+        .map(|key| (key.to_string(), "0".to_string()))
+        .collect()
+}
+
+/// What `args` print, refused when cargo-mutants fails.
+fn printed(root: &Path, args: &[String], timeout: Duration) -> Result<Vec<u8>> {
+    let limits = Limits {
+        timeout,
+        max_output_bytes: 256 << 20,
+        memory: None,
+    };
+    let ran = exec::run_confined(
+        &command(args),
+        root,
+        &environment(),
+        limits,
+        &StopSignal::default(),
+        None,
+        None,
+    )?;
+    if !ran.succeeded() {
+        bail!(
+            "`cargo mutants {}` {}: {}",
+            args.join(" "),
+            match (ran.timed_out, ran.exit_code) {
+                (true, _) => "ran past the gate's budget".to_string(),
+                (false, Some(code)) => format!("exited {code}"),
+                (false, None) => "was stopped".to_string(),
+            },
+            String::from_utf8_lossy(&ran.stderr).trim()
+        );
+    }
+    Ok(ran.stdout)
+}
+
+/// cargo-mutants' name and version, as `cargo-mutants 27.1.0`.
+pub fn engine(root: &Path) -> Result<String> {
+    let printed = printed(root, &["--version".into()], Duration::from_secs(60)).context(
+        "cannot run cargo-mutants; install it with `cargo install --locked cargo-mutants`",
+    )?;
+    Ok(String::from_utf8_lossy(&printed).trim().to_string())
+}
+
+/// The files cargo-mutants mutates, by the policy.
+pub fn visited(root: &Path, policy: &Policy, timeout: Duration) -> Result<BTreeSet<String>> {
+    #[derive(Deserialize)]
+    struct File {
+        path: String,
+    }
+    let mut args = policy.args();
+    args.extend(["--list-files".into(), "--json".into()]);
+    let files: Vec<File> = serde_json::from_slice(&printed(root, &args, timeout)?)
+        .context("cargo-mutants listed its files in a form flot does not read")?;
+    Ok(files.into_iter().map(|file| file.path).collect())
+}
+
+/// A mutant cargo-mutants would test, and the change it makes.
+#[derive(Deserialize)]
+pub struct Listed {
+    #[serde(flatten)]
+    pub mutant: CargoMutant,
+    pub diff: String,
+}
+
+/// The mutants of `changes`, a diff, cargo-mutants would test by the
+/// policy.
+pub fn listed(
+    root: &Path,
+    policy: &Policy,
+    changes: &Path,
+    timeout: Duration,
+) -> Result<Vec<Listed>> {
+    let mut args = policy.args();
+    args.extend([
+        "--in-diff".into(),
+        changes.to_string_lossy().into_owned(),
+        "--list".into(),
+        "--json".into(),
+        "--diff".into(),
+    ]);
+    serde_json::from_slice(&printed(root, &args, timeout)?)
+        .context("cargo-mutants listed its mutants in a form flot does not read")
+}
+
+/// How cargo-mutants tests the mutants.
+pub struct Run<'a> {
+    pub policy: &'a Policy,
+    /// The diff whose mutants it tests.
+    pub changes: &'a Path,
+    /// Where it writes `mutants.out`, and its log.
+    pub out: &'a Path,
+    pub jobs: usize,
+    /// The bytes each process may hold, on Linux.
+    pub memory: u64,
+    pub timeout: Duration,
+}
+
+/// What testing each mutant came to.
+pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
+    let mut args = run.policy.args();
+    args.extend([
+        "--in-diff".into(),
+        run.changes.to_string_lossy().into_owned(),
+        "--jobs".into(),
+        run.jobs.to_string(),
+        "--output".into(),
+        run.out.to_string_lossy().into_owned(),
+    ]);
+    if !run.policy.test_args.is_empty() {
+        args.push("--".into());
+        args.extend(run.policy.test_args.iter().cloned());
+    }
+    let log = run.out.join("cargo-mutants.log");
+    let script = format!(
+        "{} > {} 2>&1",
+        command(&args),
+        quoted(&log.to_string_lossy())
+    );
+    let limits = Limits {
+        timeout: run.timeout,
+        max_output_bytes: 1 << 20,
+        memory: Some(run.memory),
+    };
+    let ran = exec::run_confined(
+        &script,
+        root,
+        &environment(),
+        limits,
+        &StopSignal::default(),
+        None,
+        None,
+    )?;
+    let said = || {
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        let tail: Vec<&str> = text.lines().rev().take(20).collect();
+        tail.into_iter().rev().collect::<Vec<_>>().join("\n")
+    };
+    if ran.timed_out {
+        bail!("cargo-mutants ran past the gate's budget; {}", said());
+    }
+    let dir = run.out.join("mutants.out");
+    let report = std::fs::read(dir.join("outcomes.json"))
+        .with_context(|| format!("cargo-mutants wrote no outcomes: {}", said()))?;
+    let planned = std::fs::read(dir.join("mutants.json"))
+        .with_context(|| format!("cargo-mutants wrote no list of mutants: {}", said()))?;
+    let value = serde_json::from_slice(&report).context("cargo-mutants' outcomes are not JSON")?;
+    // Only a log inside the output is read.
+    let read_log = |path: &str| {
+        let inside = Path::new(path)
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)));
+        inside.then(|| std::fs::read(dir.join(path)).ok()).flatten()
+    };
+    mutants::outcomes(value, &planned, &read_log)
+}

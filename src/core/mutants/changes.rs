@@ -58,12 +58,35 @@ pub fn changes(diff: &str) -> Result<String> {
     Ok(out)
 }
 
-/// The paths `diff` changes: each file's new path, or its old one where it
-/// deletes the file.
-pub fn changed_paths(diff: &str) -> Result<Vec<String>> {
+/// A file a diff changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Changed {
+    /// Its new path, or its old one where the diff deletes it.
+    pub path: String,
+    /// Whether the diff deletes it.
+    pub deleted: bool,
+    /// How many lines the diff adds to it.
+    pub added: usize,
+}
+
+/// The files `diff` changes, in its order.
+pub fn files(diff: &str) -> Result<Vec<Changed>> {
     Ok(parse(diff)?
         .iter()
-        .filter_map(|patch| patch.path().map(str::to_string))
+        .filter_map(|patch| {
+            Some(Changed {
+                path: patch.path()?.to_string(),
+                deleted: patch.header.iter().any(|line| {
+                    line.starts_with("deleted file mode") || line.trim_end() == "+++ /dev/null"
+                }),
+                added: patch
+                    .hunks
+                    .iter()
+                    .flat_map(|hunk| &hunk.lines)
+                    .filter(|line| line.starts_with('+'))
+                    .count(),
+            })
+        })
         .collect())
 }
 

@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use anyhow::{bail, Context, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::place::{span, Location};
 use super::{Report, Survivor};
@@ -23,6 +23,9 @@ struct CargoOutcome {
     /// Its log, relative to the report's directory.
     #[serde(default)]
     log_path: Option<String>,
+    /// The mutation as a diff, relative to the report's directory.
+    #[serde(default)]
+    diff_path: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -31,31 +34,73 @@ enum CargoScenario {
     Mutant(CargoMutant),
 }
 
-#[derive(Deserialize)]
-struct CargoMutant {
-    name: String,
-    file: String,
+/// A mutant as cargo-mutants names and places it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct CargoMutant {
+    /// Its description, led by where it is: `src/a.rs:1:6: replace ...`.
+    pub name: String,
+    /// The mutated file, relative to where cargo-mutants ran.
+    pub file: String,
     span: Location,
 }
 
-pub(super) fn cargo_mutants(
+impl CargoMutant {
+    /// The line it starts on.
+    pub fn line(&self) -> u32 {
+        self.span.start.line
+    }
+
+    /// What it does: its description without its place.
+    pub fn mutation(&self) -> &str {
+        let place = format!(
+            "{}:{}:{}: ",
+            self.file, self.span.start.line, self.span.start.column
+        );
+        self.name.strip_prefix(&place).unwrap_or(&self.name)
+    }
+}
+
+/// What testing a mutant came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tested {
+    /// A test failed on it.
+    Caught,
+    /// Every test passed on it: no test tells it from the code.
+    Missed,
+    /// Its tests ran past their time: none told it apart, one did not end.
+    Timeout,
+    /// Its tests ran out of the memory a process may hold: an allocation
+    /// that failed caught it, no assertion did.
+    OutOfMemory,
+    /// It did not build, so it was not tested.
+    Unviable,
+}
+
+/// One mutant cargo-mutants tested, and what that came to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Outcome {
+    pub mutant: CargoMutant,
+    pub tested: Tested,
+    /// The mutation as a diff, relative to the report's directory.
+    pub diff_path: Option<String>,
+}
+
+/// What cargo-mutants' `outcomes.json`, `value`, says of each mutant the
+/// `mutants.json` beside it, `planned`, lists: refused when the tests
+/// failed unmutated, or a mutant planned was never tested. `log` reads a
+/// log the outcomes name, relative to their directory.
+pub fn outcomes(
     value: serde_json::Value,
     planned: &[u8],
-    source: &dyn Fn(&str) -> Option<String>,
     log: &dyn Fn(&str) -> Option<Vec<u8>>,
-) -> Result<Report> {
+) -> Result<Vec<Outcome>> {
     let outcomes: CargoOutcomes =
         serde_json::from_value(value).context("cargo-mutants' outcomes.json is malformed")?;
     let planned: Vec<CargoMutant> =
         serde_json::from_slice(planned).context("cargo-mutants' mutants.json is malformed")?;
     let mut tested = BTreeSet::new();
-    let mut tally = Report {
-        caught: 0,
-        untested: 0,
-        survived: Vec::new(),
-        timed_out: Vec::new(),
-        out_of_memory: Vec::new(),
-    };
+    let mut found = Vec::new();
     for outcome in outcomes.outcomes {
         let mutant = match outcome.scenario {
             CargoScenario::Baseline if outcome.summary == "Success" => continue,
@@ -64,8 +109,8 @@ pub(super) fn cargo_mutants(
             }
             CargoScenario::Mutant(mutant) => mutant,
         };
-        match outcome.summary.as_str() {
-            "Timeout" => tally.timed_out.push(named(&mutant, source)?),
+        let result = match outcome.summary.as_str() {
+            "Timeout" => Tested::Timeout,
             // Past the memory a process may hold, a test fails as an
             // assertion would: told apart by what it printed.
             "CaughtMutant"
@@ -75,14 +120,19 @@ pub(super) fn cargo_mutants(
                     .and_then(log)
                     .is_some_and(|log| ran_out_of_memory(&log)) =>
             {
-                tally.out_of_memory.push(named(&mutant, source)?)
+                Tested::OutOfMemory
             }
-            "CaughtMutant" => tally.caught += 1,
-            "Unviable" => tally.untested += 1,
-            "MissedMutant" => tally.survived.push(named(&mutant, source)?),
+            "CaughtMutant" => Tested::Caught,
+            "Unviable" => Tested::Unviable,
+            "MissedMutant" => Tested::Missed,
             other => bail!("{} has the unknown outcome `{other}`", mutant.name),
-        }
-        tested.insert(mutant.name);
+        };
+        tested.insert(mutant.name.clone());
+        found.push(Outcome {
+            mutant,
+            tested: result,
+            diff_path: outcome.diff_path,
+        });
     }
     if let Some(untested) = planned.iter().find(|mutant| !tested.contains(&mutant.name)) {
         let more = planned
@@ -99,6 +149,31 @@ pub(super) fn cargo_mutants(
                 format!(", nor {more} more")
             }
         );
+    }
+    Ok(found)
+}
+
+pub(super) fn cargo_mutants(
+    value: serde_json::Value,
+    planned: &[u8],
+    source: &dyn Fn(&str) -> Option<String>,
+    log: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> Result<Report> {
+    let mut tally = Report {
+        caught: 0,
+        untested: 0,
+        survived: Vec::new(),
+        timed_out: Vec::new(),
+        out_of_memory: Vec::new(),
+    };
+    for outcome in outcomes(value, planned, log)? {
+        match outcome.tested {
+            Tested::Caught => tally.caught += 1,
+            Tested::Unviable => tally.untested += 1,
+            Tested::Missed => tally.survived.push(named(&outcome.mutant, source)?),
+            Tested::Timeout => tally.timed_out.push(named(&outcome.mutant, source)?),
+            Tested::OutOfMemory => tally.out_of_memory.push(named(&outcome.mutant, source)?),
+        }
     }
     tally.survived.sort();
     tally.timed_out.sort();
@@ -122,16 +197,8 @@ fn named(mutant: &CargoMutant, source: &dyn Fn(&str) -> Option<String>) -> Resul
     )
     .with_context(|| format!("{} is placed outside {}", mutant.name, mutant.file))?;
     // The name leads with where the mutant is, which other code moves.
-    let place = format!(
-        "{}:{}:{}: ",
-        mutant.file, location.start.line, location.start.column
-    );
     Ok(Survivor {
-        mutation: mutant
-            .name
-            .strip_prefix(&place)
-            .unwrap_or(&mutant.name)
-            .to_string(),
+        mutation: mutant.mutation().to_string(),
         file: mutant.file.clone(),
         code: digest::bytes(code.as_bytes()),
         line: location.start.line,

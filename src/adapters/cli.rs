@@ -5,6 +5,9 @@
 //! completed with unverified claims or ran only some of the flow's steps,
 //! `3` the request itself was invalid, `4`
 //! the environment failed (IO, permissions, a busy store; retrying can help).
+//! `flot gate` exits as its verdict: `0` PASS, `1` FAIL, `2` UNPROVEN, `3`
+//! ERROR; `flot gate verify` as the receipt's verdict, or `4` when the
+//! receipt does not hold.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -38,6 +41,7 @@ macro_rules! say {
 }
 
 mod args;
+mod gate;
 mod hook;
 mod inspect;
 mod progress;
@@ -98,6 +102,9 @@ pub fn main(serve_mcp: fn(&Workspace) -> Result<()>) -> ExitCode {
         }
     };
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    if let Command::Gate(args) = &cli.command {
+        return gate::main(args, cli.json, &cwd);
+    }
     let workspace = match &cli.command {
         Command::Init { .. } => Ok(Workspace::for_init(&cwd, cli.file.as_deref())),
         _ => Workspace::locate(&cwd, cli.file.as_deref()),
@@ -141,6 +148,7 @@ fn dispatch(
         | Command::Import { .. }
         | Command::Key { .. }
         | Command::Trust { .. } => share::dispatch(cli, workspace),
+        Command::Gate(_) => unreachable!("`flot gate` needs no flow, so runs before one is found"),
     }
 }
 

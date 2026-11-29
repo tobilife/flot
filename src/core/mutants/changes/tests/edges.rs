@@ -169,8 +169,18 @@ fn each_file_a_diff_changes_is_named_with_lines_or_without() {
         "diff --git a/odd b/even\n",
         "index 1111111..2222222 100644\n",
     );
+    let changed = |path: &str, deleted, added| Changed {
+        path: path.into(),
+        deleted,
+        added,
+    };
     assert_eq!(
-        changed_paths(diff).unwrap(),
-        ["src/a.rs", "gone.rs", "logo.png", "a b/c"]
+        files(diff).unwrap(),
+        [
+            changed("src/a.rs", false, 1),
+            changed("gone.rs", true, 0),
+            changed("logo.png", false, 0),
+            changed("a b/c", false, 0),
+        ]
     );
 }

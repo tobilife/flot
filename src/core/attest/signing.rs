@@ -17,8 +17,35 @@ pub fn manifest_digest(manifest: &RunManifest) -> String {
     digest::canonical(manifest)
 }
 
-fn statement(manifest_digest: &str) -> Vec<u8> {
-    format!("{DOMAIN}\n{manifest_digest}").into_bytes()
+fn statement(domain: &str, digest: &str) -> Vec<u8> {
+    format!("{domain}\n{digest}").into_bytes()
+}
+
+/// The key of `secret` and its signature over `digest`, for `domain`,
+/// which separates what is signed from every other use of the key.
+pub fn sign_digest(secret: &[u8; 32], domain: &str, digest: &str) -> (String, String) {
+    let signing_key = SigningKey::from_bytes(secret);
+    let signature = signing_key.sign(&statement(domain, digest));
+    (
+        format_key(&signing_key.verifying_key()),
+        hex::encode(signature.to_bytes()),
+    )
+}
+
+/// Check that `key` signed `digest` for `domain` with `signature`.
+pub fn check_digest(
+    key: &str,
+    domain: &str,
+    digest: &str,
+    signature: &str,
+) -> Result<(), AttestError> {
+    let key = parse_key(key)?;
+    let bytes: [u8; 64] = hex::decode(signature)
+        .map_err(|_| AttestError::MalformedSignature)?
+        .try_into()
+        .map_err(|_| AttestError::MalformedSignature)?;
+    key.verify_strict(&statement(domain, digest), &Signature::from_bytes(&bytes))
+        .map_err(|_| AttestError::BadSignature)
 }
 
 pub fn public_key_of(secret: &[u8; 32]) -> String {
@@ -52,19 +79,18 @@ pub fn canonical_key(text: &str) -> Result<String, AttestError> {
 }
 
 pub fn sign(secret: &[u8; 32], manifest: &RunManifest) -> Attestation {
-    let signing_key = SigningKey::from_bytes(secret);
     let manifest_digest = manifest_digest(manifest);
-    let signature = signing_key.sign(&statement(&manifest_digest));
+    let (key, signature) = sign_digest(secret, DOMAIN, &manifest_digest);
     Attestation {
-        key: format_key(&signing_key.verifying_key()),
+        key,
         manifest_digest,
-        signature: hex::encode(signature.to_bytes()),
+        signature,
     }
 }
 
 /// Check an attestation against the run it claims to cover.
 pub fn check(attestation: &Attestation, manifest: &RunManifest) -> Result<(), AttestError> {
-    let key = parse_key(&attestation.key)?;
+    parse_key(&attestation.key)?;
     let actual = manifest_digest(manifest);
     if attestation.manifest_digest != actual {
         return Err(AttestError::ManifestChanged {
@@ -72,12 +98,7 @@ pub fn check(attestation: &Attestation, manifest: &RunManifest) -> Result<(), At
             actual,
         });
     }
-    let bytes: [u8; 64] = hex::decode(&attestation.signature)
-        .map_err(|_| AttestError::MalformedSignature)?
-        .try_into()
-        .map_err(|_| AttestError::MalformedSignature)?;
-    key.verify_strict(&statement(&actual), &Signature::from_bytes(&bytes))
-        .map_err(|_| AttestError::BadSignature)
+    check_digest(&attestation.key, DOMAIN, &actual, &attestation.signature)
 }
 
 /// A short, stable label for a key, for display only.

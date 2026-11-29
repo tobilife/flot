@@ -11,13 +11,13 @@ use crate::core::flow::{Mutants, ResolvedBudget, Step};
 use crate::core::metrics::Metrics;
 use crate::core::mutants;
 use crate::core::receipt::FileDigest;
+use crate::engine::capacity;
 use crate::engine::claims::{Judged, Mutation};
 use crate::engine::exec;
 use crate::engine::git::Git;
 use crate::engine::keying::{self, Facts};
 use crate::engine::runner::{RunOptions, Runner};
 
-mod capacity;
 mod estimate;
 
 use super::scratch::Scratch;
@@ -67,8 +67,11 @@ impl Runner<'_> {
                 let changes = scratch.path.join("changes.diff");
                 let whole =
                     Git::open(&self.root)?.diff_since(commit, &scratch.path.join("index"))?;
-                let changed = mutants::changed_paths(&whole)
-                    .context("cannot read what git says changed since the proofs' commit")?;
+                let changed: Vec<String> = mutants::files(&whole)
+                    .context("cannot read what git says changed since the proofs' commit")?
+                    .into_iter()
+                    .map(|file| file.path)
+                    .collect();
                 if !reads_any(step, &changed) {
                     return Ok((
                         Mutation::Unchanged {

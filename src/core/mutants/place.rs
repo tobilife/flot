@@ -34,13 +34,13 @@ pub(super) fn span(text: &str, start: (u32, u32), end: (u32, u32)) -> Option<Str
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(super) struct Position {
     pub(super) line: u32,
     pub(super) column: u32,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(super) struct Location {
     pub(super) start: Position,
     pub(super) end: Position,

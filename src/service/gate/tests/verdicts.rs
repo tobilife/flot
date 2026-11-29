@@ -89,6 +89,16 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
         .iter()
         .all(|m| m.result == Tested::Caught && m.diff.is_none()));
     assert_eq!(receipt.jobs, 1);
+    assert_eq!(
+        receipt.head.tree,
+        fixture.git(&["rev-parse", "HEAD^{tree}"])
+    );
+
+    // The tests the policy runs are the ones that judge it.
+    let skipping = fixture.policy("test_args = [\"--\", \"--skip\", \"an_adult_is_one\"]");
+    let skipped = fixture.gate(&skipping, None).unwrap().envelope.receipt;
+    assert_eq!(skipped.verdict, Verdict::Fail, "{skipped:#?}");
+    assert_eq!(skipped.reasons, ["3 of 3 mutants no test catches"]);
 
     // Checked here as it is: it holds, signed by the key trusted.
     let check = |path: &std::path::Path, policy: &std::path::Path, trust: Option<&str>| {

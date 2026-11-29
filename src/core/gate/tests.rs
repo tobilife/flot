@@ -19,6 +19,8 @@ fn a_policy_left_empty_judges_rust_with_every_feature_and_reviews_build_files() 
     assert!(!Policy::matches(&policy.review, "src/build.rs.txt"));
     assert!(Policy::matches(&policy.code, "lib.rs"));
     assert!(Policy::matches(&policy.code, "src/a/b.rs"));
+    // A `*` stays within one directory.
+    assert!(!Policy::matches(&["src/*.rs".into()], "src/a/b.rs"));
     assert_eq!(policy.budget_secs, BUDGET_SECS);
     assert_eq!(
         policy.args(),

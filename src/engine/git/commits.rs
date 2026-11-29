@@ -104,3 +104,6 @@ impl Git<'_> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

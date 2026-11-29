@@ -68,26 +68,31 @@ fn command(args: &[String]) -> String {
 }
 
 /// Builds without debug info: about a seventh faster, the same outcomes,
-/// unless the environment says otherwise.
-fn environment() -> BTreeMap<String, String> {
+/// unless the environment, which `set` says a variable is set in, says
+/// otherwise.
+fn environment(set: impl Fn(&str) -> bool) -> BTreeMap<String, String> {
     ["CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG"]
         .into_iter()
-        .filter(|key| std::env::var_os(key).is_none())
+        .filter(|key| !set(key))
         .map(|key| (key.to_string(), "0".to_string()))
         .collect()
 }
+
+/// The most cargo-mutants may print to the gate; testing, it prints to its
+/// log instead.
+const PRINTED: usize = 256 << 20;
 
 /// What `args` print, refused when cargo-mutants fails.
 fn printed(root: &Path, args: &[String], timeout: Duration) -> Result<Vec<u8>> {
     let limits = Limits {
         timeout,
-        max_output_bytes: 256 << 20,
+        max_output_bytes: PRINTED,
         memory: None,
     };
     let ran = exec::run_confined(
         &command(args),
         root,
-        &environment(),
+        &environment(|key| std::env::var_os(key).is_some()),
         limits,
         &StopSignal::default(),
         None,
@@ -193,13 +198,13 @@ pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
     );
     let limits = Limits {
         timeout: run.timeout,
-        max_output_bytes: 1 << 20,
+        max_output_bytes: PRINTED,
         memory: Some(run.memory),
     };
     let ran = exec::run_confined(
         &script,
         root,
-        &environment(),
+        &environment(|key| std::env::var_os(key).is_some()),
         limits,
         &StopSignal::default(),
         None,
@@ -228,3 +233,6 @@ pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
     };
     mutants::outcomes(value, &planned, &read_log)
 }
+
+#[cfg(test)]
+mod tests;

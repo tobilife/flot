@@ -118,9 +118,20 @@ fn a_renamed_file_is_judged_at_its_new_path_and_code_behind_a_feature_is_built()
     );
     fixture.edit("pub fn add", "pub mod new;\n\npub fn add");
     fixture.commit("old.rs as new.rs, with twice");
-    let (verdict, reasons, scope) = judged(&fixture, "");
+    // Each process held to 3 GiB, which builds and tests it.
+    let (verdict, reasons, scope) = judged(&fixture, "memory_mb = 3072");
     assert_eq!(verdict, Verdict::Pass, "{reasons:?}");
     assert_eq!(scope.judged, ["src/lib.rs", "src/new.rs"]);
+    // Held to 1 MiB, cargo cannot.
+    #[cfg(target_os = "linux")]
+    {
+        let policy = fixture.policy("memory_mb = 1");
+        let error = format!("{:#}", fixture.gate(&policy, None).err().unwrap());
+        assert!(
+            error.starts_with("cargo-mutants wrote no outcomes"),
+            "{error}"
+        );
+    }
     assert_eq!(scope.deleted, ["src/old.rs"]);
     // Without the feature, nothing builds `twice`, and its mutants live.
     let (verdict, reasons, _) = judged(&fixture, "all_features = false");
@@ -171,4 +182,35 @@ fn the_gate_keeps_what_it_reads_and_writes_outside_the_work() {
     assert!(said.starts_with("the signing key "), "{said}");
     let gated = fixture.gate(&policy, None).unwrap();
     assert_eq!(gated.envelope.receipt.verdict, Verdict::Unproven);
+}
+
+#[test]
+fn the_gate_runs_from_the_top_of_the_work_and_sees_through_links_into_it() {
+    let fixture = Fixture::new();
+    let policy = fixture.policy("");
+    let error = |root: &std::path::Path, out: &std::path::Path| {
+        let request = super::Request {
+            root,
+            base: "main",
+            policy: &policy,
+            out,
+            key: None,
+        };
+        format!("{:#}", super::gate(&request).err().unwrap())
+    };
+    let said = error(&fixture.root().join("src"), &fixture.outside("out"));
+    assert!(
+        said.starts_with("the gate runs from the top of the work tree, "),
+        "{said}"
+    );
+    #[cfg(unix)]
+    {
+        let link = fixture.outside("link");
+        std::os::unix::fs::symlink(fixture.root(), &link).unwrap();
+        let said = error(fixture.root(), &link.join("gate"));
+        assert!(
+            said.starts_with("the output directory ") && said.contains("is inside the work tree"),
+            "{said}"
+        );
+    }
 }

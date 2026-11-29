@@ -6,8 +6,9 @@ code is written.
 
 ## Development setup
 
-You need Rust 1.89 or later and a POSIX shell: Linux, macOS, or Windows with
-[Git for Windows](https://gitforwindows.org). From WSL, the suite also runs as
+You need Rust 1.89 or later, a POSIX shell (Linux, macOS, or Windows with
+[Git for Windows](https://gitforwindows.org)), and cargo-mutants (`cargo
+install --locked cargo-mutants`), which `flot gate`'s tests run. From WSL, the suite also runs as
 real Windows programs: install `mingw-w64`, `rustup target add
 x86_64-pc-windows-gnu`, then `cargo test --target x86_64-pc-windows-gnu` from a
 checkout on a Windows drive.

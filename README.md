@@ -16,7 +16,7 @@
 [![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-4493F8?style=flat-square)](docs/architecture.md#current-scope)
 [![MCP](https://img.shields.io/badge/MCP-stdio-8A2BE2?style=flat-square)](docs/mcp.md)
 
-[Why and when](#why-and-when-to-use-flot) · [Quick start](#quick-start) · [How flot works](#how-flot-works) · [What flot guarantees](#what-flot-guarantees) · [Example flows](#example-flows) · [FAQ](#faq) · [Documentation](#documentation)
+[The gate](#a-merge-gate-for-agent-commits) · [Why and when](#why-and-when-to-use-flot) · [Quick start](#quick-start) · [How flot works](#how-flot-works) · [What flot guarantees](#what-flot-guarantees) · [Example flows](#example-flows) · [FAQ](#faq) · [Documentation](#documentation)
 
 <code>cargo install flot-cli</code>
 
@@ -25,6 +25,56 @@ Latest release **0.2.14**: `flot verify` says `stale` when the workspace changed
 </div>
 
 ---
+
+## A merge gate for agent commits
+
+**The problem.** An agent's "done" is words: "tests added and passing". A
+test can pass whatever the code does, so a passing suite says nothing of
+whether it would notice the change being wrong.
+
+**What flot gives instead.** `flot gate` makes small changes (mutants) to
+the code the commit changed, one at a time, runs the tests on each, and
+passes only if a test fails on every one. Its receipt binds the verdict to
+the commit, its tree, the diff and the orchestrator's policy, signed with a
+key outside the agent's reach, and `flot gate verify` checks it against the
+repository before a merge.
+
+```sh
+flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-42 --key /etc/gate/gate.key
+```
+
+**In 30 seconds.** An agent commits `is_adult(age) -> bool` with a test
+that checks only `is_adult(30)`:
+
+```text
+$ flot gate --base main --policy /tmp/gate-policy.toml --out /tmp/gate-out --key /tmp/gate-key/gate.key
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD 18996edad9e8 since main at 76ef5fe8b2c8)
+  - 1 of 3 mutants no test catches
+
+src/lib.rs:7: replace is_adult -> bool with true
+    -    age >= 18
+    +    true /* ~ changed by cargo-mutants ~ */
+  no test catches this mutation
+```
+
+It exits 1. The agent adds a test of 17 and 18 and commits; the gate passes
+and writes the receipt:
+
+```text
+PASS  3 mutants, 3 caught  (HEAD a682ebdd9467 since main at 76ef5fe8b2c8)
+
+receipt  /tmp/gate-out/receipt.json  (signed by ed25519:df9faf668480467d)
+```
+
+Exits are `0` PASS, `1` FAIL, `2` UNPROVEN (nothing shows the tests catch
+the change: no mutant, none that built, only a deletion, a changed build
+file), `3` ERROR. **The limits:** it shows the tests catch a change to the
+changed code, not that the code is right; a test that pins wrong behavior
+catches every mutant of it. The mutants are cargo-mutants', so it judges
+Rust. [The gate](docs/gate.md) has the policy, the receipt, the text to
+paste into an orchestrator's prompt, and what flot adds to cargo-mutants.
+
+## Flows
 
 Coding agents report success in prose: "implemented, all tests pass". flot
 turns that into evidence. You declare the work as a small flow of steps (shell
@@ -405,6 +455,7 @@ with `flot --version`, the flow file, the command you ran and its output.
 
 ## Documentation
 
+- [The gate](docs/gate.md): `flot gate`, its verdicts, policy and receipt, the text for an orchestrator's prompt, and its limits.
 - [Writing flows](docs/flows.md): steps, keys, receipts, claims, attempts, candidates, budgets, concurrency, outputs, guarded proofs, scope and sandbox.
 - [In CI](docs/ci.md): the GitHub action, the pull request report, and reusing a developer's signed run.
 - [CLI reference](docs/cli.md): commands, selecting runs and flows, `--json` and exit codes.

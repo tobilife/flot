@@ -25,6 +25,10 @@ jobs:
           toolchain: ${{ steps.rust.outputs.toolchain }}
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      # `flot gate`'s tests run cargo-mutants on crates of their own.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants
       - run: cargo fmt --check
       # --locked: the committed Cargo.lock is what is built and released.
       - run: cargo clippy --locked --all-targets -- -D warnings

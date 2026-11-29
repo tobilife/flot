@@ -1,0 +1,259 @@
+# The gate
+
+An agent that says "tests added and passing" has said it in words. A test
+can pass whatever the code does: one that checks a function returns
+something, not what. `flot gate` turns the words into evidence: it changes
+the code the commit changed in small ways, one at a time (each change a
+*mutant*), runs the tests on each, and passes only if a test fails on every
+one. It writes a receipt that binds the verdict to the commit, its tree, the
+diff and the policy it was judged by, signed by a key the agent cannot
+reach.
+
+It shows that the tests catch a change to the changed code. It does not
+show that the code is right: a test that pins wrong behavior catches every
+mutant of it.
+
+```sh
+flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-42
+```
+
+The gate runs outside the agent sandbox: the orchestrator runs it, on the
+agent's commit, with a policy, an output directory and a key the agent can
+neither read nor write.
+
+## A run
+
+An agent adds `is_adult` with a test that only checks one adult:
+
+```text
+$ flot gate --base main --policy /tmp/gate-policy.toml --out /tmp/gate-out --key /tmp/gate-key/gate.key
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD 18996edad9e8 since main at 76ef5fe8b2c8)
+  - 1 of 3 mutants no test catches
+
+src/lib.rs:7: replace is_adult -> bool with true
+    -    age >= 18
+    +    true /* ~ changed by cargo-mutants ~ */
+  no test catches this mutation
+
+receipt  /tmp/gate-out/receipt.json  (signed by ed25519:df9faf668480467d)
+```
+
+It exits 1. With the test checking 17 and 18 as well, committed:
+
+```text
+$ flot gate --base main --policy /tmp/gate-policy.toml --out /tmp/gate-out --key /tmp/gate-key/gate.key
+PASS  3 mutants, 3 caught  (HEAD a682ebdd9467 since main at 76ef5fe8b2c8)
+
+receipt  /tmp/gate-out/receipt.json  (signed by ed25519:df9faf668480467d)
+
+$ flot gate verify /tmp/gate-out/receipt.json --policy /tmp/gate-policy.toml --trust ed25519:df9faf668480467d74f032fdba565e94c3f966b8d93a88fe64bac16c998b6e56
+VERIFIED  PASS  /tmp/gate-out/receipt.json  signed by ed25519:df9faf668480467d
+```
+
+One commit more, even an empty one, and the same check exits 4:
+
+```text
+REFUSED  /tmp/gate-out/receipt.json
+  - HEAD differs: the receipt judged a682ebdd9467, here it is 3dcd90f837f4
+```
+
+`--json` prints the receipt itself (or `{"verdict": "ERROR", "error": …}`).
+
+## Verdicts
+
+| Verdict | Exit | When |
+|---|---|---|
+| `PASS` | 0 | the tests caught every mutant of the change, and no changed file is one no mutant can prove |
+| `FAIL` | 1 | a mutant survived the tests, or its tests timed out or ran out of memory and the policy does not allow it |
+| `UNPROVEN` | 2 | nothing shows the tests catch the change: no code changed, the change only moves code or changes comments, layout or tests, it only deletes code, none of its mutants built, the tests caught none, or a changed file is one no mutant can prove |
+| `ERROR` | 3 | the gate could not judge: the work tree holds what HEAD does not, the base names no commit, cargo-mutants is missing or failed, the tests fail unmutated, the run passed its budget, or a path the gate keeps outside the work tree is inside it |
+
+`FAIL` comes before `UNPROVEN`: a mutant that survived is something to fix
+whatever else the change holds. A timeout is not a catch: the tests did not
+tell the mutant apart, they only did not end.
+
+## What it judges
+
+HEAD, committed: a work tree that holds a change or a file HEAD does not
+(not ignored) is an `ERROR`, so the receipt's tree is the tree judged.
+The change is what HEAD did since where it left the base (`git merge-base`),
+so a base that moved on since does not count against it.
+
+Of that diff, what no mutant could tell is left out, as flot's own
+[mutation runs](flows.md#proofs-tested-against-mutants) leave it out: lines
+only moved, changes only to comments or layout, and files of tests. Each
+changed file then is one of these, all in the receipt's `scope`:
+
+- **judged**: code cargo-mutants mutates, its mutants tested;
+- **unproven**, with why: a file the policy names for review (by default
+  `build.rs`, `.cargo/**`, `rust-toolchain*`: they change what is built
+  without code a mutant changes), code cargo-mutants does not mutate (in no
+  library, binary or proc-macro target, as an example or a build script),
+  or a file with `#[mutants::skip]`, which hides code from the mutants;
+- **deleted**: deleted, or a file the change only deletes lines of. A
+  change that only deletes is `UNPROVEN`: no mutant shows a test catches a
+  deletion;
+- **left out**: changed only in what no mutant could tell;
+- **excluded**: by the policy's `exclude`;
+- **other**: not code, such as docs.
+
+A renamed file is a deletion and a new file: its new path is judged, what it
+only moved is left out. Code behind a feature is built and tested, since the
+policy builds with every feature unless it says otherwise; without, its
+mutants are never compiled and none is caught.
+
+## The policy
+
+The policy is a TOML file the orchestrator owns, outside the work tree, and
+the only settings the gate takes. cargo-mutants runs with `--no-config`, so
+`.cargo/mutants.toml` in the repository is not read, its variables
+(`CARGO_MUTANTS_*`) are unset, and one build directory for every mutant
+(`CARGO_TARGET_DIR`) is not shared. What the repository can do only makes
+the verdict stricter: a changed `.cargo/` file or build script is unproven,
+and so is a file with `#[mutants::skip]`. The receipt holds the digest of
+the policy's bytes, and `flot gate verify` refuses a receipt judged by
+another.
+
+| Key | Default | What |
+|---|---|---|
+| `code` | `["**/*.rs"]` | the files that are code |
+| `review` | `build.rs`, `**/build.rs`, `.cargo/**`, `**/.cargo/**`, `rust-toolchain`, `rust-toolchain.toml` | files a change to which is unproven |
+| `exclude` | `[]` | code files left unjudged, as `--exclude` |
+| `exclude_re` | `[]` | mutants left untested, as `--exclude-re`: where a person accepts one no test can tell apart |
+| `all_features` | `true` | build with every feature |
+| `features` | `[]` | the features to build with, with `all_features = false` |
+| `cap_lints` | `true` | let a mutant that only warns build, as `--cap-lints=true` |
+| `timeout_secs` | five times the unmutated tests, at least 20 | the seconds each mutant's tests may take |
+| `build_timeout_secs` | none | the seconds each mutant may take to build |
+| `jobs` | one a core, as many as fit in memory, at most 8 | mutants tested at once, never more than 8 |
+| `memory_mb` | 3072 | the MiB each process may hold, on Linux |
+| `allow_timeouts` | `false` | whether a mutant whose tests timed out or ran out of memory may stand |
+| `budget_secs` | 3600 | the seconds the whole gate may take; past it, `ERROR` |
+| `test_args` | `[]` | passed on to `cargo test` after `--`, as `["--", "--test-threads=4"]` |
+
+An empty file is a policy of the defaults. A key the gate does not know is
+refused, so a misspelled `allow_timeout` does not pass silently.
+
+## The receipt
+
+`--out` is a directory outside the work tree, empty or not there yet. It
+holds `receipt.json`, the diff the mutants were made of (`changes.diff`),
+cargo-mutants' output (`mutants.out/`) and its log. The receipt:
+
+```json
+{
+  "receipt": {
+    "schema": "flot-gate-receipt-v1",
+    "tool": "flot 0.2.14",
+    "engine": "cargo-mutants 27.1.0",
+    "base": { "rev": "main", "commit": "76ef5fe8b2c8cee35afc1e96c2a155f7eb56f82b", "merge_base": "76ef5fe8b2c8cee35afc1e96c2a155f7eb56f82b" },
+    "head": { "commit": "a682ebdd94673f693c15e51a0def0e5a190421c7", "tree": "103a7626ed6743af0a7e96ff6a787c8c022728b7" },
+    "diff_digest": "sha256:…",
+    "policy_digest": "sha256:…",
+    "verdict": "PASS",
+    "reasons": [],
+    "mutants": [
+      { "file": "src/lib.rs", "line": 7, "mutation": "replace >= with < in is_adult", "result": "caught" },
+      { "file": "src/lib.rs", "line": 7, "mutation": "replace is_adult -> bool with false", "result": "caught" },
+      { "file": "src/lib.rs", "line": 7, "mutation": "replace is_adult -> bool with true", "result": "caught" }
+    ],
+    "timed_out": [],
+    "unviable": [],
+    "scope": { "judged": ["src/lib.rs"], "unproven": [], "deleted": [], "left_out": [], "excluded": [], "other": [] },
+    "jobs": 1,
+    "duration_ms": 919
+  },
+  "digest": "sha256:…",
+  "signature": { "key": "ed25519:…", "signature": "…" }
+}
+```
+
+A mutant's `result` is `caught`, `missed`, `timeout`, `out_of_memory` or
+`unviable`; one no test caught carries its `diff`. `diff_digest` is of
+`git diff --raw` from the merge base to HEAD, the same whatever git is
+configured to show.
+
+`--key PATH` signs it with an Ed25519 key, `flot gate key PATH` makes one;
+keep it where the agent cannot read it. Without a key, `signature` is
+`"unsigned"`: the digest still shows an edit that did not write it anew, but
+anyone who can write the file could have written it.
+
+`flot gate verify RECEIPT --policy PATH [--trust KEY]` refuses, exiting 4,
+a receipt that changed since it was written, a signature that does not
+verify, one by a key other than `--trust` (or none where `--trust` names
+one), a policy whose digest differs, and a repository where HEAD, its tree,
+where HEAD left the base, or the change differs, or where the work tree
+holds what HEAD does not. A receipt that holds exits as its verdict.
+
+## Running it outside the agent
+
+The gate keeps its policy, its output and its key outside the work tree
+and refuses to start otherwise, but where it runs is the orchestrator's to
+choose. The tests it runs are the repository's code: run the gate as a user,
+or in a sandbox, whose files the agent cannot write, so a test cannot reach
+the key or the receipt, and check the receipt with `flot gate verify` and a
+pinned `--trust` key before merging on it.
+
+## Speed
+
+Only the change is mutated, and the mutants of it are listed before any is
+tested: a change with none is judged without building one. Measured once,
+on flot's own commit `2e9c281` since `73c686d` (18 files, 458 lines added,
+19 deleted; 183 added lines left once what was only moved or of tests was
+left out), held to 4 cores of an Intel Core Ultra 7 265K under WSL2, with
+`jobs = 3`, `exclude_re = ["tests::"]` and `test_args = ["--",
+"--test-threads=4"]`: 39 mutants, 32 caught and 7 unviable, `PASS`, in
+2 min 57 s wall clock (the receipt's `duration_ms` 168771), the unmutated
+build and tests taking 14 s and 15 s of it.
+
+## For agents
+
+Paste this into an orchestrator's prompt for the agent whose work is gated:
+
+```text
+Your commit is merged only if `flot gate` passes on it. The gate changes the
+code you changed, one small change at a time, and runs the tests on each; it
+passes only if a test fails on every change.
+
+- Commit everything before you finish. Uncommitted or untracked files make
+  the gate an ERROR.
+- On FAIL, each "no test catches this mutation" names a file, a line and the
+  change a test did not catch. Write or tighten a test that fails on that
+  change and passes on your code. Do not change the code only to make the
+  mutant go away.
+- On UNPROVEN, the reason says why nothing showed the tests catch the change:
+  add code with tests, or, for a changed build script or `.cargo/` file,
+  leave it for a person to review.
+- Never edit, move or create the gate's policy, its output or its key, never
+  add `#[mutants::skip]` or a `.cargo/mutants.toml`, and never weaken or
+  delete a test to make the gate pass. A person decides what the policy
+  excludes.
+```
+
+## cargo-mutants
+
+The mutants and their testing are cargo-mutants': it makes them, builds
+each in a copy of the tree, runs the tests and records each outcome; the
+gate reads its `outcomes.json`. What flot adds is around it: the policy is
+the orchestrator's, not the repository's, with cargo-mutants' own config
+and variables kept out; a verdict of four, where no mutant, none that built,
+a changed build file and a deletion are `UNPROVEN` instead of a pass with
+nothing tested; the change it mutates, without what only moved or changed
+comments, layout or tests; and a receipt bound to the commit, tree, diff
+and policy, signed, that `flot gate verify` checks against the repository.
+
+## Limits
+
+- It proves the tests catch a change, not that the code is right. A test
+  that asserts wrong behavior catches every mutant of it.
+- It tests only the mutants cargo-mutants makes. A change it has no
+  mutation for is not tested: a changed line with none counts for
+  nothing, and a change with none at all is `UNPROVEN`.
+- A mutant can be equivalent: a change no test could tell apart, as `>=`
+  for `>` in a `larger(a, b)` that returns `a` or `b`, the same value when
+  they are equal. It fails the gate
+  until a person excludes it in the policy with `exclude_re`.
+- Code for another platform than the one the gate runs on is not built
+  there, so no test catches its mutants, as with a feature not built.
+- It judges Rust only; another language's files named in `code` are
+  unproven.

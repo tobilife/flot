@@ -993,6 +993,10 @@ not build, none surviving; the whole run took 202 s. With one assertion of the
 new tests removed, the run was unverified with the mutant it let through:
 `src/adapters/cli/render.rs:349: replace > with >= in render_detail`.
 
+Without a flow, `flot gate` judges a commit by the same rules with
+cargo-mutants, by a policy an orchestrator owns, and writes a signed
+receipt of it: [the gate](gate.md).
+
 ### Refusing the edit
 
 `flot guard PATH...` names the paths whose change would touch the proofs: the

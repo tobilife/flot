@@ -27,6 +27,9 @@
 | `flot key rotate [-o FILE]` | replace the host key, keep the old secret beside it, write a handover both keys sign |
 | `flot trust add NAME KEY` / `remove` / `list` | decide which signers this host believes for this store |
 | `flot trust rotate HANDOVER [--revoke]` | follow a trusted signer to the key their handover names |
+| `flot gate --base REV --policy PATH --out DIR [--key PATH] [--json]` | judge HEAD's change since `REV` by whether its tests catch the mutants cargo-mutants makes of it, by a policy outside the work tree, writing a receipt to `DIR`, outside it too; needs no `flot.toml`; exits `0` PASS, `1` FAIL, `2` UNPROVEN, `3` ERROR ([gate](gate.md)) |
+| `flot gate verify RECEIPT --policy PATH [--trust KEY] [--json]` | check a gate receipt against HEAD here and the policy: exits as its verdict when it holds, `4` when it does not |
+| `flot gate key PATH` | make a key to sign gate receipts with, and print its public key |
 | `flot mcp` | serve the same contract over MCP on stdio |
 
 ## Selecting a run
@@ -200,3 +203,7 @@ run the workspace or the flow changed under since (`verify`, `show` and
 `explain`: [stale](flows.md#verdict)), or a path `flot guard` protects; `3` invalid request, including usage errors and policy refusals such as
 `--require-trusted`; `4` the environment failed (IO, permissions, a store busy
 with a run), so retrying can succeed.
+
+`flot gate` exits as its verdict instead: `0` PASS, `1` FAIL, `2`
+UNPROVEN, `3` ERROR, any error of its own included; `flot gate verify` as
+the receipt's verdict when the receipt holds, and `4` when it does not.

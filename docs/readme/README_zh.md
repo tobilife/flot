@@ -16,7 +16,7 @@
 [![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-4493F8?style=flat-square)](../architecture.md#current-scope)
 [![MCP](https://img.shields.io/badge/MCP-stdio-8A2BE2?style=flat-square)](../mcp.md)
 
-[为什么与何时](#为什么以及何时使用-flot) · [快速开始](#快速开始) · [工作原理](#工作原理) · [flot 的保证](#flot-的保证) · [示例流程](#示例流程) · [常见问题](#常见问题) · [文档](#文档)
+[合并门禁](#面向智能体提交的合并门禁) · [为什么与何时](#为什么以及何时使用-flot) · [快速开始](#快速开始) · [工作原理](#工作原理) · [flot 的保证](#flot-的保证) · [示例流程](#示例流程) · [常见问题](#常见问题) · [文档](#文档)
 
 <code>cargo install flot-cli</code>
 
@@ -25,6 +25,48 @@
 </div>
 
 ---
+
+## 面向智能体提交的合并门禁
+
+**问题。** 智能体的"完成"只是一句话："已添加测试并通过。"无论代码做什么，测试都可能通过，
+所以测试通过并不能说明改动出错时测试能否发现。
+
+**flot 提供的。** `flot gate` 对提交改动过的代码逐个做小改动（mutant），对每个 mutant 运行测试，
+只有每个 mutant 都让某个测试失败才算通过。它的收据把结论绑定到提交、树、diff 和编排者的策略上，
+用智能体够不到的密钥签名，合并前由 `flot gate verify` 对照仓库检查。
+
+```sh
+flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-42 --key /etc/gate/gate.key
+```
+
+**30 秒演示。** 智能体提交了 `is_adult(age) -> bool`，其测试只检查 `is_adult(30)`：
+
+```text
+$ flot gate --base main --policy /tmp/gate-policy.toml --out /tmp/gate-out --key /tmp/gate-key/gate.key
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD 18996edad9e8 since main at 76ef5fe8b2c8)
+  - 1 of 3 mutants no test catches
+
+src/lib.rs:7: replace is_adult -> bool with true
+    -    age >= 18
+    +    true /* ~ changed by cargo-mutants ~ */
+  no test catches this mutation
+```
+
+退出码为 1。智能体补上检查 17 和 18 的测试并提交后，门禁通过并写出收据：
+
+```text
+PASS  3 mutants, 3 caught  (HEAD a682ebdd9467 since main at 76ef5fe8b2c8)
+
+receipt  /tmp/gate-out/receipt.json  (signed by ed25519:df9faf668480467d)
+```
+
+退出码：`0` PASS，`1` FAIL，`2` UNPROVEN（没有 mutant、没有能构建的 mutant、只有删除、改动了构建文件，
+没有证据表明测试能发现改动），`3` ERROR。**局限：** 它只说明测试能发现对改动代码的改动，不说明代码正确；
+固定了错误行为的测试也会捕获它的每个 mutant。mutant 由 cargo-mutants 生成，因此只评判 Rust。
+策略、收据、可粘贴进编排者提示词的说明，以及 flot 在 cargo-mutants 之上增加了什么，见
+[门禁文档](../gate.md)（英文）。
+
+## 流程
 
 编码智能体用文字报告成功："已实现，测试全部通过。"flot 把这句话变成证据。你把要做的工作
 声明为由若干步骤（shell 命令、测试套件、智能体 CLI）组成的小型流程，flot 负责执行，

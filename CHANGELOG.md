@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+`flot gate --base REV --policy PATH --out DIR` judges HEAD's change since a
+base by whether its tests catch the mutants cargo-mutants makes of it, with
+no flow: `PASS`, `FAIL`, `UNPROVEN` (no mutant, none that built, only a
+deletion, a changed build file or code hidden from the mutants) or `ERROR`,
+exiting 0 to 3. The policy is a file outside the work tree, the only
+settings it takes (cargo-mutants' own config in the repository is not
+read), and the receipt it writes outside the work tree binds the verdict to
+the commit, tree, diff and policy, signed with `--key`. `flot gate verify`
+refuses one that does not hold of the repository as it is. See
+[the gate](docs/gate.md).
+
 A mutation run proves something only if its tests catch a mutant of the
 change: a run that made no mutant, or none that built, now leaves the
 claims unverified instead of passing, and so does a mutant whose tests

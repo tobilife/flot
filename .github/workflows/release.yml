@@ -37,6 +37,10 @@ jobs:
       - name: CHANGELOG.md has a section for the version
         if: startsWith(github.ref, 'refs/tags/v')
         run: grep -q "^## ${GITHUB_REF_NAME#v}\$" CHANGELOG.md
+      # `flot gate`'s tests run cargo-mutants on crates of their own.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants
       - run: cargo test --locked
 
   build:

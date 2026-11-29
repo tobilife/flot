@@ -16,7 +16,7 @@
 [![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-4493F8?style=flat-square)](../architecture.md#current-scope)
 [![MCP](https://img.shields.io/badge/MCP-stdio-8A2BE2?style=flat-square)](../mcp.md)
 
-[왜, 언제](#왜-쓰고-언제-쓰나) · [빠른 시작](#빠른-시작) · [flot의 동작 방식](#flot의-동작-방식) · [flot이 보장하는 것](#flot이-보장하는-것) · [예제 플로우](#예제-플로우) · [FAQ](#faq) · [문서](#문서)
+[머지 게이트](#에이전트-커밋을-위한-머지-게이트) · [왜, 언제](#왜-쓰고-언제-쓰나) · [빠른 시작](#빠른-시작) · [flot의 동작 방식](#flot의-동작-방식) · [flot이 보장하는 것](#flot이-보장하는-것) · [예제 플로우](#예제-플로우) · [FAQ](#faq) · [문서](#문서)
 
 <code>cargo install flot-cli</code>
 
@@ -25,6 +25,50 @@
 </div>
 
 ---
+
+## 에이전트 커밋을 위한 머지 게이트
+
+**문제.** 에이전트의 "완료"는 말뿐입니다: "테스트 추가했고 통과합니다". 테스트는 코드가
+무엇을 하든 통과할 수 있으니, 통과한 테스트만으로는 변경이 틀렸을 때 알아챌지 알 수 없습니다.
+
+**flot이 주는 것.** `flot gate`는 커밋이 바꾼 코드를 하나씩 조금씩 바꾼 뮤턴트(mutant)를 만들어
+각각에 테스트를 돌리고, 모든 뮤턴트에서 테스트가 실패해야만 통과합니다. 영수증(receipt)은
+판정을 커밋, 트리, diff, 오케스트레이터의 정책에 묶고 에이전트가 닿지 않는 키로 서명하며,
+`flot gate verify`가 머지 전에 저장소와 대조합니다.
+
+```sh
+flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-42 --key /etc/gate/gate.key
+```
+
+**30초 데모.** 에이전트가 `is_adult(30)`만 확인하는 테스트와 함께 `is_adult(age) -> bool`을 커밋하면:
+
+```text
+$ flot gate --base main --policy /tmp/gate-policy.toml --out /tmp/gate-out --key /tmp/gate-key/gate.key
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD 18996edad9e8 since main at 76ef5fe8b2c8)
+  - 1 of 3 mutants no test catches
+
+src/lib.rs:7: replace is_adult -> bool with true
+    -    age >= 18
+    +    true /* ~ changed by cargo-mutants ~ */
+  no test catches this mutation
+```
+
+종료 코드는 1입니다. 17과 18을 확인하는 테스트를 더해 커밋하면 게이트가 통과하고 영수증을 씁니다:
+
+```text
+PASS  3 mutants, 3 caught  (HEAD a682ebdd9467 since main at 76ef5fe8b2c8)
+
+receipt  /tmp/gate-out/receipt.json  (signed by ed25519:df9faf668480467d)
+```
+
+종료 코드: `0` PASS, `1` FAIL, `2` UNPROVEN(뮤턴트가 없거나, 빌드되는 것이 없거나, 삭제뿐이거나,
+빌드 파일이 바뀌어 테스트가 변경을 잡는다는 근거가 없음), `3` ERROR. **한계:** 바뀐 코드의 변경을
+테스트가 잡는다는 것을 보일 뿐, 코드가 옳다는 것을 보이지는 않습니다. 틀린 동작을 고정한
+테스트도 그 뮤턴트를 모두 잡습니다. 뮤턴트는 cargo-mutants가 만들므로 Rust만 판정합니다.
+정책, 영수증, 오케스트레이터 프롬프트에 붙일 안내문, cargo-mutants에 더하는 것은
+[게이트 문서](../gate.md)(영문)에 있습니다.
+
+## 플로우
 
 코딩 에이전트는 성공을 말로 보고합니다. "구현했고, 테스트 전부 통과합니다." flot은
 그 말을 증거로 바꿉니다. 할 일을 작은 단계(셸 명령, 테스트, 에이전트 CLI)의 플로우로

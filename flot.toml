@@ -100,15 +100,17 @@ verify = "cargo mutants --version"
 
 [step.mutants]
 run = '''
-git diff "$FLOT_PROOFS_FROM" -- src > "$FLOT_MUTANTS_DIR/changes.diff" || exit 1
+# The changes since main without what they only move: a split mutates only
+# the lines it changed, as a `mod` line, a `use` path or a `pub(super)`.
+: "${FLOT_CHANGES:?a flot that sets FLOT_CHANGES runs this}"
 mutants=""
-if [ -s "$FLOT_MUTANTS_DIR/changes.diff" ]; then
-  mutants=$(cargo mutants --in-diff "$FLOT_MUTANTS_DIR/changes.diff" --exclude-re "tests::" --list) || exit 1
+if [ -s "$FLOT_CHANGES" ]; then
+  mutants=$(cargo mutants --in-diff "$FLOT_CHANGES" --exclude-re "tests::" --list) || exit 1
 fi
 if [ -n "$mutants" ]; then
   # Mutants build without debug info: about a seventh faster, the same
   # outcomes (118 mutants of a split of keying: 213 s, 184 s).
-  CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo mutants --in-diff "$FLOT_MUTANTS_DIR/changes.diff" --exclude-re "tests::" -j 4 --timeout 300 -o "$FLOT_MUTANTS_DIR"
+  CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo mutants --in-diff "$FLOT_CHANGES" --exclude-re "tests::" -j 4 --timeout 300 -o "$FLOT_MUTANTS_DIR"
 else
   # No change cargo-mutants can mutate, such as one only to text, for
   # which it writes no report: a report of no mutants.

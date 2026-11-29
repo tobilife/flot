@@ -801,8 +801,16 @@ mutants = { run = "sh packages/sidecar-proto/mutate.sh", report = "mutation.json
 for the report, and `$FLOT_PROOFS_FROM`, the commit proofs are checked
 against when there is one, so it can mutate only what changed since (above,
 `mutate.sh` runs StrykerJS with `--mutate` on the lines `git diff
-"$FLOT_PROOFS_FROM"` names). `report` is the report's path in that
-directory, in one of two formats:
+"$FLOT_PROOFS_FROM"` names). With it comes `$FLOT_CHANGES`, the path of
+that diff, of the files git tracks below the flow root, without what it
+only moves: a block of lines it adds that it deletes elsewhere, the same
+but for whitespace, stays as context, and the deleted block goes. A file
+split in two, or renamed, then mutates only what the move changed, as a
+`mod` line, a `use` path or a `pub(super)`, or a line edited on the way;
+alone, a `}` or a blank line that matches one deleted elsewhere is no
+move, as git's `--color-moved` counts it. cargo-mutants takes it as is:
+`cargo mutants --in-diff "$FLOT_CHANGES"`. `report` is the report's path in
+that directory, in one of two formats:
 
 - the mutation testing report schema, versions 1 and 2, which StrykerJS
   and the tools that share it write. `Killed` and `Timeout` count as

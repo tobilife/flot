@@ -171,4 +171,29 @@ impl<'a> Git<'a> {
         }
         self.output(&["cat-file", "blob", id], None, false)
     }
+
+    /// What the working tree changed in the files git tracks since
+    /// `commit`, as a diff of paths relative to the root: a rename as a
+    /// deletion and an addition, and by one algorithm in one form whatever
+    /// git is configured to show.
+    pub fn diff_since(&self, commit: &str) -> Result<String> {
+        let args = [
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
+            "--histogram",
+            "--relative",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            commit,
+            "--",
+        ];
+        let bytes = self.output(&args, None, false)?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
 }
+
+#[cfg(test)]
+mod tests;

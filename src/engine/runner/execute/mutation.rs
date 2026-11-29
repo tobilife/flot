@@ -12,6 +12,7 @@ use crate::core::mutants;
 use crate::core::receipt::FileDigest;
 use crate::engine::claims::{Judged, Mutation};
 use crate::engine::exec;
+use crate::engine::git::Git;
 use crate::engine::keying::{self, Facts};
 use crate::engine::runner::{RunOptions, Runner};
 
@@ -22,7 +23,8 @@ impl Runner<'_> {
     /// What `step`'s mutation tester finds of its proof: run from the flow
     /// root with `$FLOT_MUTANTS_DIR`, an empty directory for its report, and
     /// `$FLOT_PROOFS_FROM`, the commit proofs are checked against, when there
-    /// is one. Its report is judged against the allow list as the proof read
+    /// is one, with `$FLOT_CHANGES`, the diff since it without what it only
+    /// moves. Its report is judged against the allow list as the proof read
     /// it, and only while the run left the files the verdict judged as they
     /// were: the outputs as recorded and the proof inputs as `after` has
     /// them. That run counts as the step's spend.
@@ -48,6 +50,13 @@ impl Runner<'_> {
             let mut extra = vec![("FLOT_MUTANTS_DIR", dir.to_string_lossy().into_owned())];
             if let Some(commit) = &commit {
                 extra.push(("FLOT_PROOFS_FROM", commit.clone()));
+                let changes = scratch.path.join("changes.diff");
+                let diff = Git::open(&self.root)?.diff_since(commit)?;
+                let diff = mutants::unmoved(&diff)
+                    .context("cannot read what git says changed since the proofs' commit")?;
+                std::fs::write(&changes, diff)
+                    .with_context(|| format!("cannot write {}", changes.display()))?;
+                extra.push(("FLOT_CHANGES", changes.to_string_lossy().into_owned()));
             }
             let (run, metrics, notes) = self.prove_with(
                 step,

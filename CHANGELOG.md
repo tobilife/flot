@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A mutation run gets `$FLOT_CHANGES`, the diff since `$FLOT_PROOFS_FROM`
+  without what it only moves, so a file split in two or renamed mutates
+  only what the move changed: a block of added lines the diff deletes
+  elsewhere, the same but for whitespace, is no change. flot's own
+  `mutants` step reads it. Found splitting the shell reader: 772 mutants
+  of the diff, 35 of what the split changed.
 - `flot explain [STEP] [RUN]` (step first, as `flot log` takes them; a
   lone argument that names no step of the latest run is read as a run) and the MCP tool `flot_explain` say why a run
   did not pass, at a glance: what keeps the run as a whole from passing

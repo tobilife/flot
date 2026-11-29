@@ -71,7 +71,7 @@ fn slid(diff: &str) -> String {
         out.extend(patch.header.iter().copied());
         for hunk in &mut patch.hunks {
             hunk.left.fill(false);
-            out.extend(render(hunk));
+            out.extend(render(hunk, 0));
         }
     }
     out

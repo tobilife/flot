@@ -112,3 +112,34 @@ fn of_two_blocks_it_could_be_the_one_deleted_first_moves() {
     );
     assert_eq!(edits(&left), [format!("-{block}")]);
 }
+
+#[test]
+fn the_hunks_after_one_that_lines_left_out_grow_start_as_much_later() {
+    let comments = ["+// c1", "+// c2", "+// c3", "+// c4", "+// c5", "+// c6"];
+    let mut lines = vec!["diff --git a/src/a.rs b/src/a.rs", "--- a/src/a.rs"];
+    lines.extend([
+        "+++ b/src/a.rs",
+        "@@ -1,4 +1,10 @@",
+        " fn a() {}",
+        "-// old",
+    ]);
+    lines.extend(comments);
+    lines.extend([" fn b() {}", "+fn real() {}", " fn c() {}"]);
+    lines.extend(["@@ -6,3 +12,4 @@", " fn d() {}", "+fn x() {}"]);
+    lines.extend([" fn e() {}", " fn f() {}"]);
+    let left = changes(&diff(&lines)).unwrap();
+    // Six comment lines added and one deleted are left out, so the old
+    // side of the first hunk is five lines longer, and so is the second's
+    // start: the hunks neither overlap nor part from the lines they hold.
+    let first: Vec<String> = comments
+        .iter()
+        .map(|line| format!(" {}", &line[1..]))
+        .collect();
+    let mut kept = vec!["diff --git a/src/a.rs b/src/a.rs", "--- a/src/a.rs"];
+    kept.extend(["+++ b/src/a.rs", "@@ -1,9 +1,10 @@", " fn a() {}"]);
+    kept.extend(first.iter().map(String::as_str));
+    kept.extend([" fn b() {}", "+fn real() {}", " fn c() {}"]);
+    kept.extend(["@@ -11,3 +12,4 @@", " fn d() {}", "+fn x() {}"]);
+    kept.extend([" fn e() {}", " fn f() {}"]);
+    assert_eq!(left, diff(&kept));
+}

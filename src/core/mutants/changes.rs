@@ -38,7 +38,18 @@ pub fn changes(diff: &str) -> Result<String> {
     mark(&mut patches);
     let mut out = String::new();
     for patch in &patches {
-        let hunks: Vec<String> = patch.hunks.iter().filter_map(render).collect();
+        // A line left out that a hunk adds is on the old side too, so the
+        // hunks after it start that much later there.
+        let mut shift = 0;
+        let hunks: Vec<String> = patch
+            .hunks
+            .iter()
+            .filter_map(|hunk| {
+                let rendered = render(hunk, shift);
+                shift += grown(hunk);
+                rendered
+            })
+            .collect();
         if !hunks.is_empty() {
             out.extend(patch.header.iter().copied());
             out.extend(hunks);
@@ -57,10 +68,25 @@ fn mark(patches: &mut [Patch]) {
     mark_inert(patches);
 }
 
-/// The hunk as it is left, with its counts; `None` when it changes
-/// nothing more.
-fn render(hunk: &Hunk) -> Option<String> {
-    if !hunk.left.contains(&true) {
+/// How many lines longer the old side of `hunk` is as it is left: those
+/// it adds that are left out, less those it deletes that are.
+fn grown(hunk: &Hunk) -> isize {
+    hunk.lines
+        .iter()
+        .zip(&hunk.left)
+        .filter(|(_, &left)| left)
+        .map(|(line, _)| match line.as_bytes()[0] {
+            b'+' => 1,
+            b'-' => -1,
+            _ => 0,
+        })
+        .sum()
+}
+
+/// The hunk as it is left, with its counts, its old side `shift` lines
+/// on; `None` when it changes nothing more.
+fn render(hunk: &Hunk, shift: isize) -> Option<String> {
+    if shift == 0 && !hunk.left.contains(&true) {
         return Some(
             hunk.lines
                 .iter()
@@ -95,10 +121,11 @@ fn render(hunk: &Hunk) -> Option<String> {
         return None;
     }
     // A range of no lines starts at the line before it.
+    let old_start = hunk.old_start.saturating_add_signed(shift);
     let old_start = match (hunk.old_len, old) {
-        (0, 1..) => hunk.old_start + 1,
-        (1.., 0) => hunk.old_start - 1,
-        _ => hunk.old_start,
+        (0, 1..) => old_start + 1,
+        (1.., 0) => old_start - 1,
+        _ => old_start,
     };
     let header = format!(
         "@@ -{old_start},{old} +{},{new} @@{}",

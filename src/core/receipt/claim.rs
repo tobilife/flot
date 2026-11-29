@@ -93,6 +93,13 @@ pub struct Mutated {
     /// Mutants the proof did not catch that the allow list allows.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed: Vec<Survivor>,
+    /// Mutants whose tests ran past their time, which no test caught.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timed_out: Vec<Survivor>,
+    /// Mutants whose tests ran out of the memory a process may hold, which
+    /// no assertion caught.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub out_of_memory: Vec<Survivor>,
 }
 
 /// What a proof showed of the files a step holds to a revision: the

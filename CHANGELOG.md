@@ -8,6 +8,16 @@
   elsewhere, the same but for whitespace, is no change. flot's own
   `mutants` step reads it. Found splitting the shell reader: 772 mutants
   of the diff, 35 of what the split changed.
+- A mutation run cannot take the machine down: on Linux each process it
+  starts may hold 3 GiB (`FLOT_MUTANT_MEMORY_MB` in the step's `env` or
+  flot's sets another; the linker needs more than 512 MiB), and
+  `$CARGO_MUTANTS_JOBS`, unless set, tests as many mutants at once as the
+  cores and the free memory, control groups' limits included, allow. A
+  mutant whose tests time out or run out of memory is no longer counted
+  as caught: `flot show` counts and names them apart. Found on the guard
+  split, where a mutant that looped allocating killed the CI runner twice
+  and, counted as caught, hid that no test reached git's leading options.
+  flot's own `mutants` step drops its `-j 4 --timeout 300`.
 - `flot explain [STEP] [RUN]` (step first, as `flot log` takes them; a
   lone argument that names no step of the latest run is read as a run) and the MCP tool `flot_explain` say why a run
   did not pass, at a glance: what keeps the run as a whole from passing

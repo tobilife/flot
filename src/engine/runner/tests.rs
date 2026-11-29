@@ -36,6 +36,10 @@ mod support;
 #[cfg(unix)]
 mod execution;
 
+/// What a mutation run is given and its report read with.
+#[cfg(unix)]
+mod mutation;
+
 /// What a step's candidates leave in the workspace and their receipts.
 #[cfg(unix)]
 mod candidates;

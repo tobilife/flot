@@ -2,7 +2,7 @@
 //! candidates, and each claim with what its proofs found.
 
 use crate::core::digest;
-use crate::core::receipt::{ClaimStatus, StepStatus};
+use crate::core::receipt::{ClaimStatus, Mutated, StepStatus};
 use crate::service::RunDetail;
 
 use super::super::terminal_safe;
@@ -77,24 +77,15 @@ pub(in super::super) fn render_detail(detail: &RunDetail) {
                     }
                 }
                 if let Some(mutants) = &claim.mutants {
-                    let mut tally = format!(
-                        "        mutants: {} caught, {} survived",
-                        mutants.caught,
-                        mutants.survived.len()
-                    );
-                    if !mutants.allowed.is_empty() {
-                        tally.push_str(&format!(", {} allowed", mutants.allowed.len()));
-                    }
-                    if mutants.untested > 0 {
-                        tally.push_str(&format!(", {} untested", mutants.untested));
-                    }
-                    say!("{tally}");
+                    say!("        mutants: {}", tally(mutants));
                     // As an allow list entry names each, so a person who
                     // accepts one can copy it and give the reason.
                     let quoted = |text: &str| serde_json::to_string(text).unwrap_or_default();
                     for (label, survivors) in [
                         ("survived", &mutants.survived),
                         ("allowed", &mutants.allowed),
+                        ("timed out", &mutants.timed_out),
+                        ("out of memory", &mutants.out_of_memory),
                     ] {
                         for survivor in survivors {
                             say!(
@@ -137,3 +128,27 @@ pub(in super::super) fn render_detail(detail: &RunDetail) {
     render_limitations(manifest);
     render_refusals(manifest);
 }
+
+/// What a mutation run found, counted: caught, survived, and each other
+/// outcome there was one of.
+fn tally(mutants: &Mutated) -> String {
+    let mut tally = format!(
+        "{} caught, {} survived",
+        mutants.caught,
+        mutants.survived.len()
+    );
+    for (count, what) in [
+        (mutants.allowed.len(), "allowed"),
+        (mutants.timed_out.len(), "timed out"),
+        (mutants.out_of_memory.len(), "out of memory"),
+        (mutants.untested as usize, "untested"),
+    ] {
+        if count > 0 {
+            tally.push_str(&format!(", {count} {what}"));
+        }
+    }
+    tally
+}
+
+#[cfg(test)]
+mod tests;

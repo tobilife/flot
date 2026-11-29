@@ -77,11 +77,16 @@ pub enum Stream {
 pub type Lines = Arc<dyn Fn(Stream, &[u8]) + Send + Sync>;
 
 /// How long a command may run and how many bytes each of its streams may
-/// print before it is stopped.
+/// print before it is stopped, and how much memory each process it starts
+/// may hold.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
     pub timeout: Duration,
     pub max_output_bytes: usize,
+    /// Bytes of data each process may hold, `RLIMIT_DATA`, which its children
+    /// inherit; past it an allocation fails. Held on Linux only: macOS takes
+    /// the limit and does not keep to it, and Windows has none.
+    pub memory: Option<u64>,
 }
 
 impl Limits {
@@ -90,6 +95,7 @@ impl Limits {
         Limits {
             timeout: Duration::from_secs(budget.timeout_secs),
             max_output_bytes: budget.max_output_bytes,
+            memory: None,
         }
     }
 }

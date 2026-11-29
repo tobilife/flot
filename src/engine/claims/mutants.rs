@@ -21,7 +21,7 @@ pub enum Mutation {
         report_digest: Option<String>,
         /// The report, judged against the allow list, or why it could not
         /// be read.
-        judged: Result<Judged, String>,
+        judged: Result<Box<Judged>, String>,
         /// Files the verdict judged that the run changed.
         changed: Vec<String>,
     },
@@ -34,6 +34,8 @@ pub struct Judged {
     pub untested: u32,
     pub survived: Vec<Survivor>,
     pub allowed: Vec<Survivor>,
+    pub timed_out: Vec<Survivor>,
+    pub out_of_memory: Vec<Survivor>,
 }
 
 /// Hold the claims verified so far to the mutants of the work: one whose
@@ -104,12 +106,17 @@ pub fn hold_mutants(
                     }
                 }
             };
-            let judged = judged.unwrap_or(Judged {
-                caught: 0,
-                untested: 0,
-                survived: Vec::new(),
-                allowed: Vec::new(),
-            });
+            let judged = judged.map_or_else(
+                |_| Judged {
+                    caught: 0,
+                    untested: 0,
+                    survived: Vec::new(),
+                    allowed: Vec::new(),
+                    timed_out: Vec::new(),
+                    out_of_memory: Vec::new(),
+                },
+                |judged| *judged,
+            );
             (
                 Some(Mutated {
                     command,
@@ -121,6 +128,8 @@ pub fn hold_mutants(
                     untested: judged.untested,
                     survived: judged.survived,
                     allowed: judged.allowed,
+                    timed_out: judged.timed_out,
+                    out_of_memory: judged.out_of_memory,
                 }),
                 reason,
             )

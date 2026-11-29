@@ -43,6 +43,7 @@ fn lines_are_told_as_they_are_kept_and_stop_where_the_record_is_cut() {
             Limits {
                 timeout: Duration::from_secs(10),
                 max_output_bytes: 9,
+                memory: None,
             },
             &StopSignal::default(),
             None,

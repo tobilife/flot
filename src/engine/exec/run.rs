@@ -44,6 +44,7 @@ pub fn run_command(
     let limits = Limits {
         timeout,
         max_output_bytes,
+        memory: None,
     };
     run_confined(command, cwd, env, limits, stop, None, None)
 }
@@ -57,6 +58,7 @@ pub fn run_confined(
     Limits {
         timeout,
         max_output_bytes,
+        memory,
     }: Limits,
     stop: &StopSignal,
     sandbox: Option<&crate::engine::sandbox::Prepared>,
@@ -89,6 +91,32 @@ pub fn run_confined(
         // Lead a new process group so a timeout can stop descendants too.
         builder.process_group(0);
     }
+    #[cfg(target_os = "linux")]
+    if let Some(bytes) = memory {
+        use std::os::unix::process::CommandExt;
+        // SAFETY: getrlimit and setrlimit are async-signal-safe and touch
+        // nothing the parent shares.
+        unsafe {
+            builder.pre_exec(move || {
+                let mut limit = libc::rlimit {
+                    rlim_cur: 0,
+                    rlim_max: 0,
+                };
+                if libc::getrlimit(libc::RLIMIT_DATA, &mut limit) != 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                // A lower limit already set stays.
+                limit.rlim_max = limit.rlim_max.min(bytes);
+                limit.rlim_cur = limit.rlim_max;
+                match libc::setrlimit(libc::RLIMIT_DATA, &limit) {
+                    0 => Ok(()),
+                    _ => Err(std::io::Error::last_os_error()),
+                }
+            });
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = memory;
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

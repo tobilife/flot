@@ -54,7 +54,15 @@ impl Runner<'_> {
         options: &RunOptions,
         escaped: &mut Vec<exec::Escaped>,
     ) -> Result<(Proof, Option<Metrics>, Vec<String>)> {
-        self.prove_with(step, command, place, &[], budget, options, escaped)
+        self.prove_with(
+            step,
+            command,
+            place,
+            &[],
+            exec::Limits::of(budget),
+            options,
+            escaped,
+        )
     }
 
     /// [`Runner::prove`], with `extra` set in the command's environment.
@@ -65,7 +73,7 @@ impl Runner<'_> {
         command: &str,
         place: Place,
         extra: &[(&str, String)],
-        budget: ResolvedBudget,
+        limits: exec::Limits,
         options: &RunOptions,
         escaped: &mut Vec<exec::Escaped>,
     ) -> Result<(Proof, Option<Metrics>, Vec<String>)> {
@@ -112,7 +120,7 @@ impl Runner<'_> {
             command,
             place,
             &env,
-            exec::Limits::of(budget),
+            limits,
             &options.stop,
             None,
             lines.as_ref(),

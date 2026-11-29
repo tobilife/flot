@@ -20,6 +20,9 @@ struct CargoOutcomes {
 struct CargoOutcome {
     scenario: CargoScenario,
     summary: String,
+    /// Its log, relative to the report's directory.
+    #[serde(default)]
+    log_path: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -39,6 +42,7 @@ pub(super) fn cargo_mutants(
     value: serde_json::Value,
     planned: &[u8],
     source: &dyn Fn(&str) -> Option<String>,
+    log: &dyn Fn(&str) -> Option<Vec<u8>>,
 ) -> Result<Report> {
     let outcomes: CargoOutcomes =
         serde_json::from_value(value).context("cargo-mutants' outcomes.json is malformed")?;
@@ -49,6 +53,8 @@ pub(super) fn cargo_mutants(
         caught: 0,
         untested: 0,
         survived: Vec::new(),
+        timed_out: Vec::new(),
+        out_of_memory: Vec::new(),
     };
     for outcome in outcomes.outcomes {
         let mutant = match outcome.scenario {
@@ -59,39 +65,21 @@ pub(super) fn cargo_mutants(
             CargoScenario::Mutant(mutant) => mutant,
         };
         match outcome.summary.as_str() {
-            "CaughtMutant" | "Timeout" => tally.caught += 1,
-            "Unviable" => tally.untested += 1,
-            "MissedMutant" => {
-                let text = source(&mutant.file).with_context(|| {
-                    format!(
-                        "cannot read {}, which the report names; run cargo-mutants from the flow root",
-                        mutant.file
-                    )
-                })?;
-                let location = &mutant.span;
-                let code = span(
-                    &text,
-                    (location.start.line, location.start.column),
-                    (location.end.line, location.end.column),
-                )
-                .with_context(|| format!("{} is placed outside {}", mutant.name, mutant.file))?;
-                // The name leads with where the mutant is, which other code
-                // moves.
-                let place = format!(
-                    "{}:{}:{}: ",
-                    mutant.file, location.start.line, location.start.column
-                );
-                tally.survived.push(Survivor {
-                    mutation: mutant
-                        .name
-                        .strip_prefix(&place)
-                        .unwrap_or(&mutant.name)
-                        .to_string(),
-                    file: mutant.file.clone(),
-                    code: digest::bytes(code.as_bytes()),
-                    line: location.start.line,
-                });
+            "Timeout" => tally.timed_out.push(named(&mutant, source)?),
+            // Past the memory a process may hold, a test fails as an
+            // assertion would: told apart by what it printed.
+            "CaughtMutant"
+                if outcome
+                    .log_path
+                    .as_deref()
+                    .and_then(log)
+                    .is_some_and(|log| ran_out_of_memory(&log)) =>
+            {
+                tally.out_of_memory.push(named(&mutant, source)?)
             }
+            "CaughtMutant" => tally.caught += 1,
+            "Unviable" => tally.untested += 1,
+            "MissedMutant" => tally.survived.push(named(&mutant, source)?),
             other => bail!("{} has the unknown outcome `{other}`", mutant.name),
         }
         tested.insert(mutant.name);
@@ -113,5 +101,46 @@ pub(super) fn cargo_mutants(
         );
     }
     tally.survived.sort();
+    tally.timed_out.sort();
+    tally.out_of_memory.sort();
     Ok(tally)
+}
+
+/// `mutant` as an allow list entry names it.
+fn named(mutant: &CargoMutant, source: &dyn Fn(&str) -> Option<String>) -> Result<Survivor> {
+    let text = source(&mutant.file).with_context(|| {
+        format!(
+            "cannot read {}, which the report names; run cargo-mutants from the flow root",
+            mutant.file
+        )
+    })?;
+    let location = &mutant.span;
+    let code = span(
+        &text,
+        (location.start.line, location.start.column),
+        (location.end.line, location.end.column),
+    )
+    .with_context(|| format!("{} is placed outside {}", mutant.name, mutant.file))?;
+    // The name leads with where the mutant is, which other code moves.
+    let place = format!(
+        "{}:{}:{}: ",
+        mutant.file, location.start.line, location.start.column
+    );
+    Ok(Survivor {
+        mutation: mutant
+            .name
+            .strip_prefix(&place)
+            .unwrap_or(&mutant.name)
+            .to_string(),
+        file: mutant.file.clone(),
+        code: digest::bytes(code.as_bytes()),
+        line: location.start.line,
+    })
+}
+
+/// Whether a log shows a process that ran out of memory: Rust's message
+/// for an allocation that failed, or a kill the out-of-memory killer sends.
+fn ran_out_of_memory(log: &[u8]) -> bool {
+    let has = |text: &[u8]| log.windows(text.len()).any(|window| window == text);
+    (has(b"memory allocation of ") && has(b" bytes failed")) || has(b"(signal: 9, SIGKILL: kill)")
 }

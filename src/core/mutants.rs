@@ -42,23 +42,31 @@ pub struct Survivor {
 /// What a complete report says.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
-    /// Mutants the proof's tests caught, timeouts included.
+    /// Mutants the proof's tests caught.
     pub caught: u32,
     /// Mutants that could not be tested: they did not build, or the tool
     /// was told to ignore them.
     pub untested: u32,
     pub survived: Vec<Survivor>,
+    /// Mutants whose tests ran past their time: no test told them apart,
+    /// though one did not end.
+    pub timed_out: Vec<Survivor>,
+    /// Mutants whose tests ran out of the memory a process may hold: no
+    /// assertion caught them, an allocation that failed did.
+    pub out_of_memory: Vec<Survivor>,
 }
 
 /// Read a report. `planned` is the `mutants.json` cargo-mutants wrote beside
 /// its outcomes, when there is one; `source` reads a file the report names,
 /// relative to the flow root, and is asked only of cargo-mutants' reports,
-/// which carry no source. `root` is the flow root, which a schema report's
+/// which carry no source; `log` reads a log they name, relative to the
+/// report's directory. `root` is the flow root, which a schema report's
 /// project root names the package of its paths within.
 pub fn read_report(
     report: &[u8],
     planned: Option<&[u8]>,
     source: &dyn Fn(&str) -> Option<String>,
+    log: &dyn Fn(&str) -> Option<Vec<u8>>,
     root: &std::path::Path,
 ) -> Result<Report> {
     let value: serde_json::Value =
@@ -66,7 +74,7 @@ pub fn read_report(
     if value.get("cargo_mutants_version").is_some() {
         let planned = planned
             .context("cargo-mutants' outcomes.json has no mutants.json beside it, which lists the mutants to test")?;
-        cargo_mutants(value, planned, source)
+        cargo_mutants(value, planned, source, log)
     } else if value.get("schemaVersion").is_some() {
         schema(value, root)
     } else {

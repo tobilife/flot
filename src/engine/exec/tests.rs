@@ -115,3 +115,36 @@ fn a_signal_death_is_reported_as_a_signal() {
     assert_eq!(outcome.exit_code, None);
     assert_eq!(outcome.signal, Some(9));
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_process_past_its_memory_fails_to_allocate_and_its_children_are_held_too() {
+    let held = |command: &str| {
+        run_confined(
+            command,
+            Path::new("."),
+            &env(),
+            Limits {
+                timeout: Duration::from_secs(10),
+                max_output_bytes: CAP,
+                memory: Some(64 << 20),
+            },
+            &StopSignal::default(),
+            None,
+            None,
+        )
+        .unwrap()
+    };
+    let limit = held("sh -c 'ulimit -d'");
+    assert_eq!(String::from_utf8_lossy(&limit.stdout).trim(), "65536");
+    let small =
+        held("awk 'BEGIN { s = \"x\"; for (i = 0; i < 20; i++) s = s s; print length(s) }'");
+    assert_eq!(
+        (small.exit_code, small.stdout),
+        (Some(0), b"1048576\n".to_vec())
+    );
+    // Doubling a string without end: held, it fails at once, not at 10s.
+    let runaway = held("awk 'BEGIN { s = \"x\"; while (1) s = s s }'");
+    assert!(!runaway.timed_out, "{runaway:?}");
+    assert_ne!(runaway.exit_code, Some(0), "{runaway:?}");
+}

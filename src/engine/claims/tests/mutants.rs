@@ -30,6 +30,8 @@ fn only_a_proof_no_mutant_survives_unallowed_holds() {
         untested: 2,
         survived,
         allowed,
+        timed_out: vec![survivor(3)],
+        out_of_memory: vec![survivor(4)],
     };
     let ran = |exit_code: Option<i32>,
                timed_out: bool,
@@ -43,11 +45,12 @@ fn only_a_proof_no_mutant_survives_unallowed_holds() {
             output_digest: "sha256:mutants".into(),
         },
         report_digest: Some("sha256:report".into()),
-        judged,
+        judged: judged.map(Box::new),
         changed,
     };
 
-    // Every survivor allowed: verified, with what was tested recorded.
+    // Every survivor allowed: verified, with what was tested recorded,
+    // the mutants that did not end and that ran out of memory by name.
     let mut limitations = Vec::new();
     let held = hold_mutants(
         "s",
@@ -74,6 +77,8 @@ fn only_a_proof_no_mutant_survives_unallowed_holds() {
             untested: 2,
             survived: vec![],
             allowed: vec![survivor(1)],
+            timed_out: vec![survivor(3)],
+            out_of_memory: vec![survivor(4)],
         })
     );
 

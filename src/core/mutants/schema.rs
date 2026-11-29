@@ -60,6 +60,8 @@ pub(super) fn schema(value: serde_json::Value, root: &std::path::Path) -> Result
         caught: 0,
         untested: 0,
         survived: Vec::new(),
+        timed_out: Vec::new(),
+        out_of_memory: Vec::new(),
     };
     for (path, file) in &report.files {
         let file_name = if is_contained(path) {
@@ -71,9 +73,9 @@ pub(super) fn schema(value: serde_json::Value, root: &std::path::Path) -> Result
         let file_name = file_name.to_string_lossy().replace('\\', "/");
         for mutant in &file.mutants {
             match mutant.status.as_str() {
-                "Killed" | "Timeout" => tally.caught += 1,
+                "Killed" => tally.caught += 1,
                 "CompileError" | "RuntimeError" | "Ignored" => tally.untested += 1,
-                "Survived" | "NoCoverage" => {
+                status @ ("Survived" | "NoCoverage" | "Timeout") => {
                     let location = &mutant.location;
                     let code = span(
                         &file.source,
@@ -86,7 +88,7 @@ pub(super) fn schema(value: serde_json::Value, root: &std::path::Path) -> Result
                             mutant.id
                         )
                     })?;
-                    tally.survived.push(Survivor {
+                    let named = Survivor {
                         file: file_name.clone(),
                         mutation: match &mutant.replacement {
                             Some(replacement) => {
@@ -96,7 +98,11 @@ pub(super) fn schema(value: serde_json::Value, root: &std::path::Path) -> Result
                         },
                         code: digest::bytes(code.as_bytes()),
                         line: location.start.line,
-                    });
+                    };
+                    match status {
+                        "Timeout" => tally.timed_out.push(named),
+                        _ => tally.survived.push(named),
+                    }
                 }
                 "Pending" => bail!("mutant {} of {path} was never tested", mutant.id),
                 other => bail!(
@@ -107,6 +113,7 @@ pub(super) fn schema(value: serde_json::Value, root: &std::path::Path) -> Result
         }
     }
     tally.survived.sort();
+    tally.timed_out.sort();
     Ok(tally)
 }
 

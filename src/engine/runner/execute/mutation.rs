@@ -16,6 +16,8 @@ use crate::engine::git::Git;
 use crate::engine::keying::{self, Facts};
 use crate::engine::runner::{RunOptions, Runner};
 
+mod capacity;
+
 use super::scratch::Scratch;
 use super::verify::Place;
 
@@ -24,10 +26,14 @@ impl Runner<'_> {
     /// root with `$FLOT_MUTANTS_DIR`, an empty directory for its report, and
     /// `$FLOT_PROOFS_FROM`, the commit proofs are checked against, when there
     /// is one, with `$FLOT_CHANGES`, the diff since it without what it only
-    /// moves. Its report is judged against the allow list as the proof read
-    /// it, and only while the run left the files the verdict judged as they
-    /// were: the outputs as recorded and the proof inputs as `after` has
-    /// them. That run counts as the step's spend.
+    /// moves. Each process it starts may hold [`capacity::MEMORY`], or the
+    /// MiB `$FLOT_MUTANT_MEMORY_MB` of the step's or flot's environment
+    /// says, and `$CARGO_MUTANTS_JOBS`, unless set, tests as many mutants at
+    /// once as the cores and the memory free for that many allow. Its report
+    /// is judged against the allow list as the proof read it, and only while
+    /// the run left the files the verdict judged as they were: the outputs
+    /// as recorded and the proof inputs as `after` has them. That run counts
+    /// as the step's spend.
     pub(super) fn mutated(
         &self,
         step: &Step,
@@ -58,12 +64,25 @@ impl Runner<'_> {
                     .with_context(|| format!("cannot write {}", changes.display()))?;
                 extra.push(("FLOT_CHANGES", changes.to_string_lossy().into_owned()));
             }
+            let ours = std::env::var("FLOT_MUTANT_MEMORY_MB").ok();
+            let mib = step.env.get("FLOT_MUTANT_MEMORY_MB").or(ours.as_ref());
+            let memory = capacity::memory(mib.map(String::as_str))?;
+            let set = |name: &str| step.env.contains_key(name) || std::env::var_os(name).is_some();
+            if !set("CARGO_MUTANTS_JOBS") {
+                let cores = std::thread::available_parallelism().map_or(1, usize::from);
+                let jobs = capacity::jobs(cores, capacity::available(), memory);
+                extra.push(("CARGO_MUTANTS_JOBS", jobs.to_string()));
+            }
+            let limits = exec::Limits {
+                memory: Some(memory),
+                ..exec::Limits::of(budget)
+            };
             let (run, metrics, notes) = self.prove_with(
                 step,
                 &mutants.run,
                 Place::Work,
                 &extra,
-                budget,
+                limits,
                 options,
                 escaped,
             )?;
@@ -100,6 +119,7 @@ impl Runner<'_> {
                 Ok(report) => (
                     Some(self.store.put_bytes(&report)?),
                     self.judge(mutants, &report, &report_path, after)
+                        .map(Box::new)
                         .map_err(|error| format!("{error:#}")),
                 ),
             };
@@ -150,7 +170,14 @@ impl Runner<'_> {
             }
             std::fs::read_to_string(self.root.join(file)).ok()
         };
-        let read = mutants::read_report(report, planned.as_deref(), &source, &root)?;
+        let dir = path.parent().unwrap_or(Path::new("."));
+        let log = |file: &str| -> Option<Vec<u8>> {
+            if !crate::core::flow::is_contained(file) {
+                return None;
+            }
+            std::fs::read(dir.join(file)).ok()
+        };
+        let read = mutants::read_report(report, planned.as_deref(), &source, &log, &root)?;
         let allowed = match &mutants.allow {
             None => Vec::new(),
             Some(allow) => match after.verify_inputs.iter().find(|file| &file.path == allow) {
@@ -174,6 +201,8 @@ impl Runner<'_> {
             untested: read.untested,
             survived,
             allowed,
+            timed_out: read.timed_out,
+            out_of_memory: read.out_of_memory,
         })
     }
 }

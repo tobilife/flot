@@ -809,20 +809,41 @@ split in two, or renamed, then mutates only what the move changed, as a
 `mod` line, a `use` path or a `pub(super)`, or a line edited on the way;
 alone, a `}` or a blank line that matches one deleted elsewhere is no
 move, as git's `--color-moved` counts it. cargo-mutants takes it as is:
-`cargo mutants --in-diff "$FLOT_CHANGES"`. `report` is the report's path in
-that directory, in one of two formats:
+`cargo mutants --in-diff "$FLOT_CHANGES"`.
+
+On Linux each process `run` starts may hold 3 GiB of data
+(`RLIMIT_DATA`), or the MiB `$FLOT_MUTANT_MEMORY_MB` of the step's `env`
+or flot's environment says: a mutant that
+allocates without end fails at that, not after filling the machine or the
+CI runner. macOS and Windows hold none. Unless the step's or flot's
+environment sets it, `$CARGO_MUTANTS_JOBS` is how many mutants fit at
+once: one a core, no more than the memory free at 3 GiB each, the least
+of what the system has available and any control group flot runs in
+leaves, and one where that is not known; `-j` on the command line still
+goes first. Give cargo-mutants no `--timeout` and it gives a mutant's
+tests five times what they took unmutated, at least 20 s.
+
+`report` is the report's path in that directory, in one of two formats:
 
 - the mutation testing report schema, versions 1 and 2, which StrykerJS
-  and the tools that share it write. `Killed` and `Timeout` count as
-  caught, `Survived` and `NoCoverage` as survived, `CompileError`,
+  and the tools that share it write. `Killed` counts as caught, `Timeout`
+  as timed out, `Survived` and `NoCoverage` as survived, `CompileError`,
   `RuntimeError` and `Ignored` as untested; a `Pending` mutant was never
   tested, so the report verifies nothing. Paths are read under the
   report's `projectRoot`, which must be in the flow root.
 - cargo-mutants' `outcomes.json`, with the `mutants.json` it writes beside
   it: a mutant that file lists without an outcome was never tested, so the
   report verifies nothing, and neither does a failing baseline.
-  `MissedMutant` counts as survived, `Unviable` as untested. Run it from
-  the flow root, which the report's paths are relative to.
+  `MissedMutant` counts as survived, `Timeout` as timed out, `Unviable`
+  as untested, and `CaughtMutant` as caught unless its log shows a
+  process that ran out of memory, Rust's `memory allocation of N bytes
+  failed` or a `SIGKILL`, which counts as out of memory. Run it from the
+  flow root, which the report's paths are relative to.
+
+A mutant that timed out or ran out of memory is not caught: no test told
+it apart, its tests only did not end or could not allocate. Neither keeps
+a claim unverified, as a survivor does, but `flot show` counts and names
+each, so a runaway mutant does not hide that no test reaches its code.
 
 Real output on open-design, after a test of a new `sidecarStampArgs` was
 loosened to `expect(sidecarStampArgs(validStamp)).toHaveLength(5)`:

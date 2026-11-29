@@ -34,6 +34,7 @@ fn read(report: &str) -> Result<Report> {
         report.as_bytes(),
         None,
         &|_| None,
+        &|_| None,
         std::path::Path::new("/work"),
     )
 }
@@ -41,8 +42,19 @@ fn read(report: &str) -> Result<Report> {
 #[test]
 fn a_schema_report_counts_what_survived_by_the_code_it_changes() {
     let report = read(&stryker(["Survived", "Killed", "NoCoverage", "Timeout"])).unwrap();
-    assert_eq!((report.caught, report.untested), (2, 0));
+    assert_eq!((report.caught, report.untested), (1, 0));
     let code = |text: &str| digest::bytes(text.as_bytes());
+    // A mutant whose tests did not end is no more caught than one that
+    // survived.
+    assert_eq!(
+        report.timed_out,
+        [Survivor {
+            file: "packages/sidecar-proto/src/index.ts".into(),
+            mutation: "BlockStatement: {}".into(),
+            code: code("{\n    super(message);\n    this.name = \"SidecarContractError\";\n  }"),
+            line: 2,
+        }]
+    );
     assert_eq!(
         report.survived,
         [

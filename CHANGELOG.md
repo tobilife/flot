@@ -16,7 +16,10 @@
   only what the move changed: a block of added lines the diff deletes
   elsewhere, the same but for whitespace, is no change. flot's own
   `mutants` step reads it. Found splitting the shell reader: 772 mutants
-  of the diff, 35 of what the split changed.
+  of the diff, 35 of what the split changed. A file not yet added to git
+  is in it as added, so a run before a commit mutates it too; the index
+  is left as it is. Found running flot on a crate whose function moved to
+  a new file: the file's mutants were never tested.
 - `$FLOT_CHANGES` also leaves out what changes no code a mutant could
   tell: files of tests, and in Rust, Java and C# a run of changed lines
   that changes only comments or the space between tokens, as a doc

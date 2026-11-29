@@ -13,7 +13,7 @@ use crate::core::flow::Flow;
 use crate::core::receipt::{ClaimCounts, ClaimRecord, Receipt, RunManifest, Verdict};
 use crate::engine::baseline::Baseline;
 use crate::engine::git::Git;
-use crate::engine::runner::{Runner, StaleStep};
+use crate::engine::runner::{Revision, Runner, StaleStep};
 use crate::service::audit::{self, Audit, Outcome};
 use crate::service::{flaky, search};
 use crate::service::{PlanEntry, RunOptions, RunReport, Workspace, DEFAULT_FLOW_FILE};
@@ -146,13 +146,20 @@ impl Workspace {
             .collect();
         let vouched = audit::vouched(&store, &manifest)?;
         let flow = self.flow().ok();
-        let baseline = self.baseline(flow.as_ref(), None)?;
+        // `show` names no revision and reads a run wherever it is: one that
+        // cannot be read here, as in a CI checkout that did not fetch it,
+        // only leaves the checks against it out.
+        let (baseline, revision) = match self.baseline(flow.as_ref(), None) {
+            Ok(baseline) => (baseline, Revision::Made),
+            Err(_) => (None, Revision::Unknown),
+        };
         let stale = self.stale(
             &store,
             &manifest,
             &receipts,
             flow.as_ref(),
             baseline.as_ref(),
+            revision,
         )?;
         Ok(RunDetail {
             imported: store.is_imported(&manifest.run_id),
@@ -184,6 +191,7 @@ impl Workspace {
             &receipts,
             flow.as_ref(),
             baseline.as_ref(),
+            Revision::Made,
         )?);
         Ok(audit)
     }
@@ -198,13 +206,14 @@ impl Workspace {
         receipts: &[Receipt],
         flow: Option<&Flow>,
         baseline: Option<&Baseline>,
+        revision: Revision,
     ) -> Result<Vec<StaleStep>> {
         let Some(flow) = flow.filter(|flow| flow.meta.name == manifest.flow) else {
             return Ok(Vec::new());
         };
         Runner::new(flow, &self.root, store)
             .with_baseline(baseline)
-            .stale(receipts, manifest.partial.is_none())
+            .stale(receipts, manifest.partial.is_none(), revision)
     }
 
     pub fn diff(&self, left: &str, right: &str) -> Result<RunDiff> {

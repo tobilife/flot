@@ -16,6 +16,34 @@ use crate::store::Recalled;
 
 use super::Runner;
 
+/// Which of a receipt's checks against the revision proofs are held to
+/// count when [`Runner::stands`] judges it: whether its proof failed before
+/// the change, what the held files were, which mutants it tested.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Revision {
+    /// Each, made or not: a receipt that stands in for running its step
+    /// must have made every one at this revision.
+    Every,
+    /// Those its proof made. One it did not make, as a proof that differed
+    /// from the revision does not, is no change since: its claims are
+    /// unverified for that already.
+    Made,
+    /// None: the revision proofs are held to cannot be read here, so
+    /// nothing says it moved.
+    Unknown,
+}
+
+impl Revision {
+    /// Whether a check, `made` by the proof or not, counts.
+    fn counts(self, made: bool) -> bool {
+        match self {
+            Revision::Every => true,
+            Revision::Made => made,
+            Revision::Unknown => false,
+        }
+    }
+}
+
 impl Runner<'_> {
     /// A reusable receipt for this key, with why one was passed over.
     ///
@@ -57,19 +85,18 @@ impl Runner<'_> {
             }
         }
         Ok(self
-            .stands(step, &recalled.receipt, true, notes)?
+            .stands(step, &recalled.receipt, Revision::Every, notes)?
             .then_some(recalled))
     }
 
     /// Whether `known`, a receipt of `step` with the key `step` has now,
-    /// still stands for running it here, with why not when it does not. A
-    /// check against the revision that its proof did not make, as one that
-    /// differed from it does not, fails it only when `unmade` says so.
+    /// still stands for running it here, with why not when it does not;
+    /// `revision` says which of its checks against the revision count.
     pub(super) fn stands(
         &self,
         step: &Step,
         known: &Receipt,
-        unmade: bool,
+        revision: Revision,
         notes: &mut Vec<String>,
     ) -> Result<bool> {
         // The key covers the claims; this guards the reuse decision itself.
@@ -94,7 +121,7 @@ impl Runner<'_> {
                 .iter()
                 .find_map(|claim| claim.before.as_ref())
                 .map(|before| before.commit.as_str());
-            if (unmade || checked_at.is_some())
+            if revision.counts(checked_at.is_some())
                 && checked_at != self.baseline.map(|baseline| baseline.commit.as_str())
             {
                 notes.push(
@@ -112,7 +139,7 @@ impl Runner<'_> {
                 .iter()
                 .find_map(|claim| claim.held.as_ref())
                 .map(|held| held.base.clone());
-            if (unmade || held_at.is_some())
+            if revision.counts(held_at.is_some())
                 && held_at != self.baseline.map(|baseline| baseline.held_base(&step.held))
             {
                 notes.push(
@@ -131,7 +158,7 @@ impl Runner<'_> {
                 .iter()
                 .find_map(|claim| claim.mutants.as_ref())
                 .map(|mutants| mutants.commit.as_deref());
-            if (unmade || tested_at.is_some())
+            if revision.counts(tested_at.is_some())
                 && tested_at != Some(self.baseline.map(|baseline| baseline.commit.as_str()))
             {
                 notes.push(

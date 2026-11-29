@@ -165,3 +165,22 @@ mutants = { run = "sh mutate.sh", report = "report.json" }
         ]
     );
 }
+
+#[test]
+fn show_reads_a_run_whose_revision_is_not_here_and_leaves_only_those_checks_out() {
+    let flow = "[flow]\nname = \"t\"\nproofs_from = \"main\"\n\n[[step]]\nid = \"before\"\nrun = \"true\"\ninputs = [\"kept.txt\"]\nclaims = [\"kept.txt is there\"]\nverify = \"test -f kept.txt\"\nfails_before = true\n";
+    let (dir, workspace) = committed(flow, &[]);
+    std::fs::write(dir.path().join("kept.txt"), "kept\n").unwrap();
+    workspace.run(&RunOptions::default()).unwrap();
+    // As a CI checkout that did not fetch the revision proofs are held to.
+    git(dir.path(), &["branch", "-m", "main", "work"]);
+    assert!(workspace.verify("latest", None).is_err());
+    let detail = workspace.show("latest").unwrap();
+    assert_eq!(detail.result, Outcome::Passed);
+    assert!(detail.stale.is_empty(), "{:?}", detail.stale);
+    std::fs::write(dir.path().join("kept.txt"), "changed\n").unwrap();
+    assert_eq!(
+        workspace.show("latest").unwrap().stale,
+        [stale("before", "inputs changed: kept.txt")]
+    );
+}

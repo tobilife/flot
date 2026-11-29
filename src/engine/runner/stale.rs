@@ -10,6 +10,7 @@ use serde::Serialize;
 use crate::core::receipt::{FileDigest, Receipt, ToolIdentity};
 use crate::engine::keying;
 
+use super::reuse::Revision;
 use super::Runner;
 
 /// A step of a recorded run that no longer matches the workspace.
@@ -32,10 +33,14 @@ impl Runner<'_> {
     /// Each step is keyed with the receipts it followed in the run, so a step
     /// is stale for what changed under it, and its dependents for what
     /// changed under them. An output a step recorded and that is not on disk
-    /// is read as recorded: a run now puts it back. A check against the
-    /// revision that the step's proof did not make is no change: its claims
-    /// are unverified for that already.
-    pub fn stale(&self, receipts: &[Receipt], whole: bool) -> Result<Vec<StaleStep>> {
+    /// is read as recorded: a run now puts it back. `revision` says which
+    /// checks against the revision proofs are held to count.
+    pub fn stale(
+        &self,
+        receipts: &[Receipt],
+        whole: bool,
+        revision: Revision,
+    ) -> Result<Vec<StaleStep>> {
         let pending: Vec<FileDigest> = receipts
             .iter()
             .flat_map(|receipt| &receipt.identity.outputs)
@@ -66,7 +71,7 @@ impl Runner<'_> {
                     if self.step_key(&step, &facts, &identity.deps) != identity.step_key {
                         reasons = rekeyed(receipt, &facts);
                     } else {
-                        self.stands(&step, receipt, false, &mut reasons)?;
+                        self.stands(&step, receipt, revision, &mut reasons)?;
                     }
                     reasons
                 }

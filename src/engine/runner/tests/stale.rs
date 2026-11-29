@@ -3,7 +3,7 @@
 use super::support::Workspace;
 use crate::core::flow::Flow;
 use crate::core::receipt::{Receipt, ToolIdentity};
-use crate::engine::runner::{RunOptions, RunReport, Runner, StaleStep};
+use crate::engine::runner::{Revision, RunOptions, RunReport, Runner, StaleStep};
 
 const FLOW: &str = r#"
 [flow]
@@ -42,7 +42,7 @@ fn receipts(workspace: &Workspace, report: &RunReport) -> Vec<Receipt> {
 }
 
 fn stale_in(runner: &Runner<'_>, receipts: &[Receipt]) -> Vec<StaleStep> {
-    runner.stale(receipts, true).unwrap()
+    runner.stale(receipts, true, Revision::Made).unwrap()
 }
 
 fn stale(step_id: &str, reason: &str) -> StaleStep {
@@ -102,7 +102,7 @@ fn a_flow_that_changed_since_makes_its_run_stale() {
     let check = |flow: &str, whole: bool| {
         let flow = Flow::parse(flow).unwrap();
         Runner::new(&flow, workspace.root(), &workspace.store)
-            .stale(&receipts, whole)
+            .stale(&receipts, whole, Revision::Made)
             .unwrap()
     };
     let edited = FLOW.replace("cat b.txt", "cat b.txt b.txt");
@@ -195,7 +195,7 @@ candidates = ["one", "two"]
             .unwrap();
     assert_eq!(
         Runner::new(&narrowed, workspace.root(), &workspace.store)
-            .stale(&receipts, true)
+            .stale(&receipts, true, Revision::Made)
             .unwrap(),
         [stale(
             "pick",

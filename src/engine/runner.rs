@@ -19,6 +19,7 @@ mod run;
 mod stale;
 
 pub use self::plan::PlanEntry;
+pub use self::reuse::Revision;
 pub use self::stale::StaleStep;
 
 /// Why the claims of a step whose sandbox cannot be enforced here stay

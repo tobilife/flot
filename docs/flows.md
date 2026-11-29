@@ -261,6 +261,9 @@ checked with the receipts it followed in the run, so the change is named
 at the step it is under. An output that is not on disk is not a change: a
 run puts it back. `stale` lists each step with why, and exits 2. A run of
 another flow than the one here, or with no flow here, is not checked.
+`flot show` names no revision: when the one proofs are held to cannot be
+read here, as in a checkout that did not fetch it, it leaves the checks
+against it out, where `flot verify` stops with exit 4.
 
 ```text
 $ echo bye > app.sh

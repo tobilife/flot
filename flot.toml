@@ -111,8 +111,9 @@ if [ -s "$FLOT_CHANGES" ]; then
 fi
 '''
 run = '''
-# The changes since main without what they only move: a split mutates only
-# the lines it changed, as a `mod` line, a `use` path or a `pub(super)`.
+# The changes since main without what they only move, nor what changes only
+# comments, layout or tests: a split mutates only the lines it changed, as a
+# `mod` line, a `use` path or a `pub(super)`.
 : "${FLOT_CHANGES:?a flot that sets FLOT_CHANGES runs this}"
 mutants=""
 if [ -s "$FLOT_CHANGES" ]; then

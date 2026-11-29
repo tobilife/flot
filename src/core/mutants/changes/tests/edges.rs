@@ -18,12 +18,12 @@ fn a_mark_of_no_newline_goes_with_its_line() {
         "+++ b/src/b.rs",
         "@@ -1 +1,2 @@",
         "-fn b() {}",
-        "+fn b() {}",
+        "+fn b() -> u8 { 1 }",
         "+fn moved() -> u32 { 4_000_000_000 }",
         "\\ No newline at end of file",
     ]);
-    let left = unmoved(&moved).unwrap();
-    assert_eq!(changes(&left), ["-fn b() {}", "+fn b() {}"]);
+    let left = changes(&moved).unwrap();
+    assert_eq!(edits(&left), ["-fn b() {}", "+fn b() -> u8 { 1 }"]);
     assert!(
         left.ends_with(" fn moved() -> u32 { 4_000_000_000 }\n\\ No newline at end of file\n"),
         "{left}"
@@ -34,7 +34,7 @@ fn a_mark_of_no_newline_goes_with_its_line() {
 
 #[test]
 fn a_diff_that_is_not_one_is_refused() {
-    assert_eq!(unmoved("").unwrap(), "");
+    assert_eq!(changes("").unwrap(), "");
     for broken in [
         "+fn a() {}\n",
         "diff --git a/x b/x\n@@ -1 +1 @@\n",
@@ -45,7 +45,7 @@ fn a_diff_that_is_not_one_is_refused() {
         "diff --git a/x b/x\n@@ -1,2 +1 @@\n a\n b\n",
         "diff --git a/x b/x\n@@ -1 +1,2 @@\n-a\n-b\n",
     ] {
-        assert!(unmoved(broken).is_err(), "{broken:?}");
+        assert!(changes(broken).is_err(), "{broken:?}");
     }
 }
 
@@ -65,7 +65,7 @@ fn a_hunk_left_with_no_old_lines_starts_at_the_line_before() {
         "@@ -1,0 +2 @@",
         "+fn moved() -> u32 { 4_000_000_000 }",
     ]);
-    let left = unmoved(&moved).unwrap();
+    let left = changes(&moved).unwrap();
     // The mark of no newline went with its deleted line.
     assert_eq!(
         left,
@@ -105,10 +105,10 @@ fn of_two_blocks_it_could_be_the_one_deleted_first_moves() {
         .map(String::from),
     );
     lines.push(format!("+{block}"));
-    let left = unmoved(&diff(&lines.iter().map(String::as_str).collect::<Vec<_>>())).unwrap();
+    let left = changes(&diff(&lines.iter().map(String::as_str).collect::<Vec<_>>())).unwrap();
     assert!(
         !left.contains("src/a.rs") && left.contains("+++ b/src/c.rs"),
         "{left}"
     );
-    assert_eq!(changes(&left), [format!("-{block}")]);
+    assert_eq!(edits(&left), [format!("-{block}")]);
 }

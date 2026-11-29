@@ -1,28 +1,33 @@
-//! A diff without what it only moves: a block of lines it adds that it
-//! deletes elsewhere in the same diff, the same but for whitespace. A file
-//! split in two, or renamed, changes no code there, so the code needs no
-//! new test: what a mutation tester should test is what the move changed,
-//! as a `mod` line, a `use` path or a `pub(super)`.
+//! A diff without what no mutant of it could tell: the lines it only
+//! moves, those that change only comments or layout, and those of tests.
 //!
-//! The moved lines it adds stay in the diff as context, so the new side
-//! still matches the tree, and the moved lines it deletes go. A block must
-//! hold enough letters and digits to count, as git's `--color-moved`
-//! counts them: alone, a `}` or a blank line that matches one deleted
-//! elsewhere is no move.
+//! A block of lines it adds that it deletes elsewhere in the same diff,
+//! the same but for whitespace, is moved. A file split in two, or renamed,
+//! changes no code there, so the code needs no new test: what a mutation
+//! tester should test is what the move changed, as a `mod` line, a `use`
+//! path or a `pub(super)`. A block must hold enough letters and digits to
+//! count, as git's `--color-moved` counts them: alone, a `}` or a blank
+//! line that matches one deleted elsewhere is no move.
+//!
+//! The lines left out that it adds stay in the diff as context, so the new
+//! side still matches the tree, and those it deletes go.
 
-mod matching;
+mod inert;
+mod moved;
 mod parse;
 
 use anyhow::Result;
 
-use matching::mark_moves;
+use inert::mark_inert;
+use moved::mark_moves;
 use parse::{parse, Hunk};
 
 /// `diff`, a unified diff as `git diff` writes it, without the lines it
-/// only moves.
-pub fn unmoved(diff: &str) -> Result<String> {
+/// only moves, that change only comments or layout, or that are of tests.
+pub fn changes(diff: &str) -> Result<String> {
     let mut patches = parse(diff)?;
     mark_moves(&mut patches);
+    mark_inert(&mut patches);
     let mut out = String::new();
     for patch in &patches {
         let hunks: Vec<String> = patch.hunks.iter().filter_map(render).collect();
@@ -37,7 +42,7 @@ pub fn unmoved(diff: &str) -> Result<String> {
 /// The hunk as it is left, with its counts; `None` when it changes
 /// nothing more.
 fn render(hunk: &Hunk) -> Option<String> {
-    if !hunk.moved.contains(&true) {
+    if !hunk.left.contains(&true) {
         return Some(
             hunk.lines
                 .iter()
@@ -47,8 +52,8 @@ fn render(hunk: &Hunk) -> Option<String> {
     let mut lines: Vec<String> = Vec::new();
     let (mut old, mut new, mut changes) = (0, 0, false);
     let mut dropped = false;
-    for (line, moved) in hunk.lines.iter().zip(&hunk.moved) {
-        match (line.as_bytes()[0], moved) {
+    for (line, left) in hunk.lines.iter().zip(&hunk.left) {
+        match (line.as_bytes()[0], left) {
             (b'\\', _) if dropped => continue,
             (b'\\', _) => {}
             (b'-', true) => {

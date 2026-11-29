@@ -1,6 +1,7 @@
 use super::*;
 
 mod edges;
+mod inert;
 
 /// A diff of `lines`, each ended by a newline.
 fn diff(lines: &[&str]) -> String {
@@ -8,7 +9,7 @@ fn diff(lines: &[&str]) -> String {
 }
 
 /// The lines `diff` adds and deletes, without their file headers.
-fn changes(diff: &str) -> Vec<&str> {
+fn edits(diff: &str) -> Vec<&str> {
     diff.lines()
         .filter(|line| {
             (line.starts_with('+') || line.starts_with('-'))
@@ -94,8 +95,8 @@ fn a_pure_move_leaves_nothing_to_mutate() {
             "}",
         ],
     );
-    let left = unmoved(&moved).unwrap();
-    assert_eq!(changes(&left), ["+mod b;", "+"]);
+    let left = changes(&moved).unwrap();
+    assert_eq!(edits(&left), ["+mod b;", "+"]);
     assert_in_tree(&left, &moved);
     // Moved within the file, nothing is left at all.
     let within = diff(&[
@@ -112,7 +113,7 @@ fn a_pure_move_leaves_nothing_to_mutate() {
         " fn third() {}",
         " fn fourth() {}",
     ]);
-    assert_eq!(unmoved(&within).unwrap(), "");
+    assert_eq!(changes(&within).unwrap(), "");
 }
 
 #[test]
@@ -126,8 +127,8 @@ fn a_line_changed_in_a_move_is_all_that_is_left_of_it() {
             "}",
         ],
     );
-    let left = unmoved(&moved).unwrap();
-    assert_eq!(changes(&left), ["+mod b;", "+", "+    doubled + 2"]);
+    let left = changes(&moved).unwrap();
+    assert_eq!(edits(&left), ["+mod b;", "+", "+    doubled + 2"]);
     assert_in_tree(&left, &moved);
     assert!(left.contains("@@ -1,3 +1,4 @@\n fn moved"), "{left}");
 }
@@ -143,9 +144,9 @@ fn what_a_move_changes_in_a_line_is_left() {
             "}",
         ],
     );
-    let left = unmoved(&moved).unwrap();
+    let left = changes(&moved).unwrap();
     assert_eq!(
-        changes(&left),
+        edits(&left),
         [
             "+mod b;",
             "+",
@@ -184,9 +185,9 @@ fn renamed(lines: &[&str], changed: &str) -> String {
 #[test]
 fn a_rename_is_a_move() {
     let lines = MOVED[1..].to_vec();
-    assert_eq!(unmoved(&renamed(&lines, lines[2])).unwrap(), "");
-    let left = unmoved(&renamed(&lines, "    doubled - 1")).unwrap();
-    assert_eq!(changes(&left), ["+    doubled - 1"]);
+    assert_eq!(changes(&renamed(&lines, lines[2])).unwrap(), "");
+    let left = changes(&renamed(&lines, "    doubled - 1")).unwrap();
+    assert_eq!(edits(&left), ["+    doubled - 1"]);
     assert!(left.contains("@@ -1,3 +1,4 @@"), "{left}");
 }
 
@@ -199,12 +200,13 @@ fn added_and_changed_lines_are_left_as_they_were() {
         "index 1111111..2222222 100644",
         "--- a/src/a.rs",
         "+++ b/src/a.rs",
-        "@@ -1,4 +1,3 @@ fn keep() {}",
+        "@@ -1,5 +1,3 @@ fn keep() {}",
         " fn moved(x: u32) -> u32 {",
         "-    x * 2",
         "+    x * 3",
         " }",
         "-",
+        "-const GONE: u8 = 0;",
         "@@ -9 +9,5 @@",
         " fn other() {}",
         "+",
@@ -221,7 +223,7 @@ fn added_and_changed_lines_are_left_as_they_were() {
         "+    y();",
         "+}",
     ]);
-    assert_eq!(unmoved(&changed).unwrap(), changed);
+    assert_eq!(changes(&changed).unwrap(), changed);
 }
 
 #[test]
@@ -231,9 +233,9 @@ fn a_deleted_line_backs_one_move_at_most() {
         &MOVED,
         &[MOVED[1], MOVED[2], MOVED[3], MOVED[4], MOVED[1], MOVED[2]],
     );
-    let left = unmoved(&copied).unwrap();
+    let left = changes(&copied).unwrap();
     assert_eq!(
-        changes(&left),
+        edits(&left),
         [
             "+mod b;",
             "+",

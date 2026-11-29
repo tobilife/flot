@@ -48,7 +48,7 @@ pub fn estimate(listed: &str, each: Duration, jobs: usize) -> Estimate {
 /// Why a run `estimate` says of is not started within `budget` seconds,
 /// `jobs` at a time at `each` a mutant, when it would go past it. `moved`
 /// is how many changed lines the diff had and how many of them were left
-/// out as moved.
+/// out as changing no code.
 pub fn past_budget(
     estimate: &Estimate,
     budget: u64,
@@ -67,7 +67,7 @@ pub fn past_budget(
         .collect();
     let moved = match moved {
         Some((lines, moved)) => format!(
-            "; of the {lines} lines the change adds and deletes, {moved} only move and are left out"
+            "; of the {lines} lines the change adds and deletes, {moved} are left out as moves, comments, layout or tests"
         ),
         None => String::new(),
     };
@@ -95,11 +95,11 @@ fn span(secs: u64) -> String {
     }
 }
 
-/// How many lines `whole` adds and deletes, and how many of them `unmoved`,
-/// the same diff without what it only moves, leaves out.
-pub fn moved(whole: &str, unmoved: &str) -> (usize, usize) {
+/// How many lines `whole` adds and deletes, and how many of them
+/// `changes`, the same diff without what changes no code, leaves out.
+pub fn moved(whole: &str, changes: &str) -> (usize, usize) {
     let lines = changed_lines(whole);
-    (lines, lines.saturating_sub(changed_lines(unmoved)))
+    (lines, lines.saturating_sub(changed_lines(changes)))
 }
 
 /// How many lines `diff` adds and deletes.

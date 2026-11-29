@@ -126,7 +126,7 @@ pub(super) fn mark_moves(patches: &mut [Patch]) {
         }
     }
     for (p, h, l) in moves {
-        patches[p].hunks[h].moved[l] = true;
+        patches[p].hunks[h].left[l] = true;
     }
     for sign in *b"-+" {
         for run in runs(patches, sign) {
@@ -143,8 +143,8 @@ fn spread_blanks(patches: &mut [Patch], run: &[At]) {
     for order in [run.to_vec(), run.iter().rev().copied().collect()] {
         for pair in order.windows(2) {
             let ((p, h, l), (q, i, m)) = (pair[0], pair[1]);
-            if patches[p].hunks[h].moved[l] && blank(patches, pair[1]) {
-                patches[q].hunks[i].moved[m] = true;
+            if patches[p].hunks[h].left[l] && blank(patches, pair[1]) {
+                patches[q].hunks[i].left[m] = true;
             }
         }
     }

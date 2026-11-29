@@ -8,6 +8,19 @@ pub(super) struct Patch<'a> {
     pub(super) hunks: Vec<Hunk<'a>>,
 }
 
+impl Patch<'_> {
+    /// The file's path, as its new side names it or, deleted, its old.
+    pub(super) fn path(&self) -> Option<&str> {
+        let side = |marker: &str, prefix: &str| {
+            self.header.iter().find_map(|line| {
+                let name = line.strip_prefix(marker)?.trim_end_matches(['\n', '\r']);
+                name.strip_prefix(prefix)
+            })
+        };
+        side("+++ ", "b/").or_else(|| side("--- ", "a/"))
+    }
+}
+
 pub(super) struct Hunk<'a> {
     pub(super) header: &'a str,
     pub(super) old_start: usize,
@@ -16,12 +29,12 @@ pub(super) struct Hunk<'a> {
     /// What follows the second `@@`, its line end included.
     pub(super) section: &'a str,
     pub(super) lines: Vec<&'a str>,
-    /// Whether each line was moved: an added one kept as context, a
+    /// Whether each line is left out: an added one kept as context, a
     /// deleted one dropped.
-    pub(super) moved: Vec<bool>,
+    pub(super) left: Vec<bool>,
 }
 
-/// The files of `diff` and their hunks, each line not moved yet.
+/// The files of `diff` and their hunks, no line left out yet.
 pub(super) fn parse(diff: &str) -> Result<Vec<Patch<'_>>> {
     let mut patches: Vec<Patch> = Vec::new();
     let mut lines = diff.split_inclusive('\n').peekable();
@@ -49,7 +62,7 @@ pub(super) fn parse(diff: &str) -> Result<Vec<Patch<'_>>> {
             new_start,
             section,
             lines: Vec::new(),
-            moved: Vec::new(),
+            left: Vec::new(),
         };
         let (mut old, mut new) = (old_len, new_len);
         while old + new > 0 || lines.peek().is_some_and(|next| next.starts_with('\\')) {
@@ -64,7 +77,7 @@ pub(super) fn parse(diff: &str) -> Result<Vec<Patch<'_>>> {
                 _ => bail!("the hunk {line:?} does not hold {next:?}"),
             }
             hunk.lines.push(next);
-            hunk.moved.push(false);
+            hunk.left.push(false);
         }
         patch.hunks.push(hunk);
     }

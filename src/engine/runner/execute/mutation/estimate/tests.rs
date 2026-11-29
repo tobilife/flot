@@ -50,7 +50,7 @@ fn a_run_past_its_budget_says_what_it_would_take_where_and_what_to_do() {
     let told = past_budget(&estimate, 97, each, 2, Some((5722, 2597))).unwrap();
     assert_eq!(
         told,
-        "the mutation run would take about 1m 38s, past its budget of 1m 37s, so no mutant was tested: 5 mutants, 2 at a time, 39s each as the proof took; most are in src/core/shell/lex/tokens.rs 60%, src/core/shell/lex/quoted.rs 20%, src/core/shell/read.rs 20%; of the 5722 lines the change adds and deletes, 2597 only move and are left out; test fewer at once (`cargo mutants --shard k/n` or `--file`), split the change, or raise the step's budget"
+        "the mutation run would take about 1m 38s, past its budget of 1m 37s, so no mutant was tested: 5 mutants, 2 at a time, 39s each as the proof took; most are in src/core/shell/lex/tokens.rs 60%, src/core/shell/lex/quoted.rs 20%, src/core/shell/read.rs 20%; of the 5722 lines the change adds and deletes, 2597 are left out as moves, comments, layout or tests; test fewer at once (`cargo mutants --shard k/n` or `--file`), split the change, or raise the step's budget"
     );
     assert!(told.contains("tokens.rs 60%"), "{told}");
     let told = past_budget(&estimate, 60, each, 2, None).unwrap();
@@ -85,8 +85,8 @@ fn what_only_moves_is_counted_of_the_lines_a_diff_changes() {
         "diff --git a/src/a.rs b/src/a.rs\n--- a/src/a.rs\n+++ b/src/a.rs\n@@ -1,4 +1,2 @@\n+mod b;\n{deleted} fn keep() {{}}\n\
          diff --git a/src/b.rs b/src/b.rs\n--- a/src/b.rs\n+++ b/src/b.rs\n@@ -0,0 +1,3 @@\n{added}"
     );
-    let unmoved = crate::core::mutants::unmoved(&whole).unwrap();
-    assert_eq!(moved(&whole, &unmoved), (7, 6));
+    let changes = crate::core::mutants::changes(&whole).unwrap();
+    assert_eq!(moved(&whole, &changes), (7, 6));
     assert_eq!(moved(&whole, &whole), (7, 0));
     assert_eq!(moved("", &whole), (0, 0));
 }

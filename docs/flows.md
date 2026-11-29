@@ -808,8 +808,21 @@ but for whitespace, stays as context, and the deleted block goes. A file
 split in two, or renamed, then mutates only what the move changed, as a
 `mod` line, a `use` path or a `pub(super)`, or a line edited on the way;
 alone, a `}` or a blank line that matches one deleted elsewhere is no
-move, as git's `--color-moved` counts it. cargo-mutants takes it as is:
-`cargo mutants --in-diff "$FLOT_CHANGES"`.
+move, as git's `--color-moved` counts it.
+
+Nor does it hold what changes no code a mutant could tell. A file of
+tests, in a `tests`, `test` or `__tests__` directory or named for them
+(`tests.rs`, `x_test.go`, `x.test.ts`, `x.spec.js`, `test_x.py`), is left
+out whole. In Rust, Java and C#, where the space between tokens means
+nothing but where it parts them, so is a run of changed lines that,
+less its whole-line `//` comments and outside strings, deletes what it
+adds but for that space: a comment or doc comment edited, added or
+removed, a call rustfmt reflowed, a blank line. A run that holds a raw
+string, a `'"'` or a string that does not close within it is left as it
+is, as is a comment after code on its line, a comma added, and any
+language whose line ends can end a statement. cargo-mutants takes it as
+is: `cargo mutants --in-diff "$FLOT_CHANGES"`. Of the shell reader's
+split, 5464 lines changed; 268 are left, 35 mutants.
 
 On Linux each process `run` starts may hold 3 GiB of data
 (`RLIMIT_DATA`), or the MiB `$FLOT_MUTANT_MEMORY_MB` of the step's `env`

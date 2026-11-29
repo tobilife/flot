@@ -2,7 +2,7 @@ use std::path::Path;
 use std::process::Command;
 
 use super::*;
-use crate::core::mutants::unmoved;
+use crate::core::mutants::changes;
 
 fn git(dir: &Path, args: &[&str]) {
     let status = Command::new("git")
@@ -61,7 +61,7 @@ fn the_changes_since_a_commit_leave_out_a_split_and_a_rename() {
     );
     git(&root, &["add", "-A"]);
     let diff = Git::open(&root).unwrap().diff_since("HEAD").unwrap();
-    let left = unmoved(&diff).unwrap();
+    let left = changes(&diff).unwrap();
     let changes: Vec<&str> = left
         .lines()
         .filter(|line| {

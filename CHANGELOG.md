@@ -8,6 +8,11 @@
   elsewhere, the same but for whitespace, is no change. flot's own
   `mutants` step reads it. Found splitting the shell reader: 772 mutants
   of the diff, 35 of what the split changed.
+- `$FLOT_CHANGES` also leaves out what changes no code a mutant could
+  tell: files of tests, and in Rust, Java and C# a run of changed lines
+  that changes only comments or the space between tokens, as a doc
+  comment edited or a call rustfmt reflowed. Of the shell split's 5464
+  changed lines, 268 are left.
 - A mutation run cannot take the machine down: on Linux each process it
   starts may hold 3 GiB (`FLOT_MUTANT_MEMORY_MB` in the step's `env` or
   flot's sets another; the linker needs more than 512 MiB), and

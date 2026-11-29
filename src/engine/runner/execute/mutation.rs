@@ -65,7 +65,7 @@ impl Runner<'_> {
                 extra.push(("FLOT_PROOFS_FROM", commit.clone()));
                 let changes = scratch.path.join("changes.diff");
                 let whole = Git::open(&self.root)?.diff_since(commit)?;
-                let diff = mutants::unmoved(&whole)
+                let diff = mutants::changes(&whole)
                     .context("cannot read what git says changed since the proofs' commit")?;
                 moved = Some(estimate::moved(&whole, &diff));
                 std::fs::write(&changes, diff)

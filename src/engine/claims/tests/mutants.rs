@@ -174,7 +174,10 @@ fn a_proof_that_caught_none_or_did_not_end_holds_nothing() {
         code: "sha256:f".into(),
         line: 3,
     };
-    let ran = |caught: u32, untested: u32, timed_out: Vec<Survivor>| Mutation::Ran {
+    let ran_out = |caught: u32,
+                   untested: u32,
+                   timed_out: Vec<Survivor>,
+                   out_of_memory: Vec<Survivor>| Mutation::Ran {
         command: "m".into(),
         commit: Some("0123456789abcdef".into()),
         run: Proof {
@@ -189,15 +192,23 @@ fn a_proof_that_caught_none_or_did_not_end_holds_nothing() {
             survived: vec![],
             allowed: vec![],
             timed_out,
-            out_of_memory: vec![],
+            out_of_memory,
         })),
         changed: vec![],
+    };
+    let ran = |caught: u32, untested: u32, timed_out: Vec<Survivor>| {
+        ran_out(caught, untested, timed_out, vec![])
     };
     for (mutation, allow_timeouts, reason) in [
         (
             ran(4, 0, vec![slow.clone()]),
             false,
             "1 timed out and 0 ran out of memory, which no test caught: src/a.rs:3: replace f with (); `allow_timeouts = true`",
+        ),
+        (
+            ran_out(4, 0, vec![], vec![slow.clone()]),
+            false,
+            "0 timed out and 1 ran out of memory, which no test caught: src/a.rs:3: replace f with ()",
         ),
         (
             ran(0, 2, vec![]),

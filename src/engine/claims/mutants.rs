@@ -202,10 +202,10 @@ pub fn hold_mutants(
 /// Why `judged` does not hold for the mutants whose tests did not end or
 /// ran out of memory: no test caught them, unless `allowed`.
 fn unfinished(judged: &Judged, allowed: bool) -> Option<String> {
-    let (timed_out, out_of_memory) = (judged.timed_out.len(), judged.out_of_memory.len());
-    if allowed || timed_out + out_of_memory == 0 {
+    if allowed || (judged.timed_out.is_empty() && judged.out_of_memory.is_empty()) {
         return None;
     }
+    let (timed_out, out_of_memory) = (judged.timed_out.len(), judged.out_of_memory.len());
     let named: Vec<String> = judged
         .timed_out
         .iter()

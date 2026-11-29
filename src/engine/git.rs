@@ -177,8 +177,12 @@ impl<'a> Git<'a> {
     /// relative to the root: a rename as a deletion and an addition, and by
     /// one algorithm in one form whatever git is configured to show. An
     /// untracked file is in it as added; git sees it so in a copy of the
-    /// index, the index itself left as it is.
-    pub fn diff_since(&self, commit: &str) -> Result<String> {
+    /// index at `index`, a path of the caller's own, the index itself left
+    /// as it is.
+    pub fn diff_since(&self, commit: &str, index: &Path) -> Result<String> {
+        let index = std::path::absolute(index)
+            .with_context(|| format!("cannot resolve {}", index.display()))?;
+        self.index_with_untracked(&index)?;
         let args = [
             "diff",
             "--no-color",
@@ -192,23 +196,33 @@ impl<'a> Git<'a> {
             commit,
             "--",
         ];
-        let index = self.index_with_untracked()?;
-        let mut command = self.command(&args);
-        if let Some(index) = &index {
-            command.env("GIT_INDEX_FILE", &index.0);
-        }
-        let bytes = self.finish(command, &args, None, false)?;
+        let bytes = self.indexed(&index, &args, None)?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
-    /// A copy of the index that has each file git does not track nor
-    /// ignore here as one to add, its content not yet; `None` when there
-    /// is no such file.
-    fn index_with_untracked(&self) -> Result<Option<TempIndex>> {
-        let listed = self.output(
+    /// Writes to `copy` the index, and marks in it each file git does not
+    /// track nor ignore here as one to add, its content not yet.
+    fn index_with_untracked(&self, copy: &Path) -> Result<()> {
+        let real = self
+            .root
+            .join(self.run(&["rev-parse", "--git-path", "index"], None)?);
+        // A repository with no index yet tracks nothing, and neither does
+        // the copy with no file there.
+        if real.exists() {
+            std::fs::copy(&real, copy).context("cannot copy the git index")?;
+            // git reads a file changed in the second its index was written
+            // as maybe changed only while the index keeps that time.
+            let written = std::fs::metadata(&real)?.modified()?;
+            std::fs::File::options()
+                .write(true)
+                .open(copy)
+                .and_then(|file| file.set_modified(written))
+                .context("cannot keep the time of the git index")?;
+        }
+        let listed = self.indexed(
+            copy,
             &["ls-files", "-z", "--others", "--exclude-standard"],
             None,
-            false,
         )?;
         // A directory listed is a repository of its own, no file of this one.
         let paths: Vec<&[u8]> = listed
@@ -216,48 +230,29 @@ impl<'a> Git<'a> {
             .filter(|path| !path.is_empty() && !path.ends_with(b"/"))
             .collect();
         if paths.is_empty() {
-            return Ok(None);
+            return Ok(());
         }
-        let real = self.run(&["rev-parse", "--git-path", "index"], None)?;
-        let index = TempIndex::new();
-        match std::fs::copy(self.root.join(real), &index.0) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            copied => {
-                copied.context("cannot copy the git index")?;
-            }
-        }
+        // Outside a sparse checkout's cone, git would refuse to add.
         let args = [
+            "-c",
+            "core.sparseCheckout=false",
             "add",
             "--intent-to-add",
             "--pathspec-from-file=-",
             "--pathspec-file-nul",
         ];
-        let mut command = self.command(&args);
+        self.indexed(copy, &args, Some(&paths.join(&0)))?;
+        Ok(())
+    }
+
+    /// [`Git::output`] with `index` for the index, and pathspecs read as
+    /// paths.
+    fn indexed(&self, index: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>> {
+        let mut command = self.command(args);
         command
-            .env("GIT_INDEX_FILE", &index.0)
+            .env("GIT_INDEX_FILE", index)
             .env("GIT_LITERAL_PATHSPECS", "1");
-        self.finish(command, &args, Some(&paths.join(&0)), false)?;
-        Ok(Some(index))
-    }
-}
-
-/// An index file of flot's own, in the system's temporary directory, and
-/// removed with its lock when dropped.
-struct TempIndex(std::path::PathBuf);
-
-impl TempIndex {
-    fn new() -> Self {
-        static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let made = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let name = format!("flot-index-{}-{made}", std::process::id());
-        TempIndex(std::env::temp_dir().join(name))
-    }
-}
-
-impl Drop for TempIndex {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-        let _ = std::fs::remove_file(self.0.with_extension("lock"));
+        self.finish(command, args, input, false)
     }
 }
 

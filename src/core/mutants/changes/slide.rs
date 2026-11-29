@@ -19,12 +19,24 @@ struct Run {
     after: usize,
 }
 
+/// The most lines the slides of one diff mark anew, all tried together:
+/// about a second, where each split tried marks the whole diff. Past it,
+/// the runs left stay as git aligned them.
+pub(super) const WORK: usize = 2_000_000;
+
 /// Slides each run of `patches` with a line not left out to the split of
 /// it that leaves the most lines out, where that leaves out more than the
-/// run as git aligned it: `mark` marks anew what is left out.
-pub(super) fn slide<'a>(patches: &mut [Patch<'a>], mark: fn(&mut [Patch<'a>])) {
+/// run as git aligned it: `mark` marks anew what is left out, and the
+/// splits tried mark no more than `work` lines in all.
+pub(super) fn slide<'a>(patches: &mut [Patch<'a>], mark: fn(&mut [Patch<'a>]), work: usize) {
     mark(patches);
     let mut most = left_out(patches);
+    let lines: usize = patches
+        .iter()
+        .flat_map(|patch| &patch.hunks)
+        .map(|hunk| hunk.lines.len())
+        .sum();
+    let mut trials = 0..work / lines.max(1);
     // A slide moves only the lines of its run and the context after it,
     // which no other run holds, so each run is tried as git aligned it.
     for run in runs(patches) {
@@ -33,6 +45,9 @@ pub(super) fn slide<'a>(patches: &mut [Patch<'a>], mark: fn(&mut [Patch<'a>])) {
         let (old, rest) = was.split_at(run.deleted);
         let mut kept = None;
         for (split, shared) in splits(old, &rest[run.added..]) {
+            if trials.next().is_none() {
+                break;
+            }
             let slid = rewrite(&was, &run, split, shared);
             put(patches, &run, &slid);
             mark(patches);

@@ -60,7 +60,7 @@ fn the_changes_since_a_commit_leave_out_a_split_and_a_rename() {
         &RENAMED.replace("tripled + 1", "tripled - 1"),
     );
     git(&root, &["add", "-A"]);
-    let diff = Git::open(&root).unwrap().diff_since("HEAD").unwrap();
+    let diff = since(&root);
     let left = changes(&diff).unwrap();
     let changes: Vec<&str> = left
         .lines()
@@ -72,11 +72,16 @@ fn the_changes_since_a_commit_leave_out_a_split_and_a_rename() {
     assert!(left.contains("+++ b/src/a.rs\n"), "{left}");
     assert!(left.contains("+++ b/src/d.rs\n"), "{left}");
     // Below the top of the repository, paths start where git is run.
-    let below = Git::open(&root.join("src"))
-        .unwrap()
-        .diff_since("HEAD")
-        .unwrap();
+    let below = since(&root.join("src"));
     assert!(below.contains("+++ b/a.rs\n"), "{below}");
+}
+
+/// What `root` changed since its commit, its index copied to a directory
+/// of its own.
+fn since(root: &Path) -> String {
+    let scratch = tempfile::tempdir().unwrap();
+    let index = scratch.path().join("index");
+    Git::open(root).unwrap().diff_since("HEAD", &index).unwrap()
 }
 
 /// A repository whose commit has `src/a.rs` holding `MOVED`, its index
@@ -121,7 +126,7 @@ fn the_changes_since_a_commit_hold_a_new_file_not_yet_added() {
     git(&root.join("nested"), &["add", "-A"]);
     git(&root.join("nested"), &["commit", "-qm", "nested"]);
     let before = status(&root);
-    let diff = Git::open(&root).unwrap().diff_since("HEAD").unwrap();
+    let diff = since(&root);
     assert!(diff.contains("+++ b/src/c.rs\n"), "{diff}");
     assert!(
         diff.contains("+++ b/src/[ab].rs\n@@ -0,0 +1 @@\n+fn new() {}\n"),
@@ -148,7 +153,7 @@ fn the_changes_since_a_commit_are_read_with_no_index_at_all() {
     let (_dir, root) = committed();
     std::fs::remove_file(root.join(".git/index")).unwrap();
     write(&root.join("src/b.rs"), "fn b() { b() }\n");
-    let diff = Git::open(&root).unwrap().diff_since("HEAD").unwrap();
+    let diff = since(&root);
     // With no index every file is one git does not track, so each is
     // added to the copy and, the same as at the commit but for b.rs, is
     // no change.
@@ -158,12 +163,44 @@ fn the_changes_since_a_commit_are_read_with_no_index_at_all() {
 }
 
 #[test]
-fn a_copy_of_the_index_goes_with_its_lock() {
-    let index = TempIndex::new();
-    let (path, lock) = (index.0.clone(), index.0.with_extension("lock"));
-    std::fs::write(&path, "index").unwrap();
-    std::fs::write(&lock, "lock").unwrap();
-    assert_ne!(TempIndex::new().0, path);
-    drop(index);
-    assert!(!path.exists() && !lock.exists());
+fn the_changes_below_the_top_hold_only_the_new_files_there() {
+    let (_dir, root) = committed();
+    write(&root.join("src/new.rs"), "fn new() {}\n");
+    write(&root.join("top.rs"), "fn top() {}\n");
+    let below = since(&root.join("src"));
+    assert!(below.contains("+++ b/new.rs\n"), "{below}");
+    assert!(!below.contains("top.rs"), "{below}");
+    assert!(!below.contains("deleted file"), "{below}");
+}
+
+/// Sets the time `path` was last changed to `at`.
+fn touch(path: &Path, at: std::time::SystemTime) {
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(at).unwrap();
+}
+
+#[test]
+fn a_file_changed_in_the_second_of_the_index_is_still_read_as_changed() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("repo");
+    let second = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    write(&root.join("b.rs"), "fn b() {}\n");
+    touch(&root.join("b.rs"), second);
+    git(&root, &["init", "-q", "-b", "main"]);
+    git(&root, &["config", "core.trustctime", "false"]);
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "base"]);
+    // The index and the file it holds written in one second, and the file
+    // changed in that second to as many bytes: only its content tells.
+    touch(&root.join(".git/index"), second);
+    write(&root.join("b.rs"), "fn c() {}\n");
+    touch(&root.join("b.rs"), second);
+    let plain = Command::new("git")
+        .args(["diff", "HEAD"])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&plain.stdout).contains("+fn c() {}\n"));
+    let diff = since(&root);
+    assert!(diff.contains("+fn c() {}\n"), "{diff}");
 }

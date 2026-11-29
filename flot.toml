@@ -89,7 +89,7 @@ held = ["tests/**"]
 
 # The tests catch every mutant cargo-mutants makes of the code changed since
 # main, or a person allowed it in mutants.allow.toml with a reason. The diff
-# is of the files git tracks: a new file counts once it is added.
+# holds new files too, added to git or not.
 [[step]]
 id = "mutants"
 run = "cargo mutants --version"

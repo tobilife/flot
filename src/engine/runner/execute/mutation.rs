@@ -31,7 +31,8 @@ impl Runner<'_> {
     /// moves. Each process it starts may hold [`capacity::MEMORY`], or the
     /// MiB `$FLOT_MUTANT_MEMORY_MB` of the step's or flot's environment
     /// says, and `$CARGO_MUTANTS_JOBS`, unless set, tests as many mutants at
-    /// once as the cores and the memory free for that many allow. Its report
+    /// once as the cores and the memory free for that many allow, up to
+    /// [`capacity::MOST_JOBS`]. Its report
     /// is judged against the allow list as the proof read it, and only while
     /// the run left the files the verdict judged as they were: the outputs
     /// as recorded and the proof inputs as `after` has them. That run counts
@@ -64,7 +65,8 @@ impl Runner<'_> {
             if let Some(commit) = &commit {
                 extra.push(("FLOT_PROOFS_FROM", commit.clone()));
                 let changes = scratch.path.join("changes.diff");
-                let whole = Git::open(&self.root)?.diff_since(commit)?;
+                let whole =
+                    Git::open(&self.root)?.diff_since(commit, &scratch.path.join("index"))?;
                 let diff = mutants::changes(&whole)
                     .context("cannot read what git says changed since the proofs' commit")?;
                 moved = Some(estimate::moved(&whole, &diff));

@@ -4,6 +4,7 @@
 //! file, or would part a mark of no newline from its line.
 
 use super::*;
+use crate::core::mutants::changes::slide::WORK;
 
 /// A real diff: `shout` moved from `src/lib.rs` to a new `src/extra.rs`,
 /// and `long`, before it, reflowed and commented. git keeps `shout`'s `}`
@@ -64,7 +65,7 @@ const CASE: [&str; 49] = [
 /// `diff` as the slide aligns it, no line left out.
 fn slid(diff: &str) -> String {
     let mut patches = parse(diff).unwrap();
-    slide(&mut patches, mark);
+    slide(&mut patches, mark, WORK);
     let mut out = String::new();
     for patch in &mut patches {
         out.extend(patch.header.iter().copied());
@@ -216,4 +217,30 @@ fn a_slide_keeps_a_mark_of_no_newline_after_its_line() {
         left.ends_with(" }\n\\ No newline at end of file\n"),
         "{left}"
     );
+}
+
+/// How many times [`counted`] has marked.
+static MARKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// [`mark`], counted in [`MARKED`].
+fn counted(patches: &mut [Patch]) {
+    MARKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    mark(patches);
+}
+
+#[test]
+fn the_splits_tried_mark_no_more_lines_than_the_work_allows() {
+    // A run deletes 100 rows alike, each a split by the rows after it.
+    let mut lines = vec!["diff --git a/t.rs b/t.rs", "--- a/t.rs", "+++ b/t.rs"];
+    lines.push("@@ -1,104 +1,4 @@");
+    lines.push(" fn t() {");
+    lines.extend(["-    0,"; 100]);
+    lines.extend(["     0,"; 3]);
+    let diff = diff(&lines);
+    let mut patches = parse(&diff).unwrap();
+    // 104 lines a marking, so 2_000 lines of work tries 19 splits.
+    slide(&mut patches, counted, 2_000);
+    assert_eq!(MARKED.load(std::sync::atomic::Ordering::Relaxed), 1 + 19);
+    // Nothing slid: the rows are still as git aligned them.
+    assert_eq!(slid(&diff), diff);
 }

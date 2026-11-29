@@ -34,7 +34,7 @@ use slide::slide;
 /// only moves, that change only comments or layout, or that are of tests.
 pub fn changes(diff: &str) -> Result<String> {
     let mut patches = parse(diff)?;
-    slide(&mut patches, mark);
+    slide(&mut patches, mark, slide::WORK);
     mark(&mut patches);
     let mut out = String::new();
     for patch in &patches {

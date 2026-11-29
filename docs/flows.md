@@ -829,9 +829,10 @@ for the report, and `$FLOT_PROOFS_FROM`, the commit proofs are checked
 against when there is one, so it can mutate only what changed since (above,
 `mutate.sh` runs StrykerJS with `--mutate` on the lines `git diff
 "$FLOT_PROOFS_FROM"` names). With it comes `$FLOT_CHANGES`, the path of
-that diff, of the files below the flow root git tracks or does not ignore
-(a new file not yet added is in it as added, the index left as it is),
-without what it
+a diff since that commit of the files below the flow root git tracks or
+does not ignore: unlike `git diff`'s, it holds a new file not yet added,
+as added, the index left as it is (git 2.25 or later reads it so), though
+not a repository of its own inside the flow's. It is without what it
 only moves: a block of lines it adds that it deletes elsewhere, the same
 but for whitespace, stays as context, and the deleted block goes. A file
 split in two, or renamed, then mutates only what the move changed, as a

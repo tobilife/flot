@@ -27,6 +27,9 @@ exited 0. Report what the receipts prove, not what you expect.
      `anchor.drifted` with its reasons, and leave accepting the change to
      the user.
    - `failed`: a step failed or a claim was refuted. Say which, and why.
+   - `stale` (from `flot_verify` and `flot_show`): the workspace or the flow
+     changed since the run, so it proves nothing of what is here now. Name
+     each step under `stale` with its reasons, and run the flow again.
 4. For each step say whether it ran now or reused an earlier identical
    receipt (`cached`). One with `vouched_by` was proven on another host: name
    its signer only when its `vouched` entry is `confirmed` with a

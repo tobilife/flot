@@ -5,7 +5,6 @@ use std::process::ExitCode;
 
 use anyhow::Result;
 
-use crate::service::audit::Outcome;
 use crate::service::{FaultKind, Workspace};
 
 use super::args::{Cli, Command};
@@ -20,7 +19,7 @@ pub(super) fn dispatch(cli: &Cli, workspace: &Workspace) -> Result<ExitCode> {
         Command::Show { run } => {
             let detail = workspace.show(run)?;
             emit(cli.json, &detail, render_detail)?;
-            Ok(exit_for(Outcome::of_run(&detail.manifest)))
+            Ok(exit_for(detail.result))
         }
         Command::Explain { step, run } => {
             let explanation = match (step.as_deref(), run.as_str()) {

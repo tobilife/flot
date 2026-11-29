@@ -42,7 +42,7 @@ engine only calls it, the CLI renders it on stderr, and nothing it carries
 reaches a receipt.
 
 One rule, `service::audit::Outcome`, decides what a run comes to (`broken`,
-`failed`, `unverified`, `partial`, `passed`, the worst that holds); the CLI's
+`failed`, `unverified`, `stale`, `partial`, `passed`, the worst that holds); the CLI's
 exit codes and the MCP server's `result` and `isError` both read it.
 
 The guard is split the same way. `core::shell` and `core::powershell` read a

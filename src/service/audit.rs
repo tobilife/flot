@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::core::receipt::{ClaimStatus, Observed, Partial, Receipt, RunManifest, Verdict};
 use crate::engine::baseline::Baseline;
+use crate::engine::runner::StaleStep;
 use crate::service::keys;
 use crate::store::Store;
 
@@ -26,6 +27,9 @@ pub enum Outcome {
     /// A claim has no proof, or the proofs differ from the revision they are
     /// held to.
     Unverified,
+    /// The run would pass, but the workspace or the flow changed since:
+    /// what it proved is not what is here now.
+    Stale,
     /// Every selected step passed, but the run selected only some of the
     /// flow's steps: it says nothing of the others.
     Partial,
@@ -37,7 +41,7 @@ pub enum Outcome {
 impl Outcome {
     /// A run as it was recorded, before anything re-checks it.
     pub fn of_run(manifest: &RunManifest) -> Outcome {
-        result_of(true, manifest.verdict, manifest.partial, None)
+        result_of(true, manifest.verdict, manifest.partial, None, false)
     }
 
     pub fn label(self) -> &'static str {
@@ -45,17 +49,30 @@ impl Outcome {
             Outcome::Broken => "broken",
             Outcome::Failed => "failed",
             Outcome::Unverified => "unverified",
+            Outcome::Stale => "stale",
             Outcome::Partial => "partial",
             Outcome::Passed => "passed",
         }
     }
 
-    /// `0` passed, `1` failed or broken, `2` unverified or partial.
+    /// A recorded run as it stands now: as recorded, or stale when `stale`
+    /// names steps that no longer match the workspace.
+    pub fn of_run_now(manifest: &RunManifest, stale: &[StaleStep]) -> Outcome {
+        result_of(
+            true,
+            manifest.verdict,
+            manifest.partial,
+            None,
+            !stale.is_empty(),
+        )
+    }
+
+    /// `0` passed, `1` failed or broken, `2` unverified, stale or partial.
     pub fn exit_code(self) -> u8 {
         match self {
             Outcome::Passed => 0,
             Outcome::Broken | Outcome::Failed => 1,
-            Outcome::Unverified | Outcome::Partial => 2,
+            Outcome::Unverified | Outcome::Stale | Outcome::Partial => 2,
         }
     }
 }
@@ -66,12 +83,14 @@ fn result_of(
     verdict: Verdict,
     partial: Option<Partial>,
     anchor: Option<&Anchor>,
+    stale: bool,
 ) -> Outcome {
     match verdict {
         _ if !intact => Outcome::Broken,
         Verdict::Failed => Outcome::Failed,
         Verdict::Unverified => Outcome::Unverified,
         Verdict::Passed if anchor.is_some_and(|anchor| !anchor.holds()) => Outcome::Unverified,
+        Verdict::Passed if stale => Outcome::Stale,
         Verdict::Passed if partial.is_some() => Outcome::Partial,
         Verdict::Passed => Outcome::Passed,
     }
@@ -79,14 +98,17 @@ fn result_of(
 
 /// Whether the change to the proofs is all that keeps a run from passing:
 /// no step failed, no claim was refuted, and every unverified claim is one
-/// of a step whose proof differs from the revision.
+/// of a step whose proof differs from the revision. A stale run says nothing
+/// of the workspace as it is, whatever its proofs.
 fn only_proofs_differ(
     intact: bool,
     verdict: Verdict,
     partial: Option<Partial>,
     anchor: &Anchor,
+    stale: bool,
 ) -> bool {
     intact
+        && !stale
         && verdict != Verdict::Failed
         && partial.is_none()
         && !anchor.holds()
@@ -96,8 +118,9 @@ fn only_proofs_differ(
 #[derive(Debug, Clone, Serialize)]
 pub struct Audit {
     pub run_id: String,
-    /// Integrity, verdict, selection and anchor in one word. Kept in step
-    /// with the anchor: only [`Audit::hold_to`] sets one.
+    /// Integrity, verdict, selection, anchor and staleness in one word. Kept
+    /// in step with the anchor and the stale steps: only [`Audit::hold_to`]
+    /// and [`Audit::found_stale`] set them.
     result: Outcome,
     pub intact: bool,
     pub root_digest: String,
@@ -120,6 +143,10 @@ pub struct Audit {
     /// How the run's proofs compare with a revision, when checked against one.
     #[serde(skip_serializing_if = "Option::is_none")]
     anchor: Option<Anchor>,
+    /// Steps that no longer match the workspace, when it was checked against
+    /// the flow the run is of.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    stale: Vec<StaleStep>,
     /// Set with the anchor: the run is intact, every step of the flow ran,
     /// and only the change to the proofs since the revision keeps it from
     /// passing. That change is for a person to judge; no run proves it.
@@ -139,12 +166,34 @@ impl Audit {
         self.only_proofs_differ
     }
 
+    pub fn stale(&self) -> &[StaleStep] {
+        &self.stale
+    }
+
     /// Hold the run's proofs to a revision; the result follows.
     pub fn hold_to(&mut self, anchor: Anchor) {
-        self.result = result_of(self.intact, self.verdict, self.partial, Some(&anchor));
-        self.only_proofs_differ =
-            only_proofs_differ(self.intact, self.verdict, self.partial, &anchor);
         self.anchor = Some(anchor);
+        self.settle();
+    }
+
+    /// The steps that no longer match the workspace; the result follows.
+    pub fn found_stale(&mut self, stale: Vec<StaleStep>) {
+        self.stale = stale;
+        self.settle();
+    }
+
+    fn settle(&mut self) {
+        let stale = !self.stale.is_empty();
+        self.result = result_of(
+            self.intact,
+            self.verdict,
+            self.partial,
+            self.anchor.as_ref(),
+            stale,
+        );
+        self.only_proofs_differ = self.anchor.as_ref().is_some_and(|anchor| {
+            only_proofs_differ(self.intact, self.verdict, self.partial, anchor, stale)
+        });
     }
 }
 
@@ -318,7 +367,7 @@ pub fn audit(store: &Store, manifest: &RunManifest) -> Result<Audit> {
     let intact = findings.is_empty();
     Ok(Audit {
         run_id: manifest.run_id.clone(),
-        result: result_of(intact, manifest.verdict, manifest.partial, None),
+        result: result_of(intact, manifest.verdict, manifest.partial, None, false),
         intact,
         root_digest: manifest.root_digest.clone(),
         recomputed_root,
@@ -330,6 +379,7 @@ pub fn audit(store: &Store, manifest: &RunManifest) -> Result<Audit> {
         signers,
         vouched: vouched(store, manifest)?,
         anchor: None,
+        stale: Vec::new(),
         only_proofs_differ: false,
     })
 }
@@ -365,78 +415,4 @@ pub fn vouched(store: &Store, manifest: &RunManifest) -> Result<Vec<VouchedStep>
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn anchor(holds: bool) -> Anchor {
-        Anchor {
-            baseline: "main (1a2b)".into(),
-            drifted: Vec::new(),
-            missing: if holds { Vec::new() } else { vec!["b".into()] },
-            unread: Vec::new(),
-            unverified: Vec::new(),
-        }
-    }
-
-    #[test]
-    fn the_result_is_the_worst_that_holds() {
-        let some = Some(Partial { selected: 1, of: 2 });
-        let (holds, differs) = (anchor(true), anchor(false));
-        let (holds, differs) = (Some(&holds), Some(&differs));
-        for (intact, verdict, partial, anchor, expected) in [
-            (true, Verdict::Passed, None, None, Outcome::Passed),
-            (true, Verdict::Passed, None, holds, Outcome::Passed),
-            (true, Verdict::Passed, some, None, Outcome::Partial),
-            (true, Verdict::Passed, some, holds, Outcome::Partial),
-            (true, Verdict::Passed, None, differs, Outcome::Unverified),
-            (true, Verdict::Passed, some, differs, Outcome::Unverified),
-            (true, Verdict::Unverified, some, None, Outcome::Unverified),
-            (true, Verdict::Failed, some, differs, Outcome::Failed),
-            (false, Verdict::Passed, None, None, Outcome::Broken),
-            (false, Verdict::Failed, some, None, Outcome::Broken),
-        ] {
-            assert_eq!(
-                result_of(intact, verdict, partial, anchor),
-                expected,
-                "{intact} {verdict:?} {partial:?}"
-            );
-        }
-        // A whole run exits as its verdict always did.
-        for verdict in [Verdict::Passed, Verdict::Unverified, Verdict::Failed] {
-            assert_eq!(
-                i32::from(result_of(true, verdict, None, None).exit_code()),
-                verdict.exit_code()
-            );
-        }
-        assert_eq!(Outcome::Partial.exit_code(), 2);
-        assert_eq!(Outcome::Broken.exit_code(), 1);
-    }
-
-    #[test]
-    fn only_the_proofs_differ_when_nothing_else_keeps_the_run_from_passing() {
-        let some = Some(Partial { selected: 1, of: 2 });
-        let (holds, differs) = (anchor(true), anchor(false));
-        // A step whose proof is as at the revision left a claim unverified.
-        let elsewhere = Anchor {
-            unverified: vec!["a".into()],
-            ..anchor(false)
-        };
-        for (intact, verdict, partial, anchor, only) in [
-            (true, Verdict::Passed, None, &differs, true),
-            (true, Verdict::Unverified, None, &differs, true),
-            (true, Verdict::Passed, None, &holds, false),
-            (true, Verdict::Unverified, None, &holds, false),
-            (true, Verdict::Unverified, None, &elsewhere, false),
-            (true, Verdict::Passed, some, &differs, false),
-            (true, Verdict::Failed, None, &differs, false),
-            (false, Verdict::Passed, None, &differs, false),
-        ] {
-            assert_eq!(
-                only_proofs_differ(intact, verdict, partial, anchor),
-                only,
-                "{intact} {verdict:?} {partial:?} {:?}",
-                anchor.unverified
-            );
-        }
-    }
-}
+mod tests;

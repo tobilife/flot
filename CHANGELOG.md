@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A run the workspace or the flow changed under since is `stale`, not
+  `passed`: `flot verify`, `flot show` and `flot explain` check each step
+  as a run now would (what it read, its definition, the flot that keyed
+  it, the files it left) and name each one that would not be reused, with
+  why, and exit 2. A stale run is never `only_proofs_differ`. An
+  imported run is held to the tree here too: it authenticates anywhere,
+  and passes only where the tree is the one it proved. Found by
+  editing a step's input after a run: `flot verify` still said passed and
+  exited 0.
 - A mutation run gets `$FLOT_CHANGES`, the diff since `$FLOT_PROOFS_FROM`
   without what it only moves, so a file split in two or renamed mutates
   only what the move changed: a block of added lines the diff deletes

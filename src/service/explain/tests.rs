@@ -14,6 +14,7 @@ use super::causes::causes;
 use super::{Cause, Kind};
 
 mod proofs;
+mod stale;
 
 fn workspace(flow: &str) -> (tempfile::TempDir, Workspace) {
     let dir = tempfile::tempdir().unwrap();

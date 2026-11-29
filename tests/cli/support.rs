@@ -59,6 +59,18 @@ impl Output {
         self
     }
 
+    /// A run that would pass, of a tree or a flow that is not the one here.
+    pub(crate) fn stale(&self) -> &Self {
+        assert!(
+            self.code == 2 && self.stdout.contains("STALE: "),
+            "expected exit 2 for a stale run, got {}\nstdout:\n{}\nstderr:\n{}",
+            self.code,
+            self.stdout,
+            self.stderr
+        );
+        self
+    }
+
     pub(crate) fn has(&self, needle: &str) -> &Self {
         assert!(
             self.stdout.contains(needle) || self.stderr.contains(needle),

@@ -55,7 +55,10 @@ fn a_trusted_signer_is_named_on_import_and_on_every_later_verify() {
     let key = public_key(&source);
     let bundle = signed_bundle(&source);
 
+    // A tree that holds what the run proved, so only authorship can fail it.
     let target = Project::new(PROVEN);
+    target.write("seed.txt", "one");
+    target.write("artifact.txt", "flot\n");
     target.flot(&["trust", "add", "alice", &key]).ok();
     target
         .flot(&["import", "--require-trusted", bundle.to_str().unwrap()])
@@ -157,6 +160,8 @@ fn a_signer_a_run_names_without_their_signature_is_not_confirmed() {
         std::fs::write(&path, bundle.to_string()).unwrap();
     };
     let target = Project::new(PROVEN);
+    target.write("seed.txt", "one");
+    target.write("artifact.txt", "flot\n");
     target.flot(&["trust", "add", "alice", &key]).ok();
 
     // A step the run executed rests on no one's word.

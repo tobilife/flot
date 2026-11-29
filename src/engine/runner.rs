@@ -16,8 +16,10 @@ mod manifest;
 mod plan;
 mod reuse;
 mod run;
+mod stale;
 
 pub use self::plan::PlanEntry;
+pub use self::stale::StaleStep;
 
 /// Why the claims of a step whose sandbox cannot be enforced here stay
 /// unverified: the step did not run, as one that asked to be confined runs

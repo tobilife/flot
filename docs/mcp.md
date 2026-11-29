@@ -139,8 +139,9 @@ error: an agent must not be able to read a missing proof as a tool problem.
 
 `flot_run` and `flot_verify` replies carry `result`, the one word to act on
 ([verdict](flows.md#verdict)): `passed`, `partial` (`only` left steps out),
-`unverified`, `failed`, and, from `flot_verify`, `broken` when the evidence
-does not authenticate. `broken` is also `isError`, as `flot verify` exits 1
+`unverified`, `failed`, and, from `flot_verify`, `stale` when the workspace or
+the flow changed since the run (`stale` lists each step with why; `flot_show`
+carries both too) and `broken` when the evidence does not authenticate. `broken` is also `isError`, as `flot verify` exits 1
 for it; the reply's `verdict` is then only what the altered record says.
 
 ## Arguments, ping and cancellation

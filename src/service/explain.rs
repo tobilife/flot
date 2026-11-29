@@ -24,6 +24,8 @@ pub enum Kind {
     Broken,
     /// Only some of the flow's steps ran.
     Partial,
+    /// The workspace or the flow changed since the run.
+    Stale,
     /// The change to the proofs since the revision they are held to is all
     /// that keeps the run from passing.
     OnlyProofsDiffer,
@@ -128,6 +130,23 @@ impl Workspace {
                 "flot run",
             )),
             _ => {}
+        }
+        // Of one step, only what changed under it.
+        let stale: Vec<String> = audit
+            .stale()
+            .iter()
+            .filter(|stale| step.is_none_or(|step| stale.step_id == step))
+            .map(|step| format!("{} ({})", step.step_id, step.reasons.join("; ")))
+            .collect();
+        if !stale.is_empty() {
+            run_causes.push(Cause::new(
+                Kind::Stale,
+                format!(
+                    "the workspace changed since the run, so what it proved is not what is here now: {}",
+                    stale.join(", ")
+                ),
+                "flot run",
+            ));
         }
         if audit.only_proofs_differ() {
             run_causes.push(Cause::new(

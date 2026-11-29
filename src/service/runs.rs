@@ -13,11 +13,11 @@ use crate::core::flow::Flow;
 use crate::core::receipt::{ClaimCounts, ClaimRecord, Receipt, RunManifest, Verdict};
 use crate::engine::baseline::Baseline;
 use crate::engine::git::Git;
-use crate::engine::runner::Runner;
-use crate::service::audit::{self, Audit};
+use crate::engine::runner::{Runner, StaleStep};
+use crate::service::audit::{self, Audit, Outcome};
 use crate::service::{flaky, search};
 use crate::service::{PlanEntry, RunOptions, RunReport, Workspace, DEFAULT_FLOW_FILE};
-use crate::store::GcReport;
+use crate::store::{GcReport, Store};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Plan {
@@ -40,6 +40,11 @@ pub struct RunDetail {
     /// as [`audit::vouched`] judges them now.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub vouched: Vec<attest::VouchedStep>,
+    /// The run as it stands now: as recorded, or stale.
+    pub result: Outcome,
+    /// Steps that no longer match the workspace, as `verify` finds them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stale: Vec<StaleStep>,
 }
 
 /// Recorded runs, newest first, and the ones that could not be read.
@@ -124,42 +129,82 @@ impl Workspace {
             .transpose()
     }
 
-    /// A recorded run: `latest`, an exact id, or an unambiguous substring.
+    /// A recorded run: `latest`, an exact id, or an unambiguous substring,
+    /// with the steps that no longer match the workspace.
     pub fn show(&self, run: &str) -> Result<RunDetail> {
         let store = self.store()?;
         let manifest = store.resolve_run(run)?;
-        let step_claims = manifest
-            .steps
+        let receipts = authentic(&store, &manifest);
+        let step_claims = receipts
             .iter()
-            .filter_map(|step| {
-                store
-                    .load_receipt(&step.receipt_id)
-                    .ok()
-                    .filter(Receipt::is_authentic)
-                    .map(|receipt| (step.step_id.clone(), receipt.identity.claims))
+            .map(|receipt| {
+                (
+                    receipt.identity.step_id.clone(),
+                    receipt.identity.claims.clone(),
+                )
             })
             .collect();
         let vouched = audit::vouched(&store, &manifest)?;
+        let flow = self.flow().ok();
+        let baseline = self.baseline(flow.as_ref(), None)?;
+        let stale = self.stale(
+            &store,
+            &manifest,
+            &receipts,
+            flow.as_ref(),
+            baseline.as_ref(),
+        )?;
         Ok(RunDetail {
             imported: store.is_imported(&manifest.run_id),
+            result: Outcome::of_run_now(&manifest, &stale),
             manifest,
             step_claims,
             vouched,
+            stale,
         })
     }
 
-    /// Re-authenticate a recorded run and, when a revision is named here or
-    /// set by `proofs_from`, hold its proofs to that revision.
+    /// Re-authenticate a recorded run, check it against the workspace and,
+    /// when a revision is named here or set by `proofs_from`, hold its proofs
+    /// to that revision.
     pub fn verify(&self, run: &str, proofs_from: Option<&str>) -> Result<Audit> {
         let store = self.store()?;
         let manifest = store.resolve_run(run)?;
         let mut audit = audit::audit(&store, &manifest)?;
         // The flow is optional here: a run can be verified without one.
         let flow = self.flow().ok();
-        if let Some(baseline) = self.baseline(flow.as_ref(), proofs_from)? {
-            audit.hold_to(audit::anchor(&store, &manifest, &baseline)?);
+        let baseline = self.baseline(flow.as_ref(), proofs_from)?;
+        if let Some(baseline) = &baseline {
+            audit.hold_to(audit::anchor(&store, &manifest, baseline)?);
         }
+        let receipts = authentic(&store, &manifest);
+        audit.found_stale(self.stale(
+            &store,
+            &manifest,
+            &receipts,
+            flow.as_ref(),
+            baseline.as_ref(),
+        )?);
         Ok(audit)
+    }
+
+    /// The steps of `manifest` that no longer match the workspace, checked as
+    /// a run now would check them. None without a flow here or for a run of
+    /// another flow: nothing then says what the run should match.
+    fn stale(
+        &self,
+        store: &Store,
+        manifest: &RunManifest,
+        receipts: &[Receipt],
+        flow: Option<&Flow>,
+        baseline: Option<&Baseline>,
+    ) -> Result<Vec<StaleStep>> {
+        let Some(flow) = flow.filter(|flow| flow.meta.name == manifest.flow) else {
+            return Ok(Vec::new());
+        };
+        Runner::new(flow, &self.root, store)
+            .with_baseline(baseline)
+            .stale(receipts, manifest.partial.is_none())
     }
 
     pub fn diff(&self, left: &str, right: &str) -> Result<RunDiff> {
@@ -226,4 +271,15 @@ impl Workspace {
     pub fn gc(&self, dry_run: bool) -> Result<GcReport> {
         self.store()?.gc(dry_run)
     }
+}
+
+/// The receipts of `manifest`'s steps that still hash to their ids, in its
+/// order. An unreadable or altered one is left to `verify`'s findings.
+fn authentic(store: &Store, manifest: &RunManifest) -> Vec<Receipt> {
+    manifest
+        .steps
+        .iter()
+        .filter_map(|step| store.load_receipt(&step.receipt_id).ok())
+        .filter(Receipt::is_authentic)
+        .collect()
 }

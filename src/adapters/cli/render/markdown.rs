@@ -6,7 +6,7 @@ use crate::core::receipt::Verdict;
 use crate::service::audit::{Audit, Outcome};
 use crate::service::RunDetail;
 
-use super::audit::{listed, named, vouched_of, ONLY_PROOFS_DIFFER};
+use super::audit::{listed, named, vouched_of, ONLY_PROOFS_DIFFER, STALE};
 use super::run::REFUSALS_SHOWN;
 
 /// `text` as Markdown that renders as the same text: a claim or a limitation
@@ -76,6 +76,17 @@ pub(in super::super) fn markdown_report(audit: &Audit, detail: &RunDetail) -> St
     );
     for finding in &audit.findings {
         let _ = writeln!(out, "  - {}", md(finding));
+    }
+    if !audit.stale().is_empty() {
+        let _ = writeln!(out, "- Stale: **{}**", md(STALE));
+        for step in audit.stale() {
+            let _ = writeln!(
+                out,
+                "  - `{}`: {}",
+                step.step_id,
+                md(&step.reasons.join("; "))
+            );
+        }
     }
     if let Some(anchor) = audit.anchor() {
         if anchor.holds() {

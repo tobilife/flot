@@ -71,7 +71,7 @@ EOF
 "#;
 
 /// Run git in `dir`, as a host with no git identity of its own.
-fn git(dir: &std::path::Path, args: &[&str]) {
+pub(super) fn git(dir: &std::path::Path, args: &[&str]) {
     let status = std::process::Command::new("git")
         .args(["-c", "user.name=t", "-c", "user.email=t@t"])
         .args(["-c", "commit.gpgsign=false"])
@@ -84,7 +84,10 @@ fn git(dir: &std::path::Path, args: &[&str]) {
     assert!(status.success(), "git {args:?}");
 }
 
-fn committed(flow: &str, files: &[(&str, &str)]) -> (tempfile::TempDir, crate::service::Workspace) {
+pub(super) fn committed(
+    flow: &str,
+    files: &[(&str, &str)],
+) -> (tempfile::TempDir, crate::service::Workspace) {
     let (dir, workspace) = workspace(flow);
     let root = dir.path();
     std::fs::create_dir_all(root.join("tests")).unwrap();

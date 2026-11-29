@@ -20,11 +20,13 @@ fn a_bundle_moves_a_run_to_another_host_and_still_authenticates() {
         .flot(&["import", bundle_path.to_str().unwrap()])
         .ok()
         .has("imported run");
+    // It authenticates anywhere, and passes only on the tree it proved.
     target
         .flot(&["verify", &run_id])
-        .ok()
+        .stale()
         .has("integrity: intact")
-        .has("verdict passed");
+        .has("verdict passed")
+        .has("  - write: inputs changed: seed.txt");
     target.flot(&["runs"]).ok().has("(imported)");
     let runs = target.flot(&["runs", "--json"]);
     assert_eq!(runs.json()["runs"][0]["imported"], true);

@@ -57,7 +57,7 @@ pub fn fault_kind(error: &anyhow::Error) -> FaultKind {
     }
     FaultKind::Invalid
 }
-pub use crate::engine::runner::{PlanEntry, RunOptions, RunReport, StepReport};
+pub use crate::engine::runner::{PlanEntry, RunOptions, RunReport, StaleStep, StepReport};
 use crate::store::Store;
 
 pub const DEFAULT_FLOW_FILE: &str = "flot.toml";

@@ -55,3 +55,7 @@ mod plan;
 /// What a run takes from the runs before it.
 #[cfg(unix)]
 mod earlier;
+
+/// A recorded run checked against the workspace as it is now.
+#[cfg(unix)]
+mod stale;

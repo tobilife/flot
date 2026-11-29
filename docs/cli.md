@@ -195,7 +195,8 @@ JSON reader decodes to the same text; `flot cat` is byte-exact. `run` and
 broken run, a tampered receipt or object, a bundle that fails its checks, a
 store record that cannot be read); `2` unverified claims, a run of some of
 the flow's steps that passed (`--only`, a [partial](flows.md#verdict) run), a flaky step or proof, a non-identical
-diff, a run whose proofs differ from the revision `verify` holds it to, or a
-path `flot guard` protects; `3` invalid request, including usage errors and policy refusals such as
+diff, a run whose proofs differ from the revision `verify` holds it to, a
+run the workspace or the flow changed under since (`verify`, `show` and
+`explain`: [stale](flows.md#verdict)), or a path `flot guard` protects; `3` invalid request, including usage errors and policy refusals such as
 `--require-trusted`; `4` the environment failed (IO, permissions, a store busy
 with a run), so retrying can succeed.

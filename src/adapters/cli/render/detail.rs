@@ -6,7 +6,7 @@ use crate::core::receipt::{ClaimStatus, Mutated, StepStatus};
 use crate::service::RunDetail;
 
 use super::super::terminal_safe;
-use super::audit::{verdict_text, vouched_of, vouched_suffix};
+use super::audit::{render_stale, verdict_text, vouched_of, vouched_suffix};
 use super::run::{render_limitations, render_refusals, render_spend};
 
 pub(in super::super) fn render_detail(detail: &RunDetail) {
@@ -124,6 +124,7 @@ pub(in super::super) fn render_detail(detail: &RunDetail) {
         manifest.claims.refuted,
         manifest.max_parallel
     );
+    render_stale(&detail.stale);
     render_spend(manifest);
     render_limitations(manifest);
     render_refusals(manifest);

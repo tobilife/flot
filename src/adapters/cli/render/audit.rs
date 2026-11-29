@@ -5,7 +5,7 @@ use crate::core::attest::{self, Authorship, SignerCheck, VouchedStep, Voucher};
 use crate::core::digest;
 use crate::core::receipt::{Partial, Verdict};
 use crate::service::audit::Audit;
-use crate::service::SignReport;
+use crate::service::{SignReport, StaleStep};
 
 use super::super::terminal_safe;
 
@@ -43,6 +43,7 @@ pub(in super::super) fn render_audit(audit: &Audit) {
         }
     }
     say!("verdict {}", verdict_text(audit.verdict, audit.partial));
+    render_stale(audit.stale());
     if let Some(anchor) = audit.anchor() {
         if anchor.holds() {
             say!("proofs: as at {}", anchor.baseline);
@@ -77,6 +78,22 @@ pub(in super::super) fn render_audit(audit: &Audit) {
         }
     }
 }
+
+/// The steps of a run that no longer match the workspace, each with why.
+pub(super) fn render_stale(stale: &[StaleStep]) {
+    if stale.is_empty() {
+        return;
+    }
+    say!("STALE: {STALE}");
+    for step in stale {
+        say!("  - {}: {}", step.step_id, step.reasons.join("; "));
+    }
+}
+
+/// What a stale run asks of the reader.
+pub(super) const STALE: &str =
+    "the workspace or the flow changed since this run, so what it proved is not \
+    what is here now; run the flow again";
 
 /// The signers a reused step rests on, as a report names them.
 pub(super) fn named(vouched_by: &[Voucher]) -> String {

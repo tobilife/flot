@@ -10,6 +10,7 @@ use anyhow::{Context, Result};
 
 use crate::core::digest;
 use crate::core::flow::{is_contained, Step};
+use crate::core::receipt::Receipt;
 use crate::engine::keying;
 use crate::store::Recalled;
 
@@ -55,7 +56,22 @@ impl Runner<'_> {
                 return Ok(None);
             }
         }
-        let known = &recalled.receipt;
+        Ok(self
+            .stands(step, &recalled.receipt, true, notes)?
+            .then_some(recalled))
+    }
+
+    /// Whether `known`, a receipt of `step` with the key `step` has now,
+    /// still stands for running it here, with why not when it does not. A
+    /// check against the revision that its proof did not make, as one that
+    /// differed from it does not, fails it only when `unmade` says so.
+    pub(super) fn stands(
+        &self,
+        step: &Step,
+        known: &Receipt,
+        unmade: bool,
+        notes: &mut Vec<String>,
+    ) -> Result<bool> {
         // The key covers the claims; this guards the reuse decision itself.
         let claimed: Vec<&str> = known
             .identity
@@ -67,7 +83,7 @@ impl Runner<'_> {
             notes.push(
                 "cached receipt settled other claims than this step makes; not reused".into(),
             );
-            return Ok(None);
+            return Ok(false);
         }
         // Whether the proof fails before the change depends on the revision
         // too, which the key does not cover.
@@ -78,12 +94,14 @@ impl Runner<'_> {
                 .iter()
                 .find_map(|claim| claim.before.as_ref())
                 .map(|before| before.commit.as_str());
-            if checked_at != self.baseline.map(|baseline| baseline.commit.as_str()) {
+            if (unmade || checked_at.is_some())
+                && checked_at != self.baseline.map(|baseline| baseline.commit.as_str())
+            {
                 notes.push(
                     "cached receipt was not checked against this revision before the change; the step runs again"
                         .into(),
                 );
-                return Ok(None);
+                return Ok(false);
             }
         }
         // So does what the held files are at the revision.
@@ -94,12 +112,14 @@ impl Runner<'_> {
                 .iter()
                 .find_map(|claim| claim.held.as_ref())
                 .map(|held| held.base.clone());
-            if held_at != self.baseline.map(|baseline| baseline.held_base(&step.held)) {
+            if (unmade || held_at.is_some())
+                && held_at != self.baseline.map(|baseline| baseline.held_base(&step.held))
+            {
                 notes.push(
                     "cached receipt was not proven with the held files as this revision has them; the step runs again"
                         .into(),
                 );
-                return Ok(None);
+                return Ok(false);
             }
         }
         // And which mutants were tested: the run may mutate the changes
@@ -111,12 +131,14 @@ impl Runner<'_> {
                 .iter()
                 .find_map(|claim| claim.mutants.as_ref())
                 .map(|mutants| mutants.commit.as_deref());
-            if tested_at != Some(self.baseline.map(|baseline| baseline.commit.as_str())) {
+            if (unmade || tested_at.is_some())
+                && tested_at != Some(self.baseline.map(|baseline| baseline.commit.as_str()))
+            {
                 notes.push(
                     "cached receipt was not tested against mutants with this revision; the step runs again"
                         .into(),
                 );
-                return Ok(None);
+                return Ok(false);
             }
         }
         for output in &known.identity.outputs {
@@ -125,14 +147,14 @@ impl Runner<'_> {
                     "cached receipt names {}, which this step does not declare as an output; not reused",
                     output.path
                 ));
-                return Ok(None);
+                return Ok(false);
             }
             if !keying::within_root(&self.root, &output.path)? {
                 notes.push(format!(
                     "output {} is reached through a symbolic link; the cached receipt is not reused",
                     output.path
                 ));
-                return Ok(None);
+                return Ok(false);
             }
             let path = self.root.join(&output.path);
             match std::fs::read(&path) {
@@ -144,7 +166,7 @@ impl Runner<'_> {
                         "output {} changed since its receipt; the step runs again",
                         output.path
                     ));
-                    return Ok(None);
+                    return Ok(false);
                 }
                 Ok(_) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -168,7 +190,7 @@ impl Runner<'_> {
                     "{} matches an output pattern but is not in its receipt; the step runs again",
                     file.path
                 ));
-                return Ok(None);
+                return Ok(false);
             }
         }
         for (path, left) in &known.identity.changed {
@@ -176,7 +198,7 @@ impl Runner<'_> {
                 notes.push(format!(
                     "cached receipt names {path}, which is outside the flow root; not reused"
                 ));
-                return Ok(None);
+                return Ok(false);
             }
             if keying::content_of(&self.root, path)? != *left {
                 notes.push(match left {
@@ -185,10 +207,10 @@ impl Runner<'_> {
                         "{path}, which the step deleted, is there again; the step runs again"
                     ),
                 });
-                return Ok(None);
+                return Ok(false);
             }
         }
-        Ok(Some(recalled))
+        Ok(true)
     }
 
     /// A cached receipt with its missing outputs put back, or `None` with the

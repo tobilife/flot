@@ -73,11 +73,13 @@ fn a_copied_store_brings_evidence_but_not_decisions() {
         refused.has("not written by this host");
     }
     std::fs::remove_file(target.path().join(".flot/trust.json")).unwrap();
-    // The evidence still audits.
+    // The evidence still audits, of a tree that does not hold what the step
+    // left.
     target
         .flot(&["verify", &run_id(&source)])
-        .ok()
-        .has("integrity: intact");
+        .stale()
+        .has("integrity: intact")
+        .has("  - write: artifact.txt changed since its receipt");
     // And the cache does not stand in for running the step here.
     target.flot(&["run"]).ok().has("ran      write");
     target.flot(&["run"]).ok().has("cached   write");

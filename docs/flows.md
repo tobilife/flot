@@ -243,10 +243,34 @@ authorship: unsigned
 [exit code](cli.md#exit-codes) gives. It is the worst that holds, in this
 order: `broken` (from `verify`: the evidence does not authenticate),
 `failed`, `unverified` (including a run whose proofs differ from the
-revision `verify` holds it to), `partial`, `passed`. The recorded `verdict`
-is the receipts' own: `passed` for a partial run whose steps passed, and
-whatever an altered record says for a broken one. `flot runs` lists that
-recorded verdict.
+revision `verify` holds it to), `stale`, `partial`, `passed`. The recorded
+`verdict` is the receipts' own: `passed` for a partial run whose steps
+passed, and whatever an altered record says for a broken one. `flot runs`
+lists that recorded verdict.
+
+A run that would pass is `stale` from `flot verify`, `flot show` and
+`flot explain` once the workspace or the flow changed since it, so what it
+proved is not what is here now: a step whose inputs or proof inputs
+changed, that the flow defines differently, that a newer flot keys apart,
+whose outputs or the other files it changed are no longer as it left them,
+or whose proof was checked against another revision than the one proofs
+are held to now (`fails_before`, `held`, `mutants`), which is when a run
+now would not reuse its receipt; a step the flow
+dropped; and, for a run of every step, a step the flow added. Each step is
+checked with the receipts it followed in the run, so the change is named
+at the step it is under. An output that is not on disk is not a change: a
+run puts it back. `stale` lists each step with why, and exits 2. A run of
+another flow than the one here, or with no flow here, is not checked.
+
+```text
+$ echo bye > app.sh
+$ flot verify
+run 1795930487664-7df952130073  receipts checked 1  root 7df952130073
+integrity: intact
+verdict passed
+STALE: the workspace or the flow changed since this run, so what it proved is not what is here now; run the flow again
+  - app: inputs changed: app.sh
+```
 
 ## Attempts
 

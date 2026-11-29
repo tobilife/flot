@@ -123,10 +123,14 @@ fn runs_travel_through_a_git_remote_and_a_signed_one_stands_in() {
         .has(&format!("imported run {run_id}  root "))
         .has("trusted  reusable")
         .has(": 1 imported, 0 already here, 0 refused");
-    bob.flot(&["verify", &run_id]).ok().has("integrity: intact");
+    bob.flot(&["verify", &run_id])
+        .stale()
+        .has("integrity: intact")
+        .has("  - write: artifact.txt changed since its receipt");
     // Alice's signed receipt stands in for Bob's work, on a tree that holds
     // what her step left.
     bob.write("artifact.txt", "flot\n");
+    bob.flot(&["verify", &run_id]).ok();
     bob.flot(&["run"]).ok().has("cached   write");
     bob.flot(&["pull", "--remote", &url])
         .ok()

@@ -417,7 +417,7 @@ const LONG: &[(&str, usize)] = &[
     ("src/core/shell/run.rs", 629),
     ("src/core/shell/tables.rs", 323),
     ("src/core/shell/writers.rs", 631),
-    ("src/service/audit.rs", 442),
+    ("src/service/audit.rs", 418),
     ("src/service/bundle.rs", 1393),
     ("src/service/guard/git.rs", 623),
     ("src/service/guard/judge.rs", 701),

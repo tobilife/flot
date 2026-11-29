@@ -11,7 +11,11 @@ fn as_many_mutants_are_tested_at_once_as_fit_in_the_memory_free() {
     assert_eq!(jobs(4, Some(GIB), MEMORY), 1);
     assert_eq!(jobs(4, None, MEMORY), 1);
     assert_eq!(jobs(0, Some(16 * GIB), MEMORY), 1);
-    assert_eq!(jobs(64, Some(u64::MAX), 1), 64);
+    // However many cores and however much memory, no more than eight.
+    assert_eq!(jobs(64, Some(u64::MAX), 1), MOST_JOBS);
+    assert_eq!(jobs(20, Some(27 * GIB), MEMORY), 8);
+    assert_eq!(jobs(8, Some(64 * GIB), MEMORY), 8);
+    assert_eq!(jobs(7, Some(64 * GIB), MEMORY), 7);
 }
 
 #[test]
@@ -33,8 +37,8 @@ fn the_mutants_tested_at_once_never_hold_more_than_is_free() {
                     jobs as u64 * memory <= free.max(memory),
                     "{cores} cores, {free} free, {memory} each: {jobs}"
                 );
-                assert!(jobs <= cores);
-                assert!(jobs == cores || (jobs as u64 + 1) * memory > free);
+                assert!(jobs <= cores.min(MOST_JOBS));
+                assert!(jobs == cores.min(MOST_JOBS) || (jobs as u64 + 1) * memory > free);
             }
         }
     }

@@ -862,7 +862,8 @@ or flot's environment says: a mutant that
 allocates without end fails at that, not after filling the machine or the
 CI runner. macOS and Windows hold none. Unless the step's or flot's
 environment sets it, `$CARGO_MUTANTS_JOBS` is how many mutants fit at
-once: one a core, no more than the memory free at 3 GiB each, the least
+once: one a core but no more than eight, as many cargo processes as
+cargo-mutants counts safe, nor than the memory free at 3 GiB each, the least
 of what the system has available and any control group flot runs in
 leaves, and one where that is not known; `-j` on the command line still
 goes first. Give cargo-mutants no `--timeout` and it gives a mutant's

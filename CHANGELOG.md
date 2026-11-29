@@ -33,7 +33,8 @@
   starts may hold 3 GiB (`FLOT_MUTANT_MEMORY_MB` in the step's `env` or
   flot's sets another; the linker needs more than 512 MiB), and
   `$CARGO_MUTANTS_JOBS`, unless set, tests as many mutants at once as the
-  cores and the free memory, control groups' limits included, allow. A
+  cores and the free memory, control groups' limits included, allow, and
+  no more than eight, past which cargo-mutants warns of overload. A
   mutant whose tests time out or run out of memory is no longer counted
   as caught: `flot show` counts and names them apart. Found on the guard
   split, where a mutant that looped allocating killed the CI runner twice

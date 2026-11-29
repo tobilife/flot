@@ -27,12 +27,20 @@ pub fn memory(mib: Option<&str>) -> Result<u64> {
         .context("$FLOT_MUTANT_MEMORY_MB is past what a process can address")
 }
 
-/// How many mutants to test at once: one a core, but no more than fit in
-/// `available` bytes at `memory` each, and one when the memory free is not
-/// known.
+/// The most mutants tested at once: each runs a cargo of its own, which
+/// starts as many jobs as there are cores, so past it more cores only
+/// overload the machine. cargo-mutants warns past it.
+pub const MOST_JOBS: usize = 8;
+
+/// How many mutants to test at once: one a core, but no more than
+/// [`MOST_JOBS`] nor than fit in `available` bytes at `memory` each, and
+/// one when the memory free is not known.
 pub fn jobs(cores: usize, available: Option<u64>, memory: u64) -> usize {
     let fit = available.map_or(1, |available| available / memory);
-    cores.min(usize::try_from(fit).unwrap_or(usize::MAX)).max(1)
+    cores
+        .min(MOST_JOBS)
+        .min(usize::try_from(fit).unwrap_or(usize::MAX))
+        .max(1)
 }
 
 /// The memory free to this process: what the system has available, less

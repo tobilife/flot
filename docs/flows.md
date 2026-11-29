@@ -837,7 +837,10 @@ but for whitespace, stays as context, and the deleted block goes. A file
 split in two, or renamed, then mutates only what the move changed, as a
 `mod` line, a `use` path or a `pub(super)`, or a line edited on the way;
 alone, a `}` or a blank line that matches one deleted elsewhere is no
-move, as git's `--color-moved` counts it.
+move, as git's `--color-moved` counts it. Where git deletes a moved
+function's `}` as the end of the one before it and keeps the moved one's
+as context, flot aligns the run the other way when that leaves more out,
+both sides of the diff the same.
 
 Nor does it hold what changes no code a mutant could tell. A file of
 tests, in a `tests`, `test` or `__tests__` directory or named for them

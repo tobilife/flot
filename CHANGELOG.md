@@ -24,7 +24,11 @@
   tell: files of tests, and in Rust, Java and C# a run of changed lines
   that changes only comments or the space between tokens, as a doc
   comment edited or a call rustfmt reflowed. Of the shell split's 5464
-  changed lines, 268 are left.
+  changed lines, 268 are left. Where git parts a moved function from its
+  `}`, deleting the `}` of the function before it instead, as every diff
+  algorithm git has does when that one is reflowed next to it, the run
+  is aligned the other way when that leaves more out. Found moving a
+  function to a new file beside one rustfmt reflowed: both stayed in.
 - A mutation run cannot take the machine down: on Linux each process it
   starts may hold 3 GiB (`FLOT_MUTANT_MEMORY_MB` in the step's `env` or
   flot's sets another; the linker needs more than 512 MiB), and

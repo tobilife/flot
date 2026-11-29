@@ -11,23 +11,31 @@
 //!
 //! The lines left out that it adds stay in the diff as context, so the new
 //! side still matches the tree, and those it deletes go.
+//!
+//! Where a run of changed lines deletes a line that the context after it
+//! holds too, git keeps the later of the two and deletes the earlier, and
+//! may so part a moved block from its closing `}`, or a reflowed one from
+//! its own. The run slides to keep the earlier where that leaves more
+//! lines out; neither side of the diff changes.
 
 mod inert;
 mod moved;
 mod parse;
+mod slide;
 
 use anyhow::Result;
 
 use inert::mark_inert;
 use moved::mark_moves;
-use parse::{parse, Hunk};
+use parse::{parse, Hunk, Patch};
+use slide::slide;
 
 /// `diff`, a unified diff as `git diff` writes it, without the lines it
 /// only moves, that change only comments or layout, or that are of tests.
 pub fn changes(diff: &str) -> Result<String> {
     let mut patches = parse(diff)?;
-    mark_moves(&mut patches);
-    mark_inert(&mut patches);
+    slide(&mut patches, mark);
+    mark(&mut patches);
     let mut out = String::new();
     for patch in &patches {
         let hunks: Vec<String> = patch.hunks.iter().filter_map(render).collect();
@@ -37,6 +45,16 @@ pub fn changes(diff: &str) -> Result<String> {
         }
     }
     Ok(out)
+}
+
+/// Marks anew what of `patches` is left out: the lines they only move,
+/// then those that change only comments or layout, or are of tests.
+fn mark(patches: &mut [Patch]) {
+    for hunk in patches.iter_mut().flat_map(|patch| patch.hunks.iter_mut()) {
+        hunk.left.fill(false);
+    }
+    mark_moves(patches);
+    mark_inert(patches);
 }
 
 /// The hunk as it is left, with its counts; `None` when it changes

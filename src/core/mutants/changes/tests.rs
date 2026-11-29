@@ -2,6 +2,7 @@ use super::*;
 
 mod edges;
 mod inert;
+mod slide;
 
 /// A diff of `lines`, each ended by a newline.
 fn diff(lines: &[&str]) -> String {

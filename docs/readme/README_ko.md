@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-최신 릴리스 **0.2.14**: 실행 뒤에 작업 공간이 바뀌면 `flot verify`가 `stale`이라고 알리고, mutation 실행은 변경이 옮기거나 서식만 바꾸거나 테스트인 부분을 빼고 실제로 바꾼 코드만 테스트합니다. mutant마다 메모리는 3 GiB로 묶이고, 예산을 넘길 실행은 시작하지 않습니다 · [변경 기록](../../CHANGELOG.md)
+최신 릴리스 **0.2.15**: `flot gate`가 커밋의 테스트가 변경의 mutant를 잡는지로 `PASS`, `FAIL`, `UNPROVEN`, `ERROR`를 판정하고 `flot gate verify`가 검사하는 서명된 영수증을 남깁니다. 테스트한 mutant가 없거나 mutant가 시간 초과된 mutation 실행은 더 이상 통과하지 않습니다 · [변경 기록](../../CHANGELOG.md)
 
 </div>
 

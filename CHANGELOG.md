@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.15
 
 `flot gate --base REV --policy PATH --out DIR` judges HEAD's change since a
 base by whether its tests catch the mutants cargo-mutants makes of it, with

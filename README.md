@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-Latest release **0.2.14**: `flot verify` says `stale` when the workspace changed since the run, and a mutation run tests only what the change did, not what it moved, reformatted or tested, with each mutant held to 3 GiB and a run past its budget not started · [changelog](CHANGELOG.md)
+Latest release **0.2.15**: `flot gate` judges a commit by whether its tests catch the mutants of its change, `PASS`, `FAIL`, `UNPROVEN` or `ERROR`, with a signed receipt `flot gate verify` checks; a mutation run that tested no mutant, or whose mutants timed out, no longer passes · [changelog](CHANGELOG.md)
 
 </div>
 

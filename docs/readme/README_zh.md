@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-最新版本 **0.2.14**：运行之后工作区有改动时，`flot verify` 会报告 `stale`；mutation 运行只测试改动真正改变的代码，不含移动、仅改格式或测试的部分；每个 mutant 的内存限制为 3 GiB，超出预算的运行不会开始 · [更新日志](../../CHANGELOG.md)
+最新版本 **0.2.15**：`flot gate` 依据提交的测试能否捕获其改动的 mutant 给出 `PASS`、`FAIL`、`UNPROVEN` 或 `ERROR`，并写出由 `flot gate verify` 检查的签名收据；没有测试任何 mutant 或 mutant 超时的 mutation 运行不再通过 · [更新日志](../../CHANGELOG.md)
 
 </div>
 

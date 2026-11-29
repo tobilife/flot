@@ -911,9 +911,20 @@ as long again; a listing that fails tests no mutant either.
   flow root, which the report's paths are relative to.
 
 A mutant that timed out or ran out of memory is not caught: no test told
-it apart, its tests only did not end or could not allocate. Neither keeps
-a claim unverified, as a survivor does, but `flot show` counts and names
-each, so a runaway mutant does not hide that no test reaches its code.
+it apart, its tests only did not end or could not allocate. Either keeps
+the claims unverified, as a survivor does, naming the first three, unless
+the step's `mutants` sets `allow_timeouts = true`; `flot show` counts and
+names each either way.
+
+A proof that caught no mutant shows nothing of the tests, so its claims
+stay unverified too: when the tester made none of the change, as of one
+only to comments, layout, tests or moved code, or none of those it made
+built. Nothing to judge is another thing: when a step held to a revision
+reads no file that changed since it (its `inputs`, or every file when it
+declares none, and its proof inputs), the tester is not run, and the
+claims stand on the proof alone, `flot show` saying `mutants: nothing to
+judge`. So a change only to the docs does not mutate the code, nor leave
+its run unverified.
 
 Real output on open-design, after a test of a new `sidecarStampArgs` was
 loosened to `expect(sidecarStampArgs(validStamp)).toHaveLength(5)`:

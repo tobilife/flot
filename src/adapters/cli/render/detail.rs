@@ -133,6 +133,9 @@ pub(in super::super) fn render_detail(detail: &RunDetail) {
 /// What a mutation run found, counted: caught, survived, and each other
 /// outcome there was one of.
 fn tally(mutants: &Mutated) -> String {
+    if mutants.unchanged {
+        return "nothing to judge: no file the step reads changed since the revision".to_string();
+    }
     let mut tally = format!(
         "{} caught, {} survived",
         mutants.caught,

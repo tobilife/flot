@@ -67,6 +67,19 @@ impl Runner<'_> {
                 let changes = scratch.path.join("changes.diff");
                 let whole =
                     Git::open(&self.root)?.diff_since(commit, &scratch.path.join("index"))?;
+                let changed = mutants::changed_paths(&whole)
+                    .context("cannot read what git says changed since the proofs' commit")?;
+                if !reads_any(step, &changed) {
+                    return Ok((
+                        Mutation::Unchanged {
+                            command: mutants.run.clone(),
+                            commit: commit.clone(),
+                            output_digest: self.store.put_bytes(b"")?,
+                        },
+                        None,
+                        Vec::new(),
+                    ));
+                }
                 let diff = mutants::changes(&whole)
                     .context("cannot read what git says changed since the proofs' commit")?;
                 moved = Some(estimate::moved(&whole, &diff));
@@ -248,4 +261,23 @@ impl Runner<'_> {
             out_of_memory: read.out_of_memory,
         })
     }
+}
+
+/// Whether `step` reads any of `paths`: its inputs or its proof's. A step
+/// that declares no inputs is taken to read every file.
+fn reads_any(step: &Step, paths: &[String]) -> bool {
+    if step.inputs.is_empty() {
+        return true;
+    }
+    let patterns: Vec<glob::Pattern> = step
+        .inputs
+        .iter()
+        .chain(&step.proof_inputs())
+        .filter_map(|pattern| glob::Pattern::new(pattern).ok())
+        .collect();
+    paths.iter().any(|path| {
+        patterns
+            .iter()
+            .any(|pattern| pattern.matches_with(path, keying::match_options()))
+    })
 }

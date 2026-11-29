@@ -14,6 +14,14 @@ pub enum Mutation {
     /// It was not started: its mutants would take past its budget, as this
     /// says.
     PastBudget(String),
+    /// It was not started: no file the step reads changed since `commit`,
+    /// so there is no change for a mutant to judge. `output_digest` is of
+    /// the empty output it did not print.
+    Unchanged {
+        command: String,
+        commit: String,
+        output_digest: String,
+    },
     /// It ran `command`, with `commit` as `$FLOT_PROOFS_FROM`, ending as
     /// `run` says.
     Ran {
@@ -44,12 +52,16 @@ pub struct Judged {
 /// Hold the claims verified so far to the mutants of the work: one whose
 /// proof let a mutant survive that no entry of the allow list allows stays
 /// unverified, since the proof cannot tell that change from the work. So
-/// does one whose mutants could not all be tested. Other claims are left as
-/// they are.
+/// does one whose mutants could not all be tested, one with a mutant whose
+/// tests did not end or ran out of memory unless `allow_timeouts`, and one
+/// of whose mutants the proof caught none: no mutant made, or none that
+/// built, shows nothing of the tests. With no change to judge, a claim
+/// stands, its record saying so. Other claims are left as they are.
 pub fn hold_mutants(
     step_id: &str,
     claims: Vec<ClaimRecord>,
     mutation: Mutation,
+    allow_timeouts: bool,
     limitations: &mut Vec<String>,
 ) -> Vec<ClaimRecord> {
     let read = format!("read `flot log {step_id} --mutants`");
@@ -61,6 +73,27 @@ pub fn hold_mutants(
             )),
         ),
         Mutation::PastBudget(told) => (None, Some(told)),
+        Mutation::Unchanged {
+            command,
+            commit,
+            output_digest,
+        } => (
+            Some(Mutated {
+                command,
+                commit: Some(commit),
+                exit_code: None,
+                output_digest,
+                report_digest: None,
+                caught: 0,
+                untested: 0,
+                survived: Vec::new(),
+                allowed: Vec::new(),
+                timed_out: Vec::new(),
+                out_of_memory: Vec::new(),
+                unchanged: true,
+            }),
+            None,
+        ),
         Mutation::Ran {
             command,
             commit,
@@ -83,7 +116,8 @@ pub fn hold_mutants(
                     Err(error) => Some(format!(
                         "the mutation report shows nothing: {error}; {read}"
                     )),
-                    Ok(judged) if judged.survived.is_empty() => None,
+                    Ok(judged) if judged.survived.is_empty() => unfinished(judged, allow_timeouts)
+                        .or_else(|| none_caught(judged, commit.as_deref())),
                     Ok(judged) => {
                         let count = judged.survived.len();
                         let named: Vec<String> = judged
@@ -134,6 +168,7 @@ pub fn hold_mutants(
                     allowed: judged.allowed,
                     timed_out: judged.timed_out,
                     out_of_memory: judged.out_of_memory,
+                    unchanged: false,
                 }),
                 reason,
             )
@@ -162,4 +197,45 @@ pub fn hold_mutants(
             }
         })
         .collect()
+}
+
+/// Why `judged` does not hold for the mutants whose tests did not end or
+/// ran out of memory: no test caught them, unless `allowed`.
+fn unfinished(judged: &Judged, allowed: bool) -> Option<String> {
+    let (timed_out, out_of_memory) = (judged.timed_out.len(), judged.out_of_memory.len());
+    if allowed || timed_out + out_of_memory == 0 {
+        return None;
+    }
+    let named: Vec<String> = judged
+        .timed_out
+        .iter()
+        .chain(&judged.out_of_memory)
+        .take(3)
+        .map(|mutant| format!("{}:{}: {}", mutant.file, mutant.line, mutant.mutation))
+        .collect();
+    Some(format!(
+        "{timed_out} timed out and {out_of_memory} ran out of memory, which no test caught: {}; `allow_timeouts = true` in the step's `[step.mutants]` lets them stand",
+        named.join("; ")
+    ))
+}
+
+/// Why `judged` does not hold when the proof caught no mutant: none was
+/// made of the change since `commit`, or none of those made built.
+fn none_caught(judged: &Judged, commit: Option<&str>) -> Option<String> {
+    if judged.caught > 0 {
+        return None;
+    }
+    let since = commit.map_or(String::new(), |commit| {
+        format!(" since {}", &commit[..commit.len().min(12)])
+    });
+    Some(if judged.untested > 0 {
+        format!(
+            "the proof caught no mutant of the change{since}: all {} made did not build, so nothing shows the tests catch a change to it",
+            judged.untested
+        )
+    } else {
+        format!(
+            "no mutant was made of the change{since}, such as one only to comments, layout, tests or moved code, so nothing shows the tests catch a change to it"
+        )
+    })
 }

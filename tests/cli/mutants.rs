@@ -1,10 +1,22 @@
 //! A proof held to the mutants of the revision it tests.
 
-use crate::support::{commit, git_in, Project};
+use crate::support::{git_in, Project};
+
+/// Commit what is in `dir` to main, the revision the proofs are held to,
+/// and leave the work a change to `app.sh` again: a mutation run with no
+/// change to judge is not run.
+fn commit(dir: &std::path::Path, message: &str) {
+    crate::support::commit(dir, message);
+    let app = dir.join("app.sh");
+    let mut text = std::fs::read_to_string(&app).unwrap();
+    text.push_str("# the work\n");
+    std::fs::write(app, text).unwrap();
+}
 
 /// A step whose proof is tested against mutants: `mutate.sh` stands for a
 /// mutation tester, reporting in the schema Stryker writes one mutant of
-/// `app.sh`, caught only by a test that checks the text exactly.
+/// `app.sh`, caught only by a test that checks the text exactly, and one
+/// any test catches.
 const MUTANTS: &str = r#"
 [flow]
 name = "mutants"
@@ -39,7 +51,9 @@ fn mutants_project() -> Project {
             "\"source\": \"echo hello\\\\n\", \"mutants\": [{\"id\": \"1\", \"mutatorName\": \"StringLiteral\", \"replacement\": \"hell\",\n",
             "\"status\": \"$status\", \"location\": {\"start\": {\"line\": 1, \"column\": 6}, \"end\": {\"line\": 1, \"column\": 11}}},\n",
             "{\"id\": \"2\", \"mutatorName\": \"Command\", \"replacement\": \"true\", \"status\": \"CompileError\",\n",
-            "\"location\": {\"start\": {\"line\": 1, \"column\": 1}, \"end\": {\"line\": 1, \"column\": 5}}}]}}}\n",
+            "\"location\": {\"start\": {\"line\": 1, \"column\": 1}, \"end\": {\"line\": 1, \"column\": 5}}},\n",
+            "{\"id\": \"3\", \"mutatorName\": \"StringLiteral\", \"replacement\": \"\", \"status\": \"Killed\",\n",
+            "\"location\": {\"start\": {\"line\": 1, \"column\": 6}, \"end\": {\"line\": 1, \"column\": 11}}}]}}}\n",
             "EOF\n",
         ),
     );
@@ -58,7 +72,7 @@ fn a_proof_that_lets_a_mutant_survive_proves_nothing_until_a_person_allows_it() 
     project
         .flot(&["show", "latest"])
         .ok()
-        .has("        mutants: 1 caught, 0 survived, 1 untested");
+        .has("        mutants: 2 caught, 0 survived, 1 untested");
     project
         .flot(&["log", "s", "--mutants"])
         .ok()
@@ -83,7 +97,7 @@ fn a_proof_that_lets_a_mutant_survive_proves_nothing_until_a_person_allows_it() 
     let code = "sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
     project
         .flot(&["show", "latest"])
-        .has("        mutants: 0 caught, 1 survived, 1 untested")
+        .has("        mutants: 1 caught, 1 survived, 1 untested")
         .has(&format!(
             "          survived at app.sh:1: {{ file = \"app.sh\", mutation = \"StringLiteral: hell\", code = \"{code}\" }}"
         ));
@@ -109,12 +123,22 @@ fn a_proof_that_lets_a_mutant_survive_proves_nothing_until_a_person_allows_it() 
     project.flot(&["run"]).ok().has("passed");
     project
         .flot(&["show", "latest"])
-        .has("        mutants: 0 caught, 0 survived, 1 allowed, 1 untested")
+        .has("        mutants: 1 caught, 0 survived, 1 allowed, 1 untested")
         .has("          allowed at app.sh:1:");
     project.flot(&["run"]).ok().has("cached   s");
     // Tested against the changes since another revision, it is tested again.
     project.write("notes.txt", "unrelated\n");
-    commit(project.path(), "an unrelated commit");
+    git_in(project.path(), &["add", "notes.txt"]);
+    let unrelated = [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-qm",
+        "unrelated",
+    ];
+    git_in(project.path(), &unrelated);
     project
         .flot(&["run"])
         .ok()

@@ -70,7 +70,17 @@ impl Runner<'_> {
                 &mut found.escaped,
             );
             found.spent(mutation_metrics, mutation_notes);
-            claims = claims::hold_mutants(&step.id, claims, mutation, &mut found.limitations);
+            let allow_timeouts = step
+                .mutants
+                .as_ref()
+                .is_some_and(|mutants| mutants.allow_timeouts);
+            claims = claims::hold_mutants(
+                &step.id,
+                claims,
+                mutation,
+                allow_timeouts,
+                &mut found.limitations,
+            );
         }
         found.claims = claims;
         found.escapes();

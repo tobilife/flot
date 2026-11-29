@@ -20,7 +20,7 @@ use cargo::cargo_mutants;
 use schema::schema;
 
 pub use allow::{judge, read_allow, Allowed};
-pub use changes::changes;
+pub use changes::{changed_paths, changes};
 
 /// A mutant the proof did not catch, as a person names it in the allow list:
 /// the file, what the mutation does, and the code it changes, so the entry

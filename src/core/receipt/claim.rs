@@ -100,6 +100,10 @@ pub struct Mutated {
     /// no assertion caught.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub out_of_memory: Vec<Survivor>,
+    /// It was not run: no file the step reads changed since `commit`, so
+    /// there was no change for a mutant to judge.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unchanged: bool,
 }
 
 /// What a proof showed of the files a step holds to a revision: the

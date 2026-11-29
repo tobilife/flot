@@ -59,3 +59,8 @@ mod earlier;
 /// A recorded run checked against the workspace as it is now.
 #[cfg(unix)]
 mod stale;
+
+/// A mutation run with no change to judge: not run, its claim left to
+/// stand.
+#[cfg(unix)]
+mod unchanged;

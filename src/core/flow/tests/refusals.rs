@@ -43,6 +43,7 @@ fn mutants_need_a_proof_a_report_inside_its_directory_and_an_allow_list_in_the_r
             report: "r.json".into(),
             allow: Some("allow.toml".into()),
             list: None,
+            allow_timeouts: false,
         })
     );
     // The allow list is read by the proof, once.

@@ -61,6 +61,7 @@ fn only_a_proof_no_mutant_survives_unallowed_holds() {
             Ok(judged(vec![], vec![survivor(1)])),
             vec![],
         ),
+        true,
         &mut limitations,
     );
     assert_eq!(statuses(&held), vec![ClaimStatus::Verified]);
@@ -79,6 +80,7 @@ fn only_a_proof_no_mutant_survives_unallowed_holds() {
             allowed: vec![survivor(1)],
             timed_out: vec![survivor(3)],
             out_of_memory: vec![survivor(4)],
+            unchanged: false,
         })
     );
 
@@ -124,7 +126,7 @@ fn only_a_proof_no_mutant_survives_unallowed_holds() {
         ),
     ] {
         let mut limitations = Vec::new();
-        let held = hold_mutants("s", verified(), mutation, &mut limitations);
+        let held = hold_mutants("s", verified(), mutation, true, &mut limitations);
         assert_eq!(statuses(&held), vec![ClaimStatus::Unverified], "{reason}");
         let said = held[0].reason.as_deref().unwrap();
         assert!(said.contains(&reason), "{said}");
@@ -148,7 +150,98 @@ fn only_a_proof_no_mutant_survives_unallowed_holds() {
             Ok(judged(vec![survivor(4)], vec![])),
             vec![],
         ),
+        true,
         &mut Vec::new(),
     );
     assert_eq!(held, refuted);
+}
+
+#[test]
+fn a_proof_that_caught_none_or_did_not_end_holds_nothing() {
+    let step = step("claims = [\"x\"]\nverify = \"true\"");
+    let verified = || {
+        settle(
+            &step,
+            StepStatus::Ok,
+            false,
+            ProofOutcome::Ran(proof(Some(0), false)),
+            &mut Vec::new(),
+        )
+    };
+    let slow = Survivor {
+        file: "src/a.rs".into(),
+        mutation: "replace f with ()".into(),
+        code: "sha256:f".into(),
+        line: 3,
+    };
+    let ran = |caught: u32, untested: u32, timed_out: Vec<Survivor>| Mutation::Ran {
+        command: "m".into(),
+        commit: Some("0123456789abcdef".into()),
+        run: Proof {
+            exit_code: Some(0),
+            timed_out: false,
+            output_digest: "sha256:mutants".into(),
+        },
+        report_digest: Some("sha256:report".into()),
+        judged: Ok(Box::new(Judged {
+            caught,
+            untested,
+            survived: vec![],
+            allowed: vec![],
+            timed_out,
+            out_of_memory: vec![],
+        })),
+        changed: vec![],
+    };
+    for (mutation, allow_timeouts, reason) in [
+        (
+            ran(4, 0, vec![slow.clone()]),
+            false,
+            "1 timed out and 0 ran out of memory, which no test caught: src/a.rs:3: replace f with (); `allow_timeouts = true`",
+        ),
+        (
+            ran(0, 2, vec![]),
+            true,
+            "the proof caught no mutant of the change since 0123456789ab: all 2 made did not build",
+        ),
+        (
+            ran(0, 0, vec![]),
+            true,
+            "no mutant was made of the change since 0123456789ab, such as one only to comments",
+        ),
+        (
+            ran(0, 0, vec![slow.clone()]),
+            true,
+            "no mutant was made of the change since 0123456789ab",
+        ),
+    ] {
+        let mut limitations = Vec::new();
+        let held = hold_mutants("s", verified(), mutation, allow_timeouts, &mut limitations);
+        assert_eq!(statuses(&held), vec![ClaimStatus::Unverified], "{reason}");
+        let said = held[0].reason.as_deref().unwrap();
+        assert!(said.contains(reason), "{said}");
+    }
+    // Allowed, a mutant that did not end leaves the caught ones to stand.
+    let held = hold_mutants(
+        "s",
+        verified(),
+        ran(4, 0, vec![slow]),
+        true,
+        &mut Vec::new(),
+    );
+    assert_eq!(statuses(&held), vec![ClaimStatus::Verified]);
+
+    // No change to judge: the claim stands, its record saying so.
+    let mut limitations = Vec::new();
+    let unchanged = Mutation::Unchanged {
+        command: "m".into(),
+        commit: "abc".into(),
+        output_digest: "sha256:empty".into(),
+    };
+    let held = hold_mutants("s", verified(), unchanged, false, &mut limitations);
+    assert_eq!(statuses(&held), vec![ClaimStatus::Verified]);
+    assert!(limitations.is_empty(), "{limitations:?}");
+    let record = held[0].mutants.as_ref().unwrap();
+    assert!(record.unchanged && record.caught == 0 && record.exit_code.is_none());
+    assert_eq!(record.commit.as_deref(), Some("abc"));
 }

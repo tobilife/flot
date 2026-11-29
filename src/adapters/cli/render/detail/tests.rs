@@ -24,6 +24,7 @@ fn mutated(caught: u32, untested: u32, counts: [usize; 4]) -> Mutated {
         allowed: named(counts[1]),
         timed_out: named(counts[2]),
         out_of_memory: named(counts[3]),
+        unchanged: false,
     }
 }
 
@@ -37,5 +38,17 @@ fn the_tally_counts_each_outcome_there_was_one_of() {
     assert_eq!(
         tally(&mutated(0, 1, [0, 0, 0, 3])),
         "0 caught, 0 survived, 3 out of memory, 1 untested"
+    );
+}
+
+#[test]
+fn a_tally_of_no_change_says_there_is_nothing_to_judge() {
+    let unchanged = Mutated {
+        unchanged: true,
+        ..mutated(0, 0, [0; 4])
+    };
+    assert_eq!(
+        tally(&unchanged),
+        "nothing to judge: no file the step reads changed since the revision"
     );
 }

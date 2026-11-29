@@ -58,6 +58,15 @@ pub fn changes(diff: &str) -> Result<String> {
     Ok(out)
 }
 
+/// The paths `diff` changes: each file's new path, or its old one where it
+/// deletes the file.
+pub fn changed_paths(diff: &str) -> Result<Vec<String>> {
+    Ok(parse(diff)?
+        .iter()
+        .filter_map(|patch| patch.path().map(str::to_string))
+        .collect())
+}
+
 /// Marks anew what of `patches` is left out: the lines they only move,
 /// then those that change only comments or layout, or are of tests.
 fn mark(patches: &mut [Patch]) {

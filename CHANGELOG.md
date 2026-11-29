@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+A mutation run proves something only if its tests catch a mutant of the
+change: a run that made no mutant, or none that built, now leaves the
+claims unverified instead of passing, and so does a mutant whose tests
+timed out or ran out of memory, unless the step sets `allow_timeouts =
+true` in its `mutants`. A step none of whose files changed since the
+revision has nothing to judge: its tester is not run, and `flot show`
+says so.
+
 ## 0.2.14
 
 A run is held to the tree it proved, and a mutation run to what the change

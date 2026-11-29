@@ -124,6 +124,11 @@ pub struct Mutants {
     /// that would go past the budget is not started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub list: Option<String>,
+    /// Whether a mutant whose tests did not end, or ran out of memory, may
+    /// stand: no test caught it, so unless this says so it holds the claims
+    /// unverified as a survivor does.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_timeouts: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

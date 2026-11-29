@@ -203,3 +203,17 @@ candidates = ["one", "two"]
         )]
     );
 }
+
+#[test]
+fn an_output_a_later_step_reads_is_read_as_recorded_while_it_is_not_on_disk() {
+    let workspace =
+        Workspace::new(&FLOW.replace("inputs = [\"b.txt\"]", "inputs = [\"b.txt\", \"out.txt\"]"));
+    workspace.write("a.txt", "a\n");
+    workspace.write("b.txt", "b\n");
+    workspace.write("check.sh", "cmp a.txt out.txt\n");
+    let report = workspace.run(&RunOptions::default());
+    let receipts = receipts(&workspace, &report);
+    // A run now puts `out.txt` back before `use` reads it.
+    std::fs::remove_file(workspace.root().join("out.txt")).unwrap();
+    assert!(stale_in(&workspace.runner(), &receipts).is_empty());
+}

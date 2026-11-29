@@ -155,3 +155,6 @@ pub(super) fn double_quoted(
     }
     at
 }
+
+#[cfg(test)]
+mod tests;

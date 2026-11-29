@@ -116,3 +116,6 @@ pub(super) fn braced(chars: &[char], mut at: usize) -> Option<usize> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests;

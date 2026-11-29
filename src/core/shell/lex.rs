@@ -91,3 +91,6 @@ fn starts_command(out: &[Token]) -> bool {
 pub(super) fn is_word(token: &Token) -> bool {
     matches!(token, Token::Word(_))
 }
+
+#[cfg(test)]
+mod tests;

@@ -121,6 +121,14 @@ fn past_the_depth_any_word_may_be_the_command() {
     assert!(reading.writes.contains(&"x".to_string()));
 }
 
+#[test]
+fn a_line_handed_over_as_deep_as_is_read_is_still_read() {
+    let origin = super::super::Origin::default();
+    let at = |depth| super::super::read_at("echo hi > out", depth, &origin).writes;
+    assert_eq!(at(DEPTH), ["out"]);
+    assert_eq!(at(DEPTH + 1), ["echo", "hi", "out"]);
+}
+
 fn words(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| word.to_string()).collect()
 }

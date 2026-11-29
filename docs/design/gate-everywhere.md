@@ -182,7 +182,8 @@ plugin.json `version`, CHANGELOG `## Unreleased`→버전, README 3개의 최신
 - G1: 아무 저장소에서나 `flot gate` 한 줄로 30초 안에 첫 판정을 본다(작은 diff 기준).
 - G2: 에이전트(Claude Code, Codex, Cursor 등)가 "완료"라고 말하기 전에 스스로 게이트를 돌리고,
   FAIL 출력을 보고 테스트를 보강하는 루프가 기본 동작이 된다.
-- G3: 판정 대상을 Rust 밖으로 넓힌다: TS/JS 먼저, 그다음 Python, Go, Java.
+- G3: 판정 대상을 Rust 밖으로 넓힌다. 순서: TS/JS → 배포 → C#, Scala(Stryker 계열) → Python →
+  Java, Kotlin(PIT) → Go → PHP, Ruby, Swift, C/C++, Dart, Elixir. 전체 표는 §6.4.
 - G4: 머지 조건으로 쓸 수 있게, 정해진 시간 예산 안에서 항상 판정이 나온다. "판정 못 함"으로
   끝나지 않는다.
 - G5: 동등 뮤턴트를 사람이 검토해 허용할 수 있고, 그 허용도 영수증에 묶인다.
@@ -218,15 +219,21 @@ M3  P2  MCP flot_gate + 플러그인 skill                      ── M1
 M4  P3a 엔진 추상화 + 영수증/정책 v2 (cargo-mutants만)       ── M1
 M5  P5  동등 뮤턴트 허용 목록                               ── M4 (Mutant.code 필요)
 M6  P4a 예산 안 부분 판정 + P4b shard/merge                  ── M4
-M7  P3b Stryker(TS/JS) 엔진 + 스크래치 체크아웃              ── M4, M6
+M7  P3b Stryker 엔진(TS/JS) + 스크래치 체크아웃              ── M4, M6
 M8  P1c npm/PyPI/Homebrew 배포                             ── M7 (비 Rust 사용자가 쓸 게 있어야 의미)
-M9  P3c 자체 엔진(tree-sitter): Python 먼저, 그다음 Go        ── M7
-M10 P6  실측 보고서                                        ── M2, M7 (표본 크기)
+M9  P3d Stryker 계열 확장: C#(Stryker.NET), Scala(Stryker4s) ── M7 (리포트 형식 공유)
+M10 P3c 자체 엔진(tree-sitter): Python                      ── M7
+M11 P3e PIT 어댑터: Java, Kotlin                            ── M7
+M12 P3c 자체 엔진 확장: Go                                  ── M10
+M13 P3f 나머지: PHP, Ruby, Swift, C/C++, Dart, Elixir        ── M10 (언어마다 PR 따로)
+M14 P6  실측 보고서                                        ── M2, M7 (Python, Java 뒤 표본 확대)
 ```
+
+자체 엔진의 언어 순서는 Python → Go다(사용자 결정, 2026-11-29: Python 사용자가 더 많다).
 
 각 마일스톤은 PR 1–3개로 나눈다. 한 PR은 한 가지 행동 변화와 그 테스트, 문서, CHANGELOG를
 담는다. 릴리스는 사용자가 정한다. 추천: M1+M2+M3을 묶어 0.3.0, M4–M6을 0.4.0, M7–M8을
-0.5.0("TS 지원").
+0.5.0("TS 지원"), M9–M10을 0.6.0, M11–M12를 0.7.0, M13은 언어마다 마이너 릴리스.
 
 ---
 
@@ -505,7 +512,10 @@ Claude Code에서 플러그인을 켠 상태로 약한 테스트를 쓰게 시�
 // src/core/gate/language.rs
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Language { Rust, JavaScript, Python, Go, Java }
+pub enum Language {
+    Rust, JavaScript, Python, Go, Java, Kotlin, CSharp, Scala,
+    Php, Ruby, Swift, C, Cpp, Dart, Elixir,
+}
 
 // src/core/gate/planned.rs — 엔진과 무관한 뮤턴트 계획과 결과
 pub struct Planned {
@@ -554,10 +564,14 @@ pub trait Tester {
 
 **언어 감지** (`src/service/gate/detect.rs`):
 
-- 바뀐 파일마다 가장 가까운 상위 manifest를 찾는다. `Cargo.toml`→Rust,
-  `package.json`→JavaScript(TS 포함), `pyproject.toml`/`setup.py`/`setup.cfg`→Python,
-  `go.mod`→Go, `pom.xml`/`build.gradle*`→Java.
-- 묶음 키는 `(Language, package root)`다. 묶음마다 해당 Tester를 돌린다.
+- 언어는 **파일 확장자**로 정하고, 패키지 루트는 그 언어 생태계의 **가장 가까운 상위 manifest**로
+  정한다(표는 §6.4). Java와 Kotlin은 같은 `pom.xml`/`build.gradle*`을 쓰므로, manifest로는
+  언어를 정할 수 없다.
+- 묶음 키는 `(Language, package root)`다. 묶음마다 해당 Tester를 돌린다. Tester가 언어 여럿을 맡으면
+  (PIT의 Java+Kotlin, Stryker의 JS+TS) 같은 패키지 루트의 묶음을 한 번에 돈다.
+- `Language` enum에는 Tester가 아직 없는 언어도 들어 있다. 감지가 "flot gate has no mutation
+  tester for Swift yet"처럼 언어 이름을 대야 하기 때문이다. 표에 없는 확장자(Haskell 등)는
+  "no mutation tester for `.hs` files"로 이름 대신 확장자를 댄다.
 - 지원하지 않는 언어의 코드 파일은 unproven이다. 이유는 "flot gate has no mutation tester for
   <lang> yet". 조용히 빼지 않는다.
 - M4에서는 Rust 묶음만 Tester가 있다. 다른 언어 파일이 섞이면 위 이유로 UNPROVEN이 된다.
@@ -707,7 +721,7 @@ install = "uv sync --frozen"
 **수용 기준**: TS 데모 저장소에서 `flot gate`가 FAIL과 PASS를 낸다. 영수증 `engines`에 Stryker
 버전이 있고, 워크트리에 아무 파일도 생기지 않는다(`git status --porcelain`이 비어 있음).
 
-### 6.3 P3c: 자체 엔진 (tree-sitter), Python 먼저 (M9)
+### 6.3 P3c: 자체 엔진 (tree-sitter), Python 먼저 (M10), Go (M12)
 
 **왜 직접 만드는가**
 
@@ -720,7 +734,7 @@ install = "uv sync --frozen"
 **구조** (`src/engine/gate/native/`):
 
 - 파서: `tree-sitter` crate와 문법 crate(`tree-sitter-python`, 이후 `-go`, `-typescript`)를 쓴다.
-  **C 컴파일 의존성이 생긴다.** musl, aarch64, Windows 릴리스 빌드에서 `cc`가 동작하는지 M9 첫
+  **C 컴파일 의존성이 생긴다.** musl, aarch64, Windows 릴리스 빌드에서 `cc`가 동작하는지 M10 첫
   PR에서 release 워크플로를 브랜치 태그 없이 돌려 확인한다(빌드 job만 `workflow_dispatch`로).
   바이너리 크기 증가도 측정해 적는다.
 - 연산자(1차, 모든 언어 공통 이름):
@@ -752,11 +766,176 @@ install = "uv sync --frozen"
 - 통합 테스트: Python fixture(pytest)에 약한 테스트 → FAIL, 고친 테스트 → PASS, 기준선 실패 →
   ERROR, 무한 루프 뮤턴트 → timeout. CI `gate-py` job에서만 켠다(위 JS와 같은 방식).
 
-**Go와 Java**
+**Go (M12)**
 
-- Go: 자체 엔진(`tree-sitter-go`), `command = "go test ./..."`, 빌드 실패 → unviable.
-- Java: PIT가 사실상 표준이고 빌드 도구에 붙는다. 자체 엔진보다 PIT 어댑터가 나을 수 있다. 결정은
-  M9 뒤로 미룬다.
+- 자체 엔진 위에 `tree-sitter-go` 문법과 Go 연산자 규칙을 더한다. `binary`, `compare`, `boolean`은
+  위와 같다. `return`은 zero value(`0`, `""`, `nil`, `false`)로 바꾼다. `if err != nil { return … }`
+  블록 삭제도 연산자로 둘지는 Python 결과를 본 뒤 정한다.
+- `command = "go test ./..."`. 빌드 실패는 unviable이다. `go vet`은 쓰지 않는다. vet 실패를
+  unviable로 보면 진짜 뮤턴트까지 버리게 된다.
+- Go의 테스트 캐시는 바뀐 패키지와 그 패키지에 의존하는 패키지만 다시 돌리고 나머지는 캐시 결과를 쓴다.
+  그래서 전체 명령을 그대로 두어도 테스트 선택이 건전하게 일어난다
+  `[확인 필요: 뮤턴트마다 원복할 때 캐시가 맞게 무효화되는지. 파일 mtime과 내용 기준]`. 측정해서
+  "Speed"에 적는다.
+
+Java와 Kotlin은 PIT 어댑터(§6.4, M11)로 한다. 자체 엔진보다 생태계 표준을 따르는 편이 낫다.
+
+### 6.4 전체 언어 표와 언어별 설계 (M9–M13)
+
+사용자 수가 많은 순으로 대략 줄 세웠다. 공개 통계로 매긴 순서가 아니며, 이 순서로 확정한 것도
+아니다. 실행 순서는 §3의 마일스톤을 따른다.
+
+| 언어 | 확장자 | 패키지 루트 manifest | 엔진 | 통합 | 리포트 | 마일스톤 |
+|---|---|---|---|---|---|---|
+| TS/JS | `.ts .tsx .mts .cts .js .jsx .mjs .cjs` | `package.json` | StrykerJS | 어댑터 | mutation-testing-report-schema | M7 |
+| C# | `.cs` | 가장 가까운 `*.csproj` (없으면 `*.sln`) | Stryker.NET | 어댑터 | 같은 schema `[확인 필요: JSON reporter 이름]` | M9 |
+| Scala | `.scala` | `build.sbt` | Stryker4s | 어댑터 | 같은 schema | M9 |
+| Python | `.py` | `pyproject.toml`, `setup.py`, `setup.cfg` | 자체 | native | 영수증 직접 | M10 |
+| Java | `.java` | `pom.xml`, `build.gradle(.kts)` | PIT | 어댑터 | PIT `mutations.xml` | M11 |
+| Kotlin | `.kt .kts` | `pom.xml`, `build.gradle(.kts)` | PIT `[확인 필요: Kotlin 지원이 상용 플러그인을 요구하는지]` | 어댑터 또는 native | PIT XML | M11 |
+| Go | `.go` | `go.mod` | 자체 | native | 영수증 직접 | M12 |
+| PHP | `.php` | `composer.json` | Infection | 어댑터 | Infection JSON 로그 `[확인 필요: 형식]` | M13 |
+| Ruby | `.rb` | `Gemfile`, `*.gemspec` | mutant `[확인 필요: 비공개 저장소 상용 라이선스]` 또는 자체 | 어댑터 또는 native | `[확인 필요]` | M13 |
+| Swift | `.swift` | `Package.swift`, `*.xcodeproj` | Muter `[확인 필요: Linux 지원]` | 어댑터 | `[확인 필요]` | M13 |
+| C/C++ | `.c .h .cc .cpp .cxx .hpp .hh` | `CMakeLists.txt`, `meson.build`, `Makefile`, `compile_commands.json` | Mull (LLVM) | 어댑터 | Mull "Elements" reporter = 같은 schema `[확인 필요]` | M13 |
+| Dart | `.dart` | `pubspec.yaml` | 자체 (기존 도구 관리 상태 `[확인 필요]`) | native | 영수증 직접 | M13 |
+| Elixir | `.ex .exs` | `mix.exs` | 자체 (Muzak은 Pro가 유료 `[확인 필요]`) | native | 영수증 직접 | M13 |
+| Rust | `.rs` | `Cargo.toml` | cargo-mutants | 완료 | `outcomes.json` | — |
+
+#### 6.4.1 모든 어댑터가 지켜야 할 체크리스트
+
+언어 하나를 붙이는 PR은 아래를 모두 갖춘다. 하나라도 빠지면 그 언어를 "지원"이라고 쓰지 않는다.
+
+1. **엔진 버전**: `engines`에 들어갈 이름과 버전을 실제 실행으로 얻는다(`--version` 등). 설치가 안 돼
+   있으면 ERROR이고, 설치 명령을 안내한다. 게이트가 몰래 설치하지 않는다.
+2. **게이트 소유 설정**: 저장소의 도구 설정(`stryker-config.json`, `infection.json5`, `.mutant.yml`,
+   `pom.xml`의 PIT 설정, `muter.conf.yml`, `mull.yml` 등)을 읽지 않게 한다. 게이트가 설정을
+   `<out>` 아래에 만들고 그 경로를 명시해 실행한다. 명시해도 저장소 설정을 탐색하는 도구라면
+   스크래치 체크아웃에서 그 파일을 지운 뒤 실행한다(스크래치는 게이트 소유이므로 고쳐도 된다).
+3. **diff 범위**: 바뀐 줄만 변이한다. 도구가 줄 범위를 받으면 넘기고, 받지 못하면(PIT처럼 클래스
+   단위) 바뀐 파일의 단위로 좁혀 실행한 뒤, 바뀐 줄 밖의 결과는 **버린다**. 버린 수는 영수증 scope에
+   적는다. 바뀐 줄 범위 계산은 `changes::files`/hunk에서 얻는 core 순수 함수 하나를 모든 어댑터가
+   같이 쓴다.
+4. **완결성**: 계획한 뮤턴트가 모두 결과를 가졌는지 확인한다. 중간에 멈춘 실행을 완료로 읽지 않는다
+   (`core/mutants/cargo.rs`가 `mutants.json`과 대조하는 것과 같다).
+5. **상태 대응표**: 도구의 모든 상태를 `Tested`에 대응시키는 표를 코드 주석과 `docs/gate.md`에 둔다.
+   모르는 상태는 ERROR다(`schema.rs`의 "unknown status"와 같다).
+6. **unviable**: 빌드, 컴파일, 로드 실패를 unviable로 분류한다. 런타임 오류는 caught로 볼지 unviable로
+   볼지 언어마다 근거를 적는다.
+7. **timeout과 memory**: 정책의 `timeout_secs`, `memory_mb`가 그 도구에 전달된다. 전달할 수 없으면
+   게이트의 `run_confined` 제한으로 감싸고, 그 사실을 문서에 적는다.
+8. **격리**: 스크래치 체크아웃에서만 돈다. 끝난 뒤 원래 워크트리의 `git status --porcelain`이 비어
+   있어야 한다. 이것도 테스트한다.
+9. **테스트**: 약한 테스트 → FAIL, 고친 테스트 → PASS, 빌드 안 되는 뮤턴트 → unviable, 심어 둔 저장소
+   설정이 무시됨, 워크트리가 깨끗하게 남음. 통합 테스트는 그 언어 툴체인이 있는 CI job
+   `gate-<lang>`에서만 켠다(`#[ignore]` + `FLOT_GATE_<LANG>_TESTS=1`, §6.2와 같은 방식). 도구 버전은
+   job에서 고정한다.
+10. **diff 필터**: `core/mutants/changes/inert.rs`의 `is_test`와 `BRACED`에 그 언어를 더한다(§6.4.2).
+11. **문서**: `docs/gate.md`에 언어 절(설치, 정책 키, 상태 대응, 한계)을 쓰고 CHANGELOG에 적는다.
+    처음 측정한 시간을 "Speed"에 더한다.
+
+#### 6.4.2 diff 필터(테스트 줄, 주석/서식 줄)의 언어별 보강
+
+현재(`inert.rs`): `is_test`는 디렉터리 `tests`/`test`/`__tests__`와 파일 `tests.*`, `test.*`,
+`*_test.*`, `test_*.*`, `*.test.*`, `*.spec.*`를 안다. `BRACED` = `rs`, `java`, `cs`다. 주석/서식만
+바뀐 줄 판정은 중괄호 언어에만 한다.
+
+| 언어 | `is_test`에 더할 것 | 주석/서식 판정 |
+|---|---|---|
+| TS/JS | 없음(이미 `*.test.*`, `*.spec.*`, `__tests__`) | `BRACED`에 `ts tsx mts cts js jsx mjs cjs` 추가. 템플릿 리터럴(`` ` ``)과 `'` 문자열을 새로 다뤄야 한다(확인함: 지금 `inert.rs`의 `code()`는 `"`만 문자열로 본다. 그래서 그 안의 공백 변화를 서식 변화로 잘못 볼 수 있다) |
+| C# | `*Tests.cs`, `*Test.cs`, 디렉터리 `*.Tests` | 이미 `cs` |
+| Scala | 디렉터리 `src/test` (이미 `test`), `*Spec.scala`, `*Suite.scala` | `scala` 추가 |
+| Python | 이미 `test_*.py`, `*_test.py`, `tests/`. `conftest.py`는 review(§6.1) | `#` 주석과 docstring용 판정을 새로 만든다(중괄호 판정 재사용 불가). 들여쓰기가 의미를 가지므로 "서식만 바뀜"을 넓게 잡지 않는다 |
+| Java | `*Test.java`, `*Tests.java`, `*IT.java` (`src/test`는 이미 `test`) | 이미 `java` |
+| Kotlin | `*Test.kt`, `*Tests.kt` | `kt kts` 추가 |
+| Go | 이미 `*_test.go` | `go` 추가. 백틱 raw string과 `'` rune 처리 필요(위와 같은 이유) |
+| PHP | `*Test.php`, 디렉터리 `tests`(이미) | `php` 추가. `#` 주석도 있음 |
+| Ruby | 디렉터리 `spec`, `*_spec.rb` (`*_test.rb`는 이미) | `#` 주석 판정(Python과 공용) |
+| Swift | 디렉터리 `Tests`(대문자), `*Tests.swift` | `swift` 추가 |
+| C/C++ | 이미 `*_test.*`, `test/`. `*_unittest.cc` 추가 | `c h cc cpp cxx hpp hh` 추가. 전처리 줄은 이미 따로 다룬다(`BRACED` 주석) |
+| Dart | 이미 `test/`, `*_test.dart` | `dart` 추가 |
+| Elixir | 이미 `test/`, `*_test.exs` | `#` 주석 판정(공용) |
+
+- 대소문자를 구분해야 한다. `Tests` 디렉터리와 `*Test` 접미사는 그 언어 확장자에만 적용한다. 그렇지 않으면
+  `Contest.java`나 `Latest.go`가 테스트로 빠진다. 각각 경계 테스트를 둔다.
+- 이 표를 바꾸면 flow의 mutants 단계(같은 필터를 쓴다)에도 영향이 있다. CHANGELOG에 두 경로 모두 적는다.
+
+#### 6.4.3 Stryker 계열 확장: C#, Scala (M9)
+
+- TS(M7)에서 만든 Stryker 어댑터의 공통 부분(설정 생성, 리포트 읽기, 상태 대응)을 `engine/gate/stryker/`
+  아래에 두고, 언어마다 "실행 방법"만 다르게 한다.
+- **C# (Stryker.NET)**: `dotnet tool`로 설치된 `dotnet stryker`를 쓴다(설치 안 돼 있으면 ERROR).
+  - 프로젝트(`*.csproj`)와 테스트 프로젝트 지정 방식, diff 기반 옵션(`--since`), 줄 범위 지정 가능 여부,
+    출력 디렉터리 옵션을 작업 전에 확인한다 `[확인 필요: 모두]`.
+  - 빌드 실패 뮤턴트는 CompileError → unviable이다.
+- **Scala (Stryker4s)**: sbt 플러그인이므로 실행하려면 `project/plugins.sbt`에 플러그인이 있어야 한다.
+  - 게이트가 스크래치 체크아웃의 `project/plugins.sbt`에 고정 버전 플러그인 줄을 **추가한 뒤** 실행한다.
+    원래 워크트리는 건드리지 않는다.
+  - Maven 사용 Scala 프로젝트는 이후로 미룬다.
+
+#### 6.4.4 PIT 어댑터: Java, Kotlin (M11)
+
+- **실행**:
+  - Maven: pom을 고치지 않고 전체 좌표로 실행한다.
+    `mvn org.pitest:pitest-maven:<고정 버전>:mutationCoverage -DtargetClasses=… -DoutputFormats=XML
+    -DreportsDirectory=<out>/pit -DtimestampedReports=false`
+    `[확인 필요: 속성 이름. JUnit 5는 pitest-junit5-plugin 의존성이 필요한데, pom 수정 없이 넣는 방법]`
+  - Gradle: 스크래치 체크아웃에서 init script(`--init-script <out>/pit.gradle`)로 플러그인을 적용한다
+    `[확인 필요: init script로 gradle-pitest-plugin 적용 가능 여부]`.
+- **범위**: PIT는 클래스 단위로 대상을 받는다. 그래서 바뀐 파일의 클래스(`package` 선언 + 파일명, 중첩
+  클래스는 `Outer$*`)만 `targetClasses`로 넘긴다. 결과 중 바뀐 줄 밖의 뮤턴트는 버린다(§6.4.1-3).
+  Git 기반 범위 기능은 상용 확장(arcmutate)에 있으므로 쓰지 않는다 `[확인 필요]`.
+- **리포트**: `mutations.xml`을 읽는 새 core 리더 `core/mutants/pit.rs`를 둔다. quick-xml 같은 의존성
+  추가가 필요할 수 있으니, 추가 전에 형식이 단순해서 직접 파싱해도 되는지 판단한다. 상태 대응:
+
+  | PIT status | `Tested` |
+  |---|---|
+  | `KILLED` | Caught |
+  | `SURVIVED` | Missed |
+  | `NO_COVERAGE` | Missed |
+  | `TIMED_OUT` | Timeout |
+  | `MEMORY_ERROR` | OutOfMemory |
+  | `RUN_ERROR` | Unviable (근거: 테스트가 아니라 실행 환경이 실패) |
+  | `NON_VIABLE` | Unviable |
+  | `STARTED`, `NOT_STARTED` | ERROR (끝나지 않음) |
+
+  `[확인 필요: 상태 이름 전체 목록]`
+- **Kotlin**: PIT가 Kotlin 바이트코드를 변이하긴 하지만, 컴파일러가 만든 코드에서 나오는 쓸모없는 뮤턴트를
+  거르는 기능이 상용 플러그인에만 있다면, Kotlin은 자체 엔진(`tree-sitter-kotlin`)으로 돌린다. 이건
+  M11 첫 PR에서 확인한 뒤 정한다.
+
+#### 6.4.5 나머지 (M13, 언어마다 PR 하나 이상)
+
+- **PHP (Infection)**:
+  - PHPUnit이나 Pest와 커버리지 드라이버(Xdebug 또는 PCOV)가 필요하다. 없으면 ERROR이고 무엇이 없는지 말한다.
+  - diff 기반 옵션 `[확인 필요: --git-diff-lines, --git-diff-base]`이 있으면 쓴다. 이때도 게이트가 계산한
+    줄 범위와 대조해 바깥 결과는 버린다.
+- **Ruby**:
+  - mutant의 라이선스가 비공개 저장소에서 유료라면, 게이트 기본 엔진으로는 자체 엔진(`tree-sitter-ruby`)을
+    쓴다. mutant는 사용자가 정책에서 고르는 선택지로 둔다(D10).
+  - 테스트 명령은 `bundle exec rspec`과 `bundle exec rake test` 중 정책에서 고른다.
+- **Swift (Muter)**:
+  - macOS runner가 필요하면 CI 비용이 크다. `gate-swift` job은 수동(`workflow_dispatch`)과 릴리스 전에만 돈다.
+  - Xcode 프로젝트는 빌드가 무거우므로 SwiftPM 패키지부터 지원한다.
+- **C/C++ (Mull)**:
+  - Mull은 컴파일할 때 뮤턴트를 심는다(clang 플러그인). 그래서 사용자의 빌드를 게이트가 바꿔야 한다.
+  - 정책에 `build`(Mull 플러그인 플래그를 넣어 빌드하는 명령)와 `test`(테스트 바이너리 경로)를 받는다.
+  - clang 버전과 Mull 버전이 맞아야 한다. 빌드 시스템이 제각각이라 가장 어렵다. CMake +
+    `compile_commands.json` 프로젝트부터 지원한다.
+- **Dart, Elixir**: 기존 도구의 관리 상태를 확인하고, 약하면 자체 엔진에 문법을 더한다.
+  - 테스트 명령은 `dart test`, `mix test`다.
+  - Elixir는 컴파일 실패가 unviable이다.
+
+#### 6.4.6 판정 대상이 아닌 파일
+
+- HTML 템플릿, CSS/SCSS, SQL 스키마/마이그레이션, Terraform 같은 IaC, YAML/JSON 설정, 마크다운은
+  변이 테스트가 의미 있게 적용되지 않는다.
+- 기본 정책에서는 이들을 `other`(증명이 필요 없는 파일)로 둔다. 웹 PR 대부분에 스타일과 마크업이 섞이는데,
+  이것을 UNPROVEN으로 만들면 게이트가 늘 UNPROVEN이 되기 때문이다.
+- 엄격한 조직은 정책 `review`에 `**/*.sql`, `**/*.tf` 같은 패턴을 넣어 unproven(사람 검토)으로 바꿀 수 있다.
+  예시를 `docs/gate.md`에 둔다.
+- 단, **빌드와 테스트 동작을 바꾸는 파일**(언어별 review 목록, §6.1)은 기본으로 review다. 이 원칙은
+  지금 Rust의 `build.rs`, `.cargo/**`와 같다.
 
 ---
 
@@ -908,7 +1087,7 @@ steps:
 
 ---
 
-## 9. P6 실측 보고서 (M10)
+## 9. P6 실측 보고서 (M14)
 
 ### 9.1 질문 (미리 정하고 바꾸지 않는다)
 
@@ -968,8 +1147,12 @@ steps:
 | D5 | 영수증 v2에서 P4/P5 필드를 한 번에 정할까, 단계마다 버전을 올릴까 | M4–M6을 한 릴리스로 묶고 v2 한 번 | 스키마 변경 횟수 |
 | D6 | 실측 보고서 저장소를 따로 둘까 | `tobilife/flot-study` | 저장소 관리 |
 | D7 | Action에서 UNPROVEN의 기본 처리 | job 통과 + 경고(`fail-on: fail,error`) | 엄격성과 채택 마찰 |
-| D8 | tree-sitter(C 빌드 의존성) 도입 | 도입. M9 첫 PR에서 크로스 빌드 확인 | 바이너리 크기, 빌드 복잡도 |
+| D8 | tree-sitter(C 빌드 의존성) 도입 | 도입. M10 첫 PR에서 크로스 빌드 확인 | 바이너리 크기, 빌드 복잡도 |
 | D9 | `tests/`(held) 수정이 필요한 PR(Action 버전 검사, guard 규칙)의 사람 머지 | 사람 머지 | 머지 흐름 |
+| D10 | Ruby 기본 엔진: mutant(라이선스 확인 뒤) 또는 자체 엔진 | 비공개 저장소에 유료라면 자체 엔진을 기본으로, mutant는 선택지로 | 라이선스와 판정 품질 |
+| D11 | Kotlin: PIT 또는 자체 엔진 | M11 첫 PR에서 확인 뒤 결정 | 판정 품질 |
+| D12 | 마크업, 스타일, SQL, IaC의 기본 분류(§6.4.6) | `other`. 엄격 모드는 정책으로 | UNPROVEN 빈도 |
+| 결정됨 | 자체 엔진 언어 순서 | Python → Go (2026-11-29) | — |
 
 ---
 
@@ -980,8 +1163,11 @@ steps:
 | 동등 뮤턴트가 많아 FAIL이 시끄러움 | 사람들이 게이트를 끔 | P5 허용 목록. P6에서 동등 비율을 측정하고, 자주 나오는 연산자는 기본 정책에서 제외할지 데이터로 결정 |
 | 외부 엔진(Stryker 등)이 저장소 설정, 플러그인, 환경을 읽어 판정을 바꿈 | 게이트 원칙 붕괴 | 스크래치 체크아웃 + 게이트가 만든 설정 파일 + 환경변수 정리. 엔진마다 "심어 둔 설정이 무시된다" 테스트 |
 | 스크래치 설치(`npm ci`)가 느림 | G1(30초) 실패 | 측정 뒤 lockfile digest 캐시. 측정 전에는 30초 약속을 JS에 적용하지 않음 |
-| tree-sitter C 빌드가 musl, Windows에서 깨짐 | 릴리스 중단 | M9 첫 PR에서 빌드 매트릭스만 먼저 확인 |
+| tree-sitter C 빌드가 musl, Windows에서 깨짐 | 릴리스 중단 | M10 첫 PR에서 빌드 매트릭스만 먼저 확인 |
 | 이름 충돌(jQuery Flot) | 검색성과 설치 혼동 | D3. 패키지 이름을 `flot-cli`로 통일 |
+| 어댑터가 10개를 넘으면 외부 도구 버전 변화를 따라가기 어려움 | 유지보수 부담, 조용한 오판정 | 어댑터는 얇게(설정 생성, 리포트 읽기만), 언어별 CI job에서 도구 버전 고정, 모르는 상태는 ERROR(§6.4.1-5) |
+| 상용 라이선스 도구(mutant, PIT 확장, Muzak Pro) 의존 | 사용자 비용, 배포 제약 | 기본 엔진은 무료 도구나 자체 엔진. 상용 도구는 정책에서 고르는 선택지로만 |
+| C/C++, Swift 빌드 환경이 다양함 | 지원했다고 말하기 어려움 | 지원 범위를 문서에 좁게 명시(CMake+`compile_commands.json`, SwiftPM). 나머지는 ERROR로 분명히 거부 |
 | 기본 `code` 확장(§6.1)으로 기존 Rust 사용자의 PASS가 UNPROVEN으로 바뀜 | 놀람 | CHANGELOG, 출력 이유에 파일명 명시. 지원 언어가 생기면 자연히 해소 |
 | 부분 판정(UNPROVEN)이 흔해짐 | "결국 판정 못 함"과 같은 체감 | shard와 속도 레버로 예산 안에 다 끝나는 비율을 높이고, 그 비율을 측정해 문서화 |
 | 실측 결과가 기대보다 약함 | 홍보 메시지 약화 | 그대로 공개. 과장하지 않는 것이 이 도구의 정체성 |

@@ -9,7 +9,9 @@ pub(super) struct Patch<'a> {
 }
 
 impl Patch<'_> {
-    /// The file's path, as its new side names it or, deleted, its old.
+    /// The file's path, as its new side names it or, deleted, its old; of
+    /// one with no lines, as a binary or empty file, as its `diff --git`
+    /// line does, both sides the same where renames are not followed.
     pub(super) fn path(&self) -> Option<&str> {
         let side = |marker: &str, prefix: &str| {
             self.header.iter().find_map(|line| {
@@ -17,7 +19,15 @@ impl Patch<'_> {
                 name.strip_prefix(prefix)
             })
         };
-        side("+++ ", "b/").or_else(|| side("--- ", "a/"))
+        side("+++ ", "b/")
+            .or_else(|| side("--- ", "a/"))
+            .or_else(|| {
+                let sides = self.header.first()?.strip_prefix("diff --git a/")?;
+                let sides = sides.trim_end_matches(['\n', '\r']);
+                let half = sides.len().checked_sub(3)? / 2;
+                let (old, new) = (sides.get(..half)?, sides.get(half..)?);
+                (new.strip_prefix(" b/")? == old).then_some(old)
+            })
     }
 }
 

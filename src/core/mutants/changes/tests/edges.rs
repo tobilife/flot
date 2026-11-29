@@ -1,5 +1,6 @@
 //! The marks of no newline, the counts of a hunk left with no old lines,
-//! which of two blocks moves, and diffs that are not.
+//! which of two blocks moves, diffs that are not, and the paths a diff
+//! names.
 
 use super::*;
 
@@ -142,4 +143,34 @@ fn the_hunks_after_one_that_lines_left_out_grow_start_as_much_later() {
     kept.extend(["@@ -11,3 +12,4 @@", " fn d() {}", "+fn x() {}"]);
     kept.extend([" fn e() {}", " fn f() {}"]);
     assert_eq!(left, diff(&kept));
+}
+
+#[test]
+fn each_file_a_diff_changes_is_named_with_lines_or_without() {
+    let diff = concat!(
+        "diff --git a/src/a.rs b/src/a.rs\n",
+        "--- a/src/a.rs\n",
+        "+++ b/src/a.rs\n",
+        "@@ -1 +1 @@\n",
+        "-a\n",
+        "+b\n",
+        "diff --git a/gone.rs b/gone.rs\n",
+        "deleted file mode 100644\n",
+        "--- a/gone.rs\n",
+        "+++ /dev/null\n",
+        "@@ -1 +0,0 @@\n",
+        "-gone\n",
+        "diff --git a/logo.png b/logo.png\n",
+        "index 1111111..2222222 100644\n",
+        "Binary files a/logo.png and b/logo.png differ\n",
+        "diff --git a/a b/c b/a b/c\n",
+        "new file mode 100644\n",
+        "index 0000000..e69de29\n",
+        "diff --git a/odd b/even\n",
+        "index 1111111..2222222 100644\n",
+    );
+    assert_eq!(
+        changed_paths(diff).unwrap(),
+        ["src/a.rs", "gone.rs", "logo.png", "a b/c"]
+    );
 }

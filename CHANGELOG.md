@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.2.14
+
+A run is held to the tree it proved, and a mutation run to what the change
+did: `flot verify` says `stale` when the workspace or the flow changed
+since, and `$FLOT_CHANGES` gives a mutation tester the diff without what
+only moved, changed only comments or layout, or is of tests, new files not
+yet added included. Each mutant process may hold 3 GiB, no more than eight
+are tested at once, and a run its listing puts past the budget is not
+started. Found splitting flot's own files.
 
 - A run the workspace or the flow changed under since is `stale`, not
   `passed`: `flot verify`, `flot show` and `flot explain` check each step

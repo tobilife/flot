@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-최신 릴리스 **0.2.13**: 증명의 변경만이 실행의 통과를 막고 있을 때 `flot verify`와 GitHub 액션이 그렇다고 알려, 증명을 바꾼 pull request가 실패한 작업과 구분됩니다. job은 사람이 검토하도록 빨간색으로 남습니다 · [변경 기록](../../CHANGELOG.md)
+최신 릴리스 **0.2.14**: 실행 뒤에 작업 공간이 바뀌면 `flot verify`가 `stale`이라고 알리고, mutation 실행은 변경이 옮기거나 서식만 바꾸거나 테스트인 부분을 빼고 실제로 바꾼 코드만 테스트합니다. mutant마다 메모리는 3 GiB로 묶이고, 예산을 넘길 실행은 시작하지 않습니다 · [변경 기록](../../CHANGELOG.md)
 
 </div>
 

@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-最新版本 **0.2.13**：当只有证明的改动挡住运行通过时，`flot verify` 和 GitHub action 会说明这一点，因此修改证明的 pull request 能与失败的工作区分开；job 仍保持红色，留给人审查 · [更新日志](../../CHANGELOG.md)
+最新版本 **0.2.14**：运行之后工作区有改动时，`flot verify` 会报告 `stale`；mutation 运行只测试改动真正改变的代码，不含移动、仅改格式或测试的部分；每个 mutant 的内存限制为 3 GiB，超出预算的运行不会开始 · [更新日志](../../CHANGELOG.md)
 
 </div>
 

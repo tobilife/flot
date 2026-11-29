@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-Latest release **0.2.13**: `flot verify` and the GitHub action say when only the change to the proofs keeps a run from passing, so a pull request that changes a proof reads apart from work that fails; the job stays red for a person to review · [changelog](CHANGELOG.md)
+Latest release **0.2.14**: `flot verify` says `stale` when the workspace changed since the run, and a mutation run tests only what the change did, not what it moved, reformatted or tested, with each mutant held to 3 GiB and a run past its budget not started · [changelog](CHANGELOG.md)
 
 </div>
 

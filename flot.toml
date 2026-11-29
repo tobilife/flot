@@ -96,9 +96,20 @@ run = "cargo mutants --version"
 needs = ["unit", "cli", "rules"]
 inputs = ["src/**/*.rs", "tests/**/*", "Cargo.toml", "Cargo.lock", "plugins/claude-code/**/*"]
 claims = ["the tests catch every mutant of the code changed since main"]
-verify = "cargo mutants --version"
+# The tests the mutants are tested by: how long they take is how long each
+# mutant is counted, before any is tested.
+verify = "cargo test --quiet"
 
 [step.mutants]
+# What the run would test, counted before any is: 772 mutants of the shell
+# split, 4 at a time at 15.6 s each, come to 50 minutes, refused at once
+# rather than timed out after 20.
+list = '''
+: "${FLOT_CHANGES:?a flot that sets FLOT_CHANGES runs this}"
+if [ -s "$FLOT_CHANGES" ]; then
+  cargo mutants --in-diff "$FLOT_CHANGES" --exclude-re "tests::" --list
+fi
+'''
 run = '''
 # The changes since main without what they only move: a split mutates only
 # the lines it changed, as a `mod` line, a `use` path or a `pub(super)`.

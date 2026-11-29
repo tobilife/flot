@@ -11,6 +11,9 @@ use super::Proof;
 pub enum Mutation {
     /// The mutation tester could not be run.
     Unchecked(String),
+    /// It was not started: its mutants would take past its budget, as this
+    /// says.
+    PastBudget(String),
     /// It ran `command`, with `commit` as `$FLOT_PROOFS_FROM`, ending as
     /// `run` says.
     Ran {
@@ -57,6 +60,7 @@ pub fn hold_mutants(
                 "could not test the proof against mutants ({error})"
             )),
         ),
+        Mutation::PastBudget(told) => (None, Some(told)),
         Mutation::Ran {
             command,
             commit,

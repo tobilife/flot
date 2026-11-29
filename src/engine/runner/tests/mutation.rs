@@ -8,19 +8,26 @@ use super::support::{forced, Workspace};
 /// given, and says of two caught mutants that one ran out of memory, once
 /// by a log beside its report and once by one outside it.
 fn workspace(env: &str) -> Workspace {
+    listed(env, "true", "")
+}
+
+/// [`workspace`], its step given `env` and proved by `verify`, its mutants
+/// listed by `list`.
+fn listed(env: &str, verify: &str, list: &str) -> Workspace {
     let workspace = Workspace::new(&format!(
         r#"
 [flow]
 name = "mutated"
+budget = {{ timeout_secs = 5 }}
 
 [[step]]
 id = "unit"
 run = "true"
 inputs = ["src/**"]
 claims = ["the tests catch every mutant"]
-verify = "true"
+verify = "{verify}"
 {env}
-mutants = {{ run = "sh mutate.sh", report = "out/outcomes.json" }}
+mutants = {{ run = "sh mutate.sh", report = "out/outcomes.json"{list} }}
 "#
     ));
     std::fs::create_dir(workspace.root().join("src")).unwrap();
@@ -29,6 +36,7 @@ mutants = {{ run = "sh mutate.sh", report = "out/outcomes.json" }}
     workspace.write(
         "mutate.sh",
         r#"set -e
+echo ran > ran.txt
 out="$FLOT_MUTANTS_DIR/out"
 mkdir -p "$out/log"
 echo 'memory allocation of 3221225472 bytes failed' > "$out/log/oom.log"
@@ -94,4 +102,62 @@ fn a_step_that_says_how_many_mutants_at_once_and_how_much_memory_is_taken_at_its
     if cfg!(target_os = "linux") {
         assert!(given.ends_with(" data=1048576"), "{given}");
     }
+}
+
+/// A proof of a second, so each mutant counts a second.
+const SLOW: &str = "sleep 1";
+
+#[test]
+fn a_mutation_run_its_listing_puts_past_its_budget_is_not_started() {
+    // 20 mutants, 2 at a time, a second each: 10s of a budget of 5.
+    let list = r#", list = "for n in $(seq 20); do echo \"src/a.rs:$n:1: replace a with ()\"; done; echo src/b.rs:1:1: b""#;
+    let workspace = listed(r#"env = { CARGO_MUTANTS_JOBS = "2" }"#, SLOW, list);
+    let started = std::time::Instant::now();
+    let report = workspace.run(&forced());
+    // The proof's second and the listing: no mutant, nor the budget.
+    assert!(started.elapsed() < std::time::Duration::from_secs(4));
+    let receipt = workspace.receipt(&report, "unit");
+    let claim = &receipt.identity.claims[0];
+    assert_eq!(claim.mutants, None);
+    let reason = claim.reason.as_deref().unwrap_or_default();
+    assert!(
+        reason.starts_with("the mutation run would take about 1"),
+        "{reason}"
+    );
+    assert!(
+        reason.contains(
+            ", past its budget of 5s, so no mutant was tested: 21 mutants, 2 at a time, 1."
+        ) && reason.contains("s each as the proof took; most are in src/a.rs 95%, src/b.rs 4%;"),
+        "{reason}"
+    );
+    assert!(!workspace.root().join("ran.txt").exists());
+}
+
+#[test]
+fn a_mutation_run_its_listing_keeps_within_its_budget_runs_as_it_did() {
+    let workspace = listed("", SLOW, r#", list = "echo src/a.rs:1:1: a""#);
+    let (given, out_of_memory) = given(&workspace);
+    assert!(given.starts_with("jobs="), "{given}");
+    assert_eq!(out_of_memory, ["oom"]);
+    assert!(workspace.root().join("ran.txt").exists());
+}
+
+#[test]
+fn a_listing_that_fails_tests_no_mutant() {
+    let workspace = listed(
+        "",
+        "true",
+        r#", list = "echo no cargo-mutants >&2; exit 3""#,
+    );
+    let report = workspace.run(&forced());
+    let receipt = workspace.receipt(&report, "unit");
+    let reason = receipt.identity.claims[0]
+        .reason
+        .clone()
+        .unwrap_or_default();
+    assert_eq!(
+        reason,
+        "could not test the proof against mutants (the mutants' listing exited 3: no cargo-mutants)"
+    );
+    assert!(!workspace.root().join("ran.txt").exists());
 }

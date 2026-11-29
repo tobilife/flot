@@ -2,6 +2,7 @@
 //! judged against the allow list the proof read.
 
 use std::path::Path;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 
@@ -17,6 +18,7 @@ use crate::engine::keying::{self, Facts};
 use crate::engine::runner::{RunOptions, Runner};
 
 mod capacity;
+mod estimate;
 
 use super::scratch::Scratch;
 use super::verify::Place;
@@ -33,13 +35,17 @@ impl Runner<'_> {
     /// is judged against the allow list as the proof read it, and only while
     /// the run left the files the verdict judged as they were: the outputs
     /// as recorded and the proof inputs as `after` has them. That run counts
-    /// as the step's spend.
+    /// as the step's spend. With a `list` command first, it is not started
+    /// when its mutants, each as long as the proof took, `proof_took`, would
+    /// go past the budget.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn mutated(
         &self,
         step: &Step,
         after: &Facts,
         files: &[FileDigest],
         budget: ResolvedBudget,
+        proof_took: Duration,
         options: &RunOptions,
         escaped: &mut Vec<exec::Escaped>,
     ) -> (Mutation, Option<Metrics>, Vec<String>) {
@@ -54,12 +60,14 @@ impl Runner<'_> {
                 .with_context(|| format!("cannot create {}", dir.display()))?;
             let commit = self.baseline.map(|baseline| baseline.commit.clone());
             let mut extra = vec![("FLOT_MUTANTS_DIR", dir.to_string_lossy().into_owned())];
+            let mut moved = None;
             if let Some(commit) = &commit {
                 extra.push(("FLOT_PROOFS_FROM", commit.clone()));
                 let changes = scratch.path.join("changes.diff");
-                let diff = Git::open(&self.root)?.diff_since(commit)?;
-                let diff = mutants::unmoved(&diff)
+                let whole = Git::open(&self.root)?.diff_since(commit)?;
+                let diff = mutants::unmoved(&whole)
                     .context("cannot read what git says changed since the proofs' commit")?;
+                moved = Some(estimate::moved(&whole, &diff));
                 std::fs::write(&changes, diff)
                     .with_context(|| format!("cannot write {}", changes.display()))?;
                 extra.push(("FLOT_CHANGES", changes.to_string_lossy().into_owned()));
@@ -67,16 +75,49 @@ impl Runner<'_> {
             let ours = std::env::var("FLOT_MUTANT_MEMORY_MB").ok();
             let mib = step.env.get("FLOT_MUTANT_MEMORY_MB").or(ours.as_ref());
             let memory = capacity::memory(mib.map(String::as_str))?;
-            let set = |name: &str| step.env.contains_key(name) || std::env::var_os(name).is_some();
-            if !set("CARGO_MUTANTS_JOBS") {
-                let cores = std::thread::available_parallelism().map_or(1, usize::from);
-                let jobs = capacity::jobs(cores, capacity::available(), memory);
-                extra.push(("CARGO_MUTANTS_JOBS", jobs.to_string()));
-            }
+            let ours = std::env::var("CARGO_MUTANTS_JOBS").ok();
+            let jobs = match step.env.get("CARGO_MUTANTS_JOBS").or(ours.as_ref()) {
+                // cargo-mutants reads it; one it cannot is its to refuse.
+                Some(jobs) => jobs.trim().parse().unwrap_or(1),
+                None => {
+                    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+                    let jobs = capacity::jobs(cores, capacity::available(), memory);
+                    extra.push(("CARGO_MUTANTS_JOBS", jobs.to_string()));
+                    jobs
+                }
+            };
             let limits = exec::Limits {
                 memory: Some(memory),
                 ..exec::Limits::of(budget)
             };
+            if let Some(list) = &mutants.list {
+                let mut env = self.step_env(step);
+                env.extend(
+                    extra
+                        .iter()
+                        .map(|(name, value)| (name.to_string(), value.clone())),
+                );
+                let listed =
+                    exec::run_confined(list, &self.root, &env, limits, &options.stop, None, None)
+                        .context("the mutants' listing could not start")?;
+                if !listed.succeeded() {
+                    anyhow::bail!(
+                        "the mutants' listing {}: {}",
+                        match listed.exit_code {
+                            Some(code) => format!("exited {code}"),
+                            None => "was stopped".into(),
+                        },
+                        String::from_utf8_lossy(&listed.stderr).trim()
+                    );
+                }
+                let listed = String::from_utf8_lossy(&listed.stdout);
+                let cost = estimate::estimate(&listed, proof_took, jobs);
+                if let Some(told) =
+                    estimate::past_budget(&cost, budget.timeout_secs, proof_took, jobs, moved)
+                {
+                    return Ok((Mutation::PastBudget(told), None, Vec::new()));
+                }
+            }
             let (run, metrics, notes) = self.prove_with(
                 step,
                 &mutants.run,

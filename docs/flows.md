@@ -823,6 +823,29 @@ leaves, and one where that is not known; `-j` on the command line still
 goes first. Give cargo-mutants no `--timeout` and it gives a mutant's
 tests five times what they took unmutated, at least 20 s.
 
+A run that would not finish in its budget is better not started. Given
+`list`, a command run as `run` is and before it, that prints the mutants
+`run` would test, one a line led by its file and a colon, as `cargo
+mutants --in-diff "$FLOT_CHANGES" --list` does, flot counts each mutant
+as long as the step's proof took, so the proof should be the tests the
+mutants are tested by, and the mutants `$CARGO_MUTANTS_JOBS` at a time.
+Past the budget's `timeout_secs`, no mutant is tested and the claims stay
+unverified, the reason saying what the run would take, the files most of
+it is in, how many of the changed lines were left out as moved, and what
+to do instead. Had flot not left out what the shell reader's split only
+moved, its 772 mutants, at the 15.6 s `cargo test --quiet` takes on flot
+and 4 at a time, would come to this, in the time the proof and the
+listing take:
+
+```text
+the mutation run would take about 50m 11s, past its budget of 20m, so no mutant was tested: 772 mutants, 4 at a time, 16s each as the proof took; most are in src/core/shell/lex/tokens.rs 28%, src/core/shell/lex/nested.rs 16%, src/core/shell/lex/quoted.rs 12%; test fewer at once (`cargo mutants --shard k/n` or `--file`), split the change, or raise the step's budget
+```
+
+With the moves left out it is 35 mutants, about 2m 17s.
+
+The estimate leaves out building each mutant, which on flot takes about
+as long again; a listing that fails tests no mutant either.
+
 `report` is the report's path in that directory, in one of two formats:
 
 - the mutation testing report schema, versions 1 and 2, which StrykerJS

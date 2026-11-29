@@ -118,6 +118,12 @@ pub struct Mutants {
     /// as surviving, each with a reason. A proof input of the step.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allow: Option<String>,
+    /// Command run as `run` is, before it, that prints the mutants `run`
+    /// would test, one a line led by its file and a colon, as `cargo
+    /// mutants --list` does: each counted as long as the proof took, a run
+    /// that would go past the budget is not started.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

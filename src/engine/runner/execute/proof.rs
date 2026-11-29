@@ -1,6 +1,8 @@
 //! Settling a step's claims on what its proof shows, then on what it does
 //! before the change, with the held files, and against mutants.
 
+use std::time::Instant;
+
 use crate::core::flow::ResolvedBudget;
 use crate::core::receipt::{ClaimStatus, FileDigest};
 use crate::engine::claims::{self, ProofOutcome};
@@ -24,7 +26,9 @@ impl Runner<'_> {
         found: &mut Findings,
     ) {
         let step = keyed.step;
+        let started = Instant::now();
         let proof = self.proof(keyed, after, files, budget, options, found);
+        let proof_took = started.elapsed();
         let mut claims = claims::settle(
             step,
             found.status,
@@ -56,8 +60,15 @@ impl Runner<'_> {
                 .iter()
                 .any(|claim| claim.status == ClaimStatus::Verified)
         {
-            let (mutation, mutation_metrics, mutation_notes) =
-                self.mutated(step, after, files, budget, options, &mut found.escaped);
+            let (mutation, mutation_metrics, mutation_notes) = self.mutated(
+                step,
+                after,
+                files,
+                budget,
+                proof_took,
+                options,
+                &mut found.escaped,
+            );
             found.spent(mutation_metrics, mutation_notes);
             claims = claims::hold_mutants(&step.id, claims, mutation, &mut found.limitations);
         }

@@ -18,6 +18,13 @@
   split, where a mutant that looped allocating killed the CI runner twice
   and, counted as caught, hid that no test reached git's leading options.
   flot's own `mutants` step drops its `-j 4 --timeout 300`.
+- `[step.mutants] list`: a command that prints the mutants `run` would
+  test, as `cargo mutants --list` does. Each counted as long as the
+  step's proof took, a run that would go past the budget is not started:
+  the claims stay unverified within seconds, the reason saying what it
+  would take, the files most of it is in, how much of the change only
+  moved, and what to do. flot's own `mutants` step lists its mutants and
+  is proved by `cargo test --quiet`.
 - `flot explain [STEP] [RUN]` (step first, as `flot log` takes them; a
   lone argument that names no step of the latest run is read as a run) and the MCP tool `flot_explain` say why a run
   did not pass, at a glance: what keeps the run as a whole from passing

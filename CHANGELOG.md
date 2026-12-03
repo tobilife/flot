@@ -27,6 +27,13 @@ policy turns it off; `schemata.log` in the output says what each step took.
 comment, and `--annotations` as GitHub workflow commands that mark the line
 of each mutant no test caught and each file unproven.
 
+The action `tobilife/flot/gate` runs `flot gate` on a pull request: the
+policy is read from the base commit, the report goes to the job summary, one
+pull request comment and an annotation on each line no test caught a mutant
+of, the receipt is uploaded as `flot-gate-receipt`, and `fail-on` (by
+default `fail,error`) names the verdicts that fail the job. Both actions
+install flot with `scripts/install-flot.sh`.
+
 ## 0.2.15
 
 `flot gate --base REV --policy PATH --out DIR` judges HEAD's change since a

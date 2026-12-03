@@ -82,6 +82,63 @@ jobs:
         with:
           version: path
 
+  # The gate action on a crate of its own: a weak test fails the job's
+  # verdict, the test that catches every mutant passes it.
+  gate-action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: rust
+        name: The toolchain rust-toolchain.toml pins
+        shell: bash
+        run: echo "toolchain=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked && echo "$PWD/target/debug" >> "$GITHUB_PATH"
+      - name: A crate whose commit adds is_adult with a weak test
+        id: demo
+        run: |
+          set -euo pipefail
+          demo="$RUNNER_TEMP/gate-demo"
+          mkdir -p "$demo/src" && cd "$demo"
+          printf '[package]\nname = "gate-demo"\nversion = "0.1.0"\nedition = "2021"\n' > Cargo.toml
+          printf 'target\n' > .gitignore
+          printf 'pub fn add(a: u32, b: u32) -> u32 {\n    a + b\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn adds() {\n        assert_eq!(super::add(2, 3), 5);\n    }\n}\n' > src/lib.rs
+          git init -q -b main && git -c user.name=ci -c user.email=ci@ci add -A
+          git -c user.name=ci -c user.email=ci@ci commit -qm base && git switch -qc work
+          printf '\npub fn is_adult(age: u32) -> bool {\n    age >= 18\n}\n\n#[test]\nfn an_adult_is_one() {\n    assert!(is_adult(30));\n}\n' >> src/lib.rs
+          git -c user.name=ci -c user.email=ci@ci commit -qam "is_adult, with a weak test"
+          echo "dir=$demo" >> "$GITHUB_OUTPUT"
+      - id: weak
+        uses: ./gate
+        with:
+          version: path
+          working-directory: ${{ steps.demo.outputs.dir }}
+          base: main
+          fail-on: ""
+          comment: "false"
+      - name: The test of 17 and 18 as well
+        working-directory: ${{ steps.demo.outputs.dir }}
+        run: |
+          printf '\n#[test]\nfn eighteen_is_the_edge() {\n    assert!(is_adult(18) && !is_adult(17));\n}\n' >> src/lib.rs
+          git -c user.name=ci -c user.email=ci@ci commit -qam "test is_adult at 17 and 18"
+      - id: strong
+        uses: ./gate
+        with:
+          version: path
+          working-directory: ${{ steps.demo.outputs.dir }}
+          base: main
+          comment: "false"
+      - name: FAIL, then PASS
+        env:
+          WEAK: ${{ steps.weak.outputs.verdict }}
+          STRONG: ${{ steps.strong.outputs.verdict }}
+        run: |
+          echo "weak: $WEAK, strong: $STRONG"
+          [ "$WEAK" = FAIL ] && [ "$STRONG" = PASS ]
+
   msrv:
     runs-on: ubuntu-latest
     env:

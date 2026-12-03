@@ -357,7 +357,9 @@ jobs:
 
 - 새 composite action `gate/action.yml`을 둔다. `uses: tobilife/flot/gate@<tag>`로 쓴다.
 - 설치 스크립트를 루트 `action.yml`과 공유해야 한다. composite action은 같은 저장소의 다른
-  action을 상대 경로로 `uses:` 할 수 없다 `[확인 필요: ${{ github.action_path }} 기준 상대 uses 지원 여부]`.
+  action을 상대 경로로 `uses:` 할 수 없다. 확인함(2026-12-04): `uses: ./x`는 action 디렉터리가 아니라
+  `$GITHUB_WORKSPACE` 기준이고, `uses:`는 식(`${{ github.action_path }}`)을 받지 않는다
+  (actions/runner#2101 미구현). `run:`에서 `$GITHUB_ACTION_PATH`는 쓸 수 있다.
   그래서 설치 로직을 `scripts/install-flot.sh`로 옮기고, 두 action이 모두
   `bash "${{ github.action_path }}/../scripts/install-flot.sh"` 형태로 부른다. 루트 action은
   `${{ github.action_path }}/scripts/...`.
@@ -385,7 +387,8 @@ jobs:
 
 - `src/adapters/cli/gate/tests.rs`: 고정 Envelope로 markdown과 annotations 출력을 검사한다.
   파일명에 `,`나 `:`가 있으면 annotation 속성 이스케이프(`%2C`, `%3A`)를 해야 한다
-  `[확인 필요: GitHub workflow command 이스케이프 규칙]`.
+  확인함(2026-12-04, actions/toolkit `packages/core/src/command.ts`): 메시지는 `escapeData`로 `%`→`%25`,
+  CR→`%0D`, LF→`%0A`, 속성 값은 `escapeProperty`로 여기에 `:`→`%3A`, `,`→`%2C`를 더한다. `%`를 먼저 바꾼다.
 - Action 자체는 CI에 새 job `gate-action`을 두어 검사한다. job은 `act` 없이 이 저장소의 테스트용
   작은 crate(`examples/gate-demo`, 새로 만듦)에 약한 테스트 커밋과 고친 커밋을 만들고 action을
   돌린다. `fail-on` 동작은 출력 `verdict`로 확인한다.

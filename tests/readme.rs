@@ -70,21 +70,24 @@ fn the_claude_code_plugin_names_the_release_being_built() {
 }
 
 #[test]
-fn the_github_action_installs_the_release_being_built() {
-    let action = read("action.yml");
+fn the_github_actions_install_the_release_being_built() {
     let wanted = format!(
         "  version:\n    description: flot release to install, 0.2.4 or later, which carry a build provenance attestation; `path` uses the flot already on PATH.\n    default: \"{v}\"\n",
         v = env!("CARGO_PKG_VERSION")
     );
-    assert!(
-        action.contains(&wanted),
-        "action.yml installs another version by default"
-    );
-    let uses = format!("uses: tobilife/flot@v{}", env!("CARGO_PKG_VERSION"));
-    assert!(
-        read("docs/ci.md").contains(&uses),
-        "docs/ci.md uses another release of the action"
-    );
+    for action in ["action.yml", "gate/action.yml"] {
+        assert!(
+            read(action).contains(&wanted),
+            "{action} installs another version by default"
+        );
+    }
+    for uses in ["tobilife/flot", "tobilife/flot/gate"] {
+        let uses = format!("uses: {uses}@v{}", env!("CARGO_PKG_VERSION"));
+        assert!(
+            read("docs/ci.md").contains(&uses),
+            "docs/ci.md does not have `{uses}`"
+        );
+    }
 }
 
 /// CI and the release build with the toolchain rust-toolchain.toml pins, so

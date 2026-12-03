@@ -106,6 +106,7 @@ pub fn options() -> Opts {
         .filter(|line| line.ends_with(", 1 of whole binaries"));
     assert_eq!(whole.count(), 4, "{log}");
     for line in &each {
+        assert!(line.contains(" caught in 1 runs, "), "{log}");
         let secs: f64 = line
             .trim_start()
             .split('s')
@@ -175,18 +176,37 @@ fn tests_that_fail_unmutated_on_the_schemata_leave_every_mutant_to_cargo_mutants
 }
 
 #[test]
-fn a_policy_naming_the_test_threads_runs_the_mutants_with_them() {
+fn a_policy_naming_the_test_threads_runs_the_mutants_with_them_and_an_arm_that_does_not_build_is_left_out(
+) {
     let fixture = Fixture::new();
     fixture.edit(
         "#[cfg(test)]",
-        "pub fn triple(x: u32) -> u32 {\n    x * 3\n}\n\n#[cfg(test)]",
+        "pub fn triple(x: u32) -> u32 {\n    x * 3\n}\n\npub struct Plain(pub u32);\n\npub fn plain() -> Plain {\n    Plain(1)\n}\n\n#[cfg(test)]",
     );
     fixture.edit(
         "        assert_eq!(super::add(2, 3), 5);\n    }",
-        "        assert_eq!(super::add(2, 3), 5);\n    }\n\n    #[test]\n    fn triples() {\n        assert_eq!(super::triple(3), 9);\n    }",
+        "        assert_eq!(super::add(2, 3), 5);\n    }\n\n    #[test]\n    fn triples() {\n        assert_eq!(super::triple(3), 9);\n        assert_eq!(super::plain().0, 1);\n    }",
     );
-    fixture.commit("triple");
+    // A program, built for the integration tests, that takes no arguments
+    // is not a test binary.
+    fixture.write("tests/it.rs", "#[test]\nfn runs() {}\n");
+    fixture.write(
+        "src/main.rs",
+        "fn main() {\n    assert_eq!(std::env::args().count(), 1);\n}\n",
+    );
+    fixture.commit("triple, plain and a program");
     let policy = fixture.policy(r#"test_args = ["--", "--test-threads=1"]"#);
+    let gated = fixture.gate(&policy, None).unwrap();
+    let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
+    assert!(
+        log.contains("built in 2 tries, 1 mutants left out, 3 test binaries\n"),
+        "{log}"
+    );
+    assert!(log.contains("s  ran 5 mutants, 4 caught\n"), "{log}");
+    // The next run's copy keeps no file the work tree no longer has.
+    std::fs::remove_file(fixture.root().join("src/main.rs")).unwrap();
+    fixture.edit("        assert_eq!(super::plain().0, 1);\n", "        assert_eq!(super::plain().0, 1);\n        let main = concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/src/main.rs\");\n        assert!(!std::path::Path::new(main).exists());\n");
+    fixture.commit("no program");
     let gated = fixture.gate(&policy, None).unwrap();
     let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
     assert!(log.contains("s  ran 4 mutants, 4 caught\n"), "{log}");

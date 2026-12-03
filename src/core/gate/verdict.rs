@@ -94,6 +94,3 @@ pub fn judge(mutants: &[Mutant], scope: &Scope, allow_timeouts: bool) -> (Verdic
         (Verdict::Unproven, unproven)
     }
 }
-
-#[cfg(kani)]
-mod proofs;

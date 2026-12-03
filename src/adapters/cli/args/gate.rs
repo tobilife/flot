@@ -49,4 +49,21 @@ pub(in super::super) enum GateAction {
     /// Make a key to sign receipts with at PATH, outside any work tree, and
     /// print its public key.
     Key { path: PathBuf },
+    /// Print a receipt for a pull request, as it is, unchecked: a comment
+    /// in Markdown, or GitHub workflow commands marking each line no test
+    /// caught a mutant of.
+    Report {
+        receipt: PathBuf,
+        /// A pull request comment, led by `<!-- flot-gate -->`.
+        #[arg(
+            long,
+            conflicts_with = "annotations",
+            required_unless_present = "annotations"
+        )]
+        markdown: bool,
+        /// `::error` on each mutant's line, `::warning` on each file
+        /// unproven.
+        #[arg(long)]
+        annotations: bool,
+    },
 }

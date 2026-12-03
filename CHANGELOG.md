@@ -13,6 +13,10 @@ to a new directory under `$XDG_STATE_HOME/flot/gate` (`~/.local/state`;
 tree with no `Cargo.toml` at its top is an `ERROR` saying the gate judges
 Rust for now, before cargo-mutants fails on it.
 
+`flot gate report RECEIPT --markdown` prints a receipt as a pull request
+comment, and `--annotations` as GitHub workflow commands that mark the line
+of each mutant no test caught and each file unproven.
+
 ## 0.2.15
 
 `flot gate --base REV --policy PATH --out DIR` judges HEAD's change since a

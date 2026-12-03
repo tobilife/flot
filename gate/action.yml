@@ -1,0 +1,153 @@
+name: flot gate
+description: Judge a pull request's commit by whether its tests catch the mutants of its change, with the policy on the base branch, and report the verdict on the job, the changed lines and the pull request.
+author: tobilife
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  version:
+    description: flot release to install, 0.2.4 or later, which carry a build provenance attestation; `path` uses the flot already on PATH.
+    default: "0.2.15"
+  working-directory:
+    description: The top of the work tree to judge.
+    default: "."
+  base:
+    description: The revision HEAD's change is judged since. Empty means the base branch of a pull request, and otherwise the base flot finds.
+    default: ""
+  policy:
+    description: Path of the gate's policy, read as the base commit has it, so a pull request cannot change the policy that judges it. Empty, or not on the base commit, means the default policy.
+    default: ""
+  signing-key:
+    description: A gate signing key's contents (a secret), written outside the work tree for this run only. Empty means the receipt is unsigned.
+    default: ""
+  fail-on:
+    description: "The verdicts that fail the job, separated by commas: `fail`, `error`, `unproven`, `pass`."
+    default: "fail,error"
+  comment:
+    description: On a pull request, post the report as a comment and update it on later runs. Needs `pull-requests write`.
+    default: "true"
+  install-tester:
+    description: Install cargo-mutants, which the gate runs.
+    default: "true"
+  token:
+    description: Token for verifying the release's attestation and for the pull request comment.
+    default: ${{ github.token }}
+
+outputs:
+  verdict:
+    description: PASS, FAIL, UNPROVEN or ERROR.
+    value: ${{ steps.gate.outputs.verdict }}
+  receipt:
+    description: Path of the receipt, also uploaded as the artifact `flot-gate-receipt`.
+    value: ${{ steps.gate.outputs.receipt }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install flot
+      if: inputs.version != 'path'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: bash "$GITHUB_ACTION_PATH/../scripts/install-flot.sh"
+
+    - name: Install cargo-mutants
+      if: inputs.install-tester == 'true'
+      uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-mutants
+
+    - name: Judge HEAD
+      id: gate
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BASE: ${{ inputs.base }}
+        PR_BASE: ${{ github.base_ref }}
+        POLICY: ${{ inputs.policy }}
+        KEY: ${{ inputs.signing-key }}
+      run: |
+        set -uo pipefail
+        if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+          echo "::error title=flot gate::the checkout is shallow, so where HEAD left its base may be missing; check out with fetch-depth: 0"
+          echo "verdict=ERROR" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        if [ -z "$BASE" ] && [ -n "$PR_BASE" ]; then BASE="origin/$PR_BASE"; fi
+        args=()
+        if [ -n "$BASE" ]; then args+=(--base "$BASE"); fi
+        if [ -n "$POLICY" ]; then
+          # The policy as the base has it: a pull request's own change to it
+          # judges only the pull requests after it is merged.
+          from=$(git merge-base "${BASE:-HEAD}" HEAD 2>/dev/null || true)
+          policy="$RUNNER_TEMP/flot-gate-policy.toml"
+          if [ -n "$from" ] && git show "$from:$POLICY" > "$policy" 2>/dev/null; then
+            args+=(--policy "$policy")
+          else
+            echo "::warning title=flot gate::no $POLICY on the base commit; the default policy judges this change"
+          fi
+        fi
+        if [ -n "$KEY" ]; then
+          key="$RUNNER_TEMP/flot-gate.key"
+          (umask 077 && printf '%s\n' "$KEY" > "$key")
+          args+=(--key "$key")
+        fi
+        out="$RUNNER_TEMP/flot-gate"
+        rm -rf "$out"
+        flot --version
+        code=0
+        flot gate ${args[@]+"${args[@]}"} --out "$out" || code=$?
+        case "$code" in 0) verdict=PASS ;; 1) verdict=FAIL ;; 2) verdict=UNPROVEN ;; *) verdict=ERROR ;; esac
+        echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        if [ -s "$out/receipt.json" ]; then
+          echo "receipt=$out/receipt.json" >> "$GITHUB_OUTPUT"
+          flot gate report "$out/receipt.json" --markdown > "$RUNNER_TEMP/flot-gate.md"
+          cat "$RUNNER_TEMP/flot-gate.md" >> "$GITHUB_STEP_SUMMARY"
+          flot gate report "$out/receipt.json" --annotations
+        else
+          printf '<!-- flot-gate -->\n### flot gate: **ERROR**\n\n`flot gate` exited %s without a receipt; the job log says why.\n' "$code" > "$RUNNER_TEMP/flot-gate.md"
+          cat "$RUNNER_TEMP/flot-gate.md" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Upload the receipt
+      if: steps.gate.outputs.receipt != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: flot-gate-receipt
+        path: ${{ steps.gate.outputs.receipt }}
+        overwrite: true
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event.pull_request.number != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+      run: |
+        set -uo pipefail
+        report="$RUNNER_TEMP/flot-gate.md"
+        [ -s "$report" ] || exit 0
+        marker='<!-- flot-gate -->'
+        body="$(cat "$report")"
+        existing=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+          --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+        if [ -n "$existing" ]; then
+          gh api -X PATCH "repos/$REPO/issues/comments/$existing" -f body="$body" >/dev/null
+        else
+          gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" >/dev/null
+        fi || echo "::warning::flot gate could not comment on the pull request; the job summary has the report"
+
+    - name: Verdict
+      shell: bash
+      env:
+        VERDICT: ${{ steps.gate.outputs.verdict }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        set -uo pipefail
+        wanted=",$(printf '%s' "$FAIL_ON" | tr 'A-Z' 'a-z' | tr -d ' '),"
+        verdict=$(printf '%s' "$VERDICT" | tr 'A-Z' 'a-z')
+        case "$wanted" in *",$verdict,"*) echo "::error title=flot gate::$VERDICT"; exit 1 ;; esac
+        if [ "$verdict" = unproven ]; then echo "::warning title=flot gate::UNPROVEN: the job summary says why"; fi

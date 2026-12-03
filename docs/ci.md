@@ -4,6 +4,51 @@ flot runs inside CI the way it runs in a terminal. What CI adds is a reader
 the agent does not control: a job that checks the run against the base
 branch, reports it on the pull request, and can be required before a merge.
 
+## The gate action
+
+`tobilife/flot/gate` runs [`flot gate`](gate.md) on a pull request's commit,
+with no flow:
+
+```yaml
+on: pull_request
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # for the comment
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0       # where HEAD left the base
+      - uses: tobilife/flot/gate@v0.2.15
+        with:
+          policy: .github/flot-gate.toml   # optional
+```
+
+It installs the release as the action below does, and cargo-mutants
+(`install-tester: false` leaves it to you), judges HEAD since the pull
+request's base branch, and writes the report (`flot gate report --markdown`)
+to the job summary and one comment it updates on later runs, and an
+annotation on the line of each mutant no test caught and each file
+unproven. The receipt is uploaded as the artifact `flot-gate-receipt`, and
+the outputs `verdict` and `receipt` name it and where it is.
+
+| Input | Default | What |
+|---|---|---|
+| `version` | this release | flot to install; `path` uses the one on `PATH` |
+| `working-directory` | `.` | the top of the work tree |
+| `base` | the pull request's base branch, else the base flot finds | the revision the change is judged since |
+| `policy` | none: the default policy | a path read as the base commit has it, so a pull request cannot change the policy that judges it; its change judges the pull requests after it is merged. Absent there, the default policy, with a warning. Without a base, as HEAD has it |
+| `signing-key` | none: unsigned | a key's contents, from a secret, written outside the work tree for the run |
+| `fail-on` | `fail,error` | the verdicts that fail the job; add `unproven` to fail it when nothing showed the tests catch the change |
+| `comment` | `true` | the pull request comment |
+| `install-tester` | `true` | install cargo-mutants |
+
+A shallow checkout is an `ERROR`: check out with `fetch-depth: 0`. With the
+default `fail-on`, `UNPROVEN` passes the job with a warning.
+
 ## The GitHub action
 
 This repository is also a GitHub action. It installs a release binary,

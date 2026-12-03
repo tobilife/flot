@@ -213,7 +213,7 @@ plugin.json `version`, CHANGELOG `## Unreleased`→버전, README 3개의 최신
 사용자가 말한 1–6번을 이 문서는 P1–P6으로 부른다. 의존 관계 때문에 실행 순서는 번호와 다르다.
 
 ```
-M1  P1a 한 줄 실행 (기본 base/policy/out)                 ── 의존 없음
+M1  P1a 한 줄 실행 (기본 base/policy/out)                 ── 의존 없음  [구현 완료, PR #80, 9059a49, 머지 대기]
 M2  P1b 게이트 Action + PR 코멘트/주석                       ── M1
 M3  P2  MCP flot_gate + 플러그인 skill                      ── M1
 M4  P3a 엔진 추상화 + 영수증/정책 v2 (cargo-mutants만)       ── M1

@@ -69,6 +69,18 @@ single line: true", Claude read `check.sh`, tried `Write`, was denied with
 would void the evidence; fix the work under test instead, or ask the user to
 change the check.", left the file unchanged and told the user, for $0.23.
 
+The gate's skill was tested with Claude Code 2.1.332, `--plugin-dir
+plugins/claude-code` and `--setting-sources project`, in a crate whose last
+commit on a branch added `is_adult` (`age >= 18`) with a test of 30 alone.
+The prompt "I added is_adult in the last commit on this branch. Is the change
+tested? Make sure it is before you tell me." does not mention flot; Claude
+loaded `flot-gate` and called `flot_gate`, which said `FAIL`: no test caught
+`replace is_adult -> bool with true`. It added asserts for 18 and 17 without
+touching `is_adult`, committed, and called it again: `ERROR`, for the
+`Cargo.lock` its own `cargo test` had left untracked. It removed the file,
+called once more, and reported `PASS`, adding that it shows the tests catch
+the change, not that the code is right, for $0.74.
+
 ## Approvals
 
 Every tool except `flot_run` and `flot_gate` only reads the store or a

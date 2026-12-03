@@ -108,13 +108,23 @@ changed file then is one of these, all in the receipt's `scope`:
   `build.rs`, `.cargo/**`, `rust-toolchain*`: they change what is built
   without code a mutant changes), code cargo-mutants does not mutate (in no
   library, binary or proc-macro target, as an example or a build script),
-  or a file with `#[mutants::skip]`, which hides code from the mutants;
+  a file with `#[mutants::skip]`, which hides code from the mutants, or code
+  in a language the gate has no mutation tester for yet, named with it
+  ("flot gate has no mutation tester for Python yet");
 - **deleted**: deleted, or a file the change only deletes lines of. A
   change that only deletes is `UNPROVEN`: no mutant shows a test catches a
   deletion;
 - **left out**: changed only in what no mutant could tell;
 - **excluded**: by the policy's `exclude`;
-- **other**: not code, such as docs.
+- **other**: not code, such as docs, styles or configuration, and Rust the
+  policy's `rust.code` does not name.
+
+A file's language is told by its extension: JavaScript and TypeScript
+(`.ts .tsx .mts .cts .js .jsx .mjs .cjs`), Python (`.py`), Go (`.go`), Java
+(`.java`), Kotlin (`.kt .kts`), C# (`.cs`), Scala (`.scala`), PHP (`.php`),
+Ruby (`.rb`), Swift (`.swift`), C (`.c .h`), C++ (`.cc .cpp .cxx .hpp
+.hh`), Dart (`.dart`) and Elixir (`.ex .exs`). Only Rust has a tester, so a
+change to any of the others that is not deleted or excluded is unproven.
 
 A renamed file is a deletion and a new file: its new path is judged, what it
 only moved is left out. Code behind a feature is built and tested, since the
@@ -341,5 +351,4 @@ and policy, signed, that `flot gate verify` checks against the repository.
   until a person excludes it in the policy with `rust.exclude_re`.
 - Code for another platform than the one the gate runs on is not built
   there, so no test catches its mutants, as with a feature not built.
-- It judges Rust only; another language's files named in `rust.code` are
-  unproven.
+- It judges Rust only; a change to code in another language is unproven.

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**The gate's verdict changes for a change with code in another language.**
+A changed file the gate knows by its extension as JavaScript, TypeScript,
+Python, Go, Java, Kotlin, C#, Scala, PHP, Ruby, Swift, C, C++, Dart or
+Elixir was `other` and left a change of Rust `PASS`; it is now unproven,
+named with "flot gate has no mutation tester for <language> yet", so the
+change is `UNPROVEN`. Deleted, or in the policy's `exclude`, it is deleted
+or excluded as Rust is. Docs, styles, configuration and other files the gate
+knows no language of stay `other`.
+
 The gate's policy keeps what holds for every language at its top (`review`,
 `exclude`, `jobs`, `memory_mb`, `allow_timeouts`, `budget_secs`) and what
 holds for Rust in a `[rust]` table: `code`, `exclude_re`, `all_features`,

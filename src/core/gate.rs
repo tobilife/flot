@@ -4,6 +4,7 @@
 //! and policy. It shows how well the tests catch a change, not that the
 //! code is right.
 
+mod language;
 mod policy;
 mod receipt;
 pub mod schemata;

@@ -105,6 +105,26 @@ fn a_policy_that_cannot_be_held_is_refused() {
 }
 
 #[test]
+fn a_file_s_language_is_told_by_its_extension() {
+    use language::Language;
+    for (path, language) in [
+        ("src/a.rs", Some(Language::Rust)),
+        ("web/a.d.ts", Some(Language::JavaScript)),
+        ("a.mjs", Some(Language::JavaScript)),
+        ("build.gradle.kts", Some(Language::Kotlin)),
+        ("x/y.hpp", Some(Language::Cpp)),
+        ("lib/a.ex", Some(Language::Elixir)),
+        ("a.rs.txt", None),
+        ("x.rs/README", None),
+        ("dir/.py", None),
+        ("Makefile", None),
+    ] {
+        assert_eq!(Language::of(path), language, "{path}");
+    }
+    assert_eq!(Language::CSharp.name(), "C#");
+}
+
+#[test]
 fn each_verdict_has_an_exit_code_of_its_own() {
     let codes: Vec<u8> = [
         Verdict::Pass,

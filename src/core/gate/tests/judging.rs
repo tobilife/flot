@@ -88,6 +88,52 @@ fn each_changed_file_is_judged_proved_by_nothing_or_left_with_why() {
     assert!(!hides_mutants("fn a() {}"));
 }
 
+#[test]
+fn code_in_a_language_with_no_tester_is_unproven_by_name() {
+    let policy =
+        parse_policy("exclude = [\"web/gen/**\"]\n[rust]\ncode = [\"src/**/*.rs\"]").unwrap();
+    let whole = [
+        changed("web/app.ts", false, 3),
+        changed("tools/gen.py", false, 1),
+        changed("native/a.h", false, 1),
+        changed("web/old.js", true, 0),
+        changed("web/gen/api.ts", false, 9),
+        // Rust the policy does not name as code, and files no language
+        // has: not code.
+        changed("tests/it.rs", false, 1),
+        changed("Makefile", false, 1),
+        changed(".ts", false, 1),
+        changed("web/style.css", false, 1),
+    ];
+    let scope = scope_of(&whole, &[], &BTreeSet::new(), &policy);
+    let unproven: Vec<(&str, &str)> = scope
+        .unproven
+        .iter()
+        .map(|u| (u.path.as_str(), u.reason.as_str()))
+        .collect();
+    assert_eq!(
+        unproven,
+        [
+            (
+                "web/app.ts",
+                "flot gate has no mutation tester for JavaScript and TypeScript yet"
+            ),
+            (
+                "tools/gen.py",
+                "flot gate has no mutation tester for Python yet"
+            ),
+            ("native/a.h", "flot gate has no mutation tester for C yet"),
+        ]
+    );
+    assert_eq!(scope.deleted, ["web/old.js"]);
+    assert_eq!(scope.excluded, ["web/gen/api.ts"]);
+    assert_eq!(
+        scope.other,
+        ["tests/it.rs", "Makefile", ".ts", "web/style.css"]
+    );
+    assert!(scope.judged.is_empty() && scope.left_out.is_empty());
+}
+
 fn scope_of(
     whole: &[Changed],
     left: &[Changed],

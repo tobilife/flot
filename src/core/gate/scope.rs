@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::mutants::Changed;
 
+use super::language::Language;
 use super::Policy;
 
 /// A changed file no mutant can show the tests catch a change to, and why.
@@ -20,7 +21,7 @@ pub struct Unproven {
 /// Each file a change changed, by what the gate makes of it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Scope {
-    /// Code files with lines cargo-mutants mutates.
+    /// Rust files with lines cargo-mutants mutates.
     pub judged: Vec<String>,
     /// Files no mutant can prove, each with why.
     pub unproven: Vec<Unproven>,
@@ -31,7 +32,8 @@ pub struct Scope {
     pub left_out: Vec<String>,
     /// Code files the policy excludes.
     pub excluded: Vec<String>,
-    /// Files that are neither code nor named for review, such as docs.
+    /// Files that are neither code nor named for review, such as docs,
+    /// and Rust the policy does not name as code.
     pub other: Vec<String>,
 }
 
@@ -59,7 +61,16 @@ pub fn scope(
                 "the policy names it for review: it changes what is built or how, which no mutant shows the tests catch",
             ));
         } else if !Policy::matches(&policy.rust.code, &path) {
-            scope.other.push(path);
+            match Language::of(&path) {
+                // Rust the policy does not name as code is left to it.
+                None | Some(Language::Rust) => scope.other.push(path),
+                Some(_) if file.deleted => scope.deleted.push(path),
+                Some(_) if Policy::matches(&policy.exclude, &path) => scope.excluded.push(path),
+                Some(language) => scope.unproven.push(unproven(&format!(
+                    "flot gate has no mutation tester for {} yet",
+                    language.name()
+                ))),
+            }
         } else if file.deleted {
             scope.deleted.push(path);
         } else if Policy::matches(&policy.exclude, &path) {

@@ -1,8 +1,8 @@
 //! What of a change the gate judges, and what it makes of a change nothing
 //! shows the tests catch: none, one only to comments, one that only
 //! deletes, one whose mutants do not build, build files, code hidden from
-//! the mutants, a rename, code behind a feature, and a tree or a place
-//! outside the commit.
+//! the mutants, code in a language with no tester, a rename, code behind a
+//! feature, and a tree or a place outside the commit.
 
 use crate::core::gate::Verdict;
 
@@ -80,14 +80,15 @@ fn a_change_none_of_whose_mutants_build_is_unproven() {
 }
 
 #[test]
-fn a_build_file_or_code_hidden_from_the_mutants_is_unproven_and_named() {
+fn a_build_file_code_hidden_from_the_mutants_or_with_no_tester_is_unproven_and_named() {
     let fixture = Fixture::new();
     fixture.write("build.rs", "fn main() {\n    let _ = 1 + 2;\n}\n");
+    fixture.write("web/app.ts", "export const two = 1 + 1;\n");
     fixture.edit(
         "#[cfg(test)]",
         "#[mutants::skip]\npub fn hidden(a: u32) -> u32 {\n    a * 2\n}\n\n#[cfg(test)]",
     );
-    fixture.commit("a build script, and code it skips");
+    fixture.commit("a build script, code it skips, and TypeScript");
     let (verdict, reasons, scope) = judged(&fixture, "");
     assert_eq!(verdict, Verdict::Unproven, "{reasons:?}");
     let named: Vec<(&str, &str)> = scope
@@ -99,12 +100,13 @@ fn a_build_file_or_code_hidden_from_the_mutants_is_unproven_and_named() {
         named,
         [
             ("build.rs", "the policy names it "),
-            ("src/lib.rs", "it has `#[mutants::s")
+            ("src/lib.rs", "it has `#[mutants::s"),
+            ("web/app.ts", "flot gate has no mut"),
         ]
     );
     assert_eq!(
         reasons[0],
-        "2 changed files no mutant can prove: build.rs, src/lib.rs"
+        "3 changed files no mutant can prove: build.rs, src/lib.rs, web/app.ts"
     );
 }
 

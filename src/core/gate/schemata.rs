@@ -14,6 +14,9 @@ use crate::core::mutants::{CargoMutant, Place};
 
 mod lex;
 
+#[cfg(kani)]
+mod proofs;
+
 /// A function to build with its mutants.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Function {

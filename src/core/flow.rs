@@ -69,15 +69,6 @@ impl Flow {
             "steps": steps,
         }))
     }
-
-    /// Steps that declare claims without a verify command. These are reported,
-    /// not refused: an unproven claim is a known limitation of the run.
-    pub fn unproven_claim_steps(&self) -> Vec<&Step> {
-        self.steps
-            .iter()
-            .filter(|step| !step.claims.is_empty() && step.verify.is_none())
-            .collect()
-    }
 }
 
 #[cfg(test)]

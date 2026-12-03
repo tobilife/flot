@@ -45,3 +45,6 @@ pub(super) struct Location {
     pub(super) start: Position,
     pub(super) end: Position,
 }
+
+#[cfg(kani)]
+mod proofs;

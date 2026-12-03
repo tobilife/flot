@@ -207,29 +207,3 @@ budget = { timeout_secs = 9, max_inline_bytes = 16 }
     assert_eq!(b.timeout_secs, 9);
     assert_eq!(b.max_inline_bytes, 16);
 }
-
-#[test]
-fn reports_claims_that_have_no_verify_command() {
-    let text = r#"
-[flow]
-name = "demo"
-
-[[step]]
-id = "proven"
-run = "echo a"
-claims = ["a holds"]
-verify = "true"
-
-[[step]]
-id = "unproven"
-run = "echo b"
-claims = ["b holds"]
-"#;
-    let flow = flow(text).unwrap();
-    let ids: Vec<&str> = flow
-        .unproven_claim_steps()
-        .iter()
-        .map(|step| step.id.as_str())
-        .collect();
-    assert_eq!(ids, vec!["unproven"]);
-}

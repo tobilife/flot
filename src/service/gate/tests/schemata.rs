@@ -46,7 +46,11 @@ pub fn options() -> Opts {
 
     #[test]
     fn reads_its_code_as_it_is() {
-        let path = concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/src/lib.rs\");
+        // Run as cargo runs it, in its package with its variables.
+        assert_eq!(std::env::var(\"CARGO_PKG_NAME\").unwrap(), \"gated\");
+        let dir = std::env::var(\"CARGO_MANIFEST_DIR\").unwrap();
+        assert_eq!(std::env::current_dir().unwrap(), std::path::Path::new(&dir));
+        let path = format!(\"{dir}/src/lib.rs\");
         let built = [\"__flot\", \"_schemata(\"].concat();
         assert!(!std::fs::read_to_string(path).unwrap().contains(&built));
     }
@@ -102,4 +106,36 @@ pub fn options() -> Opts {
         (10, 10),
         "{receipt:#?}"
     );
+}
+
+#[test]
+fn tests_that_fail_unmutated_on_the_schemata_leave_every_mutant_to_cargo_mutants() {
+    let fixture = Fixture::new();
+    fixture.edit(
+        "#[cfg(test)]",
+        "pub fn triple(x: u32) -> u32 {
+    x * 3
+}
+
+#[cfg(test)]",
+    );
+    fixture.edit(
+        "        assert_eq!(super::add(2, 3), 5);\n    }",
+        "        assert_eq!(super::add(2, 3), 5);
+    }
+
+    #[test]
+    fn triples_unless_traced() {
+        assert!(std::env::var_os(\"FLOT_SCHEMATA_TRACE\").is_none());
+        assert_eq!(super::triple(3), 9);
+    }",
+    );
+    fixture.commit("triple");
+    let gated = fixture.gate(&fixture.policy(""), None).unwrap();
+    let receipt = &gated.envelope.receipt;
+    assert_eq!(receipt.verdict, Verdict::Pass, "{receipt:#?}");
+    assert!(!receipt.engine.contains("schemata"), "{}", receipt.engine);
+    let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
+    assert!(log.contains("failed: the tests of "), "{log}");
+    assert!(log.ends_with(" do not pass unmutated\n"), "{log}");
 }

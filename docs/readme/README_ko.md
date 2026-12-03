@@ -43,8 +43,8 @@ flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-
 **30초 데모.** 에이전트가 `is_adult(30)`만 확인하는 테스트와 함께 `is_adult(age) -> bool`을 커밋하면:
 
 ```text
-$ flot gate --base main --policy /tmp/gate-policy.toml --out /tmp/gate-out --key /tmp/gate-key/gate.key
-FAIL  3 mutants, 2 caught, 1 missed  (HEAD 18996edad9e8 since main at 76ef5fe8b2c8)
+$ flot gate
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD 1259f2e9f1b2 since main at 47736559fd1f)
   - 1 of 3 mutants no test catches
 
 src/lib.rs:7: replace is_adult -> bool with true
@@ -56,9 +56,9 @@ src/lib.rs:7: replace is_adult -> bool with true
 종료 코드는 1입니다. 17과 18을 확인하는 테스트를 더해 커밋하면 게이트가 통과하고 영수증을 씁니다:
 
 ```text
-PASS  3 mutants, 3 caught  (HEAD a682ebdd9467 since main at 76ef5fe8b2c8)
+PASS  3 mutants, 3 caught  (HEAD 975a152660c2 since main at 47736559fd1f)
 
-receipt  /tmp/gate-out/receipt.json  (signed by ed25519:df9faf668480467d)
+receipt  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297770302/receipt.json  (unsigned)
 ```
 
 종료 코드: `0` PASS, `1` FAIL, `2` UNPROVEN(뮤턴트가 없거나, 빌드되는 것이 없거나, 삭제뿐이거나,

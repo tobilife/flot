@@ -65,7 +65,7 @@ fn the_gate_exits_as_its_verdict_and_a_receipt_that_does_not_hold_exits_4() {
     let verify = |receipt: &Path, json| {
         let action = GateAction::Verify {
             receipt: receipt.to_path_buf(),
-            policy: policy.clone(),
+            policy: Some(policy.clone()),
             trust: None,
         };
         main(&gate_args(&policy, &out, Some(action)), json, repo.path())

@@ -147,9 +147,9 @@ fn the_gate_keeps_what_it_reads_and_writes_outside_the_work() {
     let error = |policy: &std::path::Path, out: &std::path::Path| {
         let request = super::Request {
             root: fixture.root(),
-            base: "main",
-            policy,
-            out,
+            base: Some("main"),
+            policy: Some(policy),
+            out: Some(out),
             key: None,
         };
         format!("{:#}", super::gate(&request).err().unwrap())
@@ -173,9 +173,9 @@ fn the_gate_keeps_what_it_reads_and_writes_outside_the_work() {
     let key = fixture.root().join("gate.key");
     let request = super::Request {
         root: fixture.root(),
-        base: "main",
-        policy: &policy,
-        out: &fixture.outside("fresh"),
+        base: Some("main"),
+        policy: Some(&policy),
+        out: Some(&fixture.outside("fresh")),
         key: Some(&key),
     };
     let said = format!("{:#}", super::gate(&request).err().unwrap());
@@ -191,9 +191,9 @@ fn the_gate_runs_from_the_top_of_the_work_and_sees_through_links_into_it() {
     let error = |root: &std::path::Path, out: &std::path::Path| {
         let request = super::Request {
             root,
-            base: "main",
-            policy: &policy,
-            out,
+            base: Some("main"),
+            policy: Some(&policy),
+            out: Some(out),
             key: None,
         };
         format!("{:#}", super::gate(&request).err().unwrap())

@@ -17,6 +17,8 @@ use crate::engine::git::Git;
 pub struct Change {
     pub head: String,
     pub tree: String,
+    /// The revision it is judged since, as named or as found.
+    pub rev: String,
     pub base: String,
     pub merge_base: String,
     /// The diff since the merge base, as git has it.
@@ -25,9 +27,10 @@ pub struct Change {
     pub raw: Vec<u8>,
 }
 
-/// The change HEAD made since where it left `base`, refused unless `root`
-/// is the top of a git work tree that holds only HEAD.
-pub fn change(root: &Path, base: &str) -> Result<Change> {
+/// The change HEAD made since where it left `base`, or the base git has
+/// when none is named, refused unless `root` is the top of a git work tree
+/// that holds only HEAD.
+pub fn change(root: &Path, base: Option<&str>) -> Result<Change> {
     let git = Git::open(root)?;
     let top = PathBuf::from(git.top()?);
     let same = |path: &Path| std::fs::canonicalize(path).ok();
@@ -39,13 +42,18 @@ pub fn change(root: &Path, base: &str) -> Result<Change> {
     }
     git.committed_only()?;
     let head = git.commit_of("HEAD")?;
-    let base_commit = git.commit_of(base)?;
+    let rev = match base {
+        Some(base) => base.to_string(),
+        None => git.default_base()?,
+    };
+    let base_commit = git.commit_of(&rev)?;
     let merge_base = git.merge_base(&base_commit, &head)?;
     Ok(Change {
         tree: git.tree_of(&head)?,
         whole: git.diff_between(&merge_base, &head)?,
         raw: git.raw_between(&merge_base, &head)?,
         head,
+        rev,
         base: base_commit,
         merge_base,
     })

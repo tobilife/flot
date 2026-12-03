@@ -102,7 +102,7 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
 
     // Checked here as it is: it holds, signed by the key trusted.
     let check = |path: &std::path::Path, policy: &std::path::Path, trust: Option<&str>| {
-        verify(fixture.root(), path, policy, trust).unwrap()
+        verify(fixture.root(), path, Some(policy), trust).unwrap()
     };
     let held = check(&passed.path, &policy, Some(&key));
     assert!(held.refusals.is_empty(), "{:?}", held.refusals);

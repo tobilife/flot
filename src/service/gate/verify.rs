@@ -20,9 +20,14 @@ pub struct Checked {
 }
 
 /// Check the receipt at `path` against HEAD of the work tree at `root`
-/// and the policy at `policy`, and against `trust`, a key it must be
-/// signed by, when given.
-pub fn verify(root: &Path, path: &Path, policy: &Path, trust: Option<&str>) -> Result<Checked> {
+/// and the policy at `policy`, or the one an empty file is, and against
+/// `trust`, a key it must be signed by, when given.
+pub fn verify(
+    root: &Path,
+    path: &Path,
+    policy: Option<&Path>,
+    trust: Option<&str>,
+) -> Result<Checked> {
     let text = std::fs::read(path)
         .with_context(|| format!("cannot read the receipt {}", path.display()))?;
     let envelope: Envelope = serde_json::from_slice(&text)

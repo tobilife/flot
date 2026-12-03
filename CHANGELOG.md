@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+`flot gate` runs with no flags. Without `--base` it judges HEAD since the
+first of the branch `origin/HEAD` names, `origin/main`, `origin/master`,
+`main` and `master` that is not HEAD's commit, and names it in the receipt;
+with none, it is an `ERROR` naming each it tried. Without `--policy` it
+uses the default policy, whose digest is that of an empty file, and `flot
+gate verify` without `--policy` checks against it. Without `--out` it writes
+to a new directory under `$XDG_STATE_HOME/flot/gate` (`~/.local/state`;
+`%LOCALAPPDATA%` on Windows), still refused inside the work tree. A work
+tree with no `Cargo.toml` at its top is an `ERROR` saying the gate judges
+Rust for now, before cargo-mutants fails on it.
+
 ## 0.2.15
 
 `flot gate --base REV --policy PATH --out DIR` judges HEAD's change since a

@@ -47,8 +47,8 @@ flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-
 that checks only `is_adult(30)`:
 
 ```text
-$ flot gate --base main --policy /tmp/gate-policy.toml --out /tmp/gate-out --key /tmp/gate-key/gate.key
-FAIL  3 mutants, 2 caught, 1 missed  (HEAD 18996edad9e8 since main at 76ef5fe8b2c8)
+$ flot gate
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD 1259f2e9f1b2 since main at 47736559fd1f)
   - 1 of 3 mutants no test catches
 
 src/lib.rs:7: replace is_adult -> bool with true
@@ -61,9 +61,9 @@ It exits 1. The agent adds a test of 17 and 18 and commits; the gate passes
 and writes the receipt:
 
 ```text
-PASS  3 mutants, 3 caught  (HEAD a682ebdd9467 since main at 76ef5fe8b2c8)
+PASS  3 mutants, 3 caught  (HEAD 975a152660c2 since main at 47736559fd1f)
 
-receipt  /tmp/gate-out/receipt.json  (signed by ed25519:df9faf668480467d)
+receipt  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297770302/receipt.json  (unsigned)
 ```
 
 Exits are `0` PASS, `1` FAIL, `2` UNPROVEN (nothing shows the tests catch

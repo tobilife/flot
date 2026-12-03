@@ -14,20 +14,30 @@ show that the code is right: a test that pins wrong behavior catches every
 mutant of it.
 
 ```sh
-flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-42
+flot gate
 ```
 
-The gate runs outside the agent sandbox: the orchestrator runs it, on the
-agent's commit, with a policy, an output directory and a key the agent can
-neither read nor write.
+With nothing named, it judges HEAD since the base git has (the branch
+`origin/HEAD` names, else `origin/main`, `origin/master`, `main`, `master`:
+the first that is not HEAD's commit) by the default policy, and writes an
+unsigned receipt to a new directory under `$XDG_STATE_HOME/flot/gate`
+(`~/.local/state/flot/gate`; `%LOCALAPPDATA%\flot\gate` on Windows). As a
+merge gate it runs outside the agent sandbox: the orchestrator runs it, on
+the agent's commit, with a policy, an output directory and a key the agent
+can neither read nor write.
+
+```sh
+flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-42 --key /etc/gate/gate.key
+```
 
 ## A run
 
-An agent adds `is_adult` with a test that only checks one adult:
+An agent adds `is_adult` with a test that only checks one adult, on a
+branch off `main` (here with `XDG_STATE_HOME=/tmp/gatestate`):
 
 ```text
-$ flot gate --base main --policy /tmp/gate-policy.toml --out /tmp/gate-out --key /tmp/gate-key/gate.key
-FAIL  3 mutants, 2 caught, 1 missed  (HEAD 18996edad9e8 since main at 76ef5fe8b2c8)
+$ flot gate
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD 1259f2e9f1b2 since main at 47736559fd1f)
   - 1 of 3 mutants no test catches
 
 src/lib.rs:7: replace is_adult -> bool with true
@@ -35,27 +45,30 @@ src/lib.rs:7: replace is_adult -> bool with true
     +    true /* ~ changed by cargo-mutants ~ */
   no test catches this mutation
 
-receipt  /tmp/gate-out/receipt.json  (signed by ed25519:df9faf668480467d)
+receipt  /tmp/gatestate/flot/gate/15f5ad4fa8ff/1259f2e9f1b2-1796297699739/receipt.json  (unsigned)
 ```
 
 It exits 1. With the test checking 17 and 18 as well, committed:
 
 ```text
-$ flot gate --base main --policy /tmp/gate-policy.toml --out /tmp/gate-out --key /tmp/gate-key/gate.key
-PASS  3 mutants, 3 caught  (HEAD a682ebdd9467 since main at 76ef5fe8b2c8)
+$ flot gate
+PASS  3 mutants, 3 caught  (HEAD 975a152660c2 since main at 47736559fd1f)
 
-receipt  /tmp/gate-out/receipt.json  (signed by ed25519:df9faf668480467d)
+receipt  /tmp/gatestate/flot/gate/15f5ad4fa8ff/975a152660c2-1796297706915/receipt.json  (unsigned)
 
-$ flot gate verify /tmp/gate-out/receipt.json --policy /tmp/gate-policy.toml --trust ed25519:df9faf668480467d74f032fdba565e94c3f966b8d93a88fe64bac16c998b6e56
-VERIFIED  PASS  /tmp/gate-out/receipt.json  signed by ed25519:df9faf668480467d
+$ flot gate verify /tmp/gatestate/flot/gate/15f5ad4fa8ff/975a152660c2-1796297706915/receipt.json
+VERIFIED  PASS  /tmp/gatestate/flot/gate/15f5ad4fa8ff/975a152660c2-1796297706915/receipt.json  unsigned: whoever can write the file could have written it
 ```
 
 One commit more, even an empty one, and the same check exits 4:
 
 ```text
-REFUSED  /tmp/gate-out/receipt.json
-  - HEAD differs: the receipt judged a682ebdd9467, here it is 3dcd90f837f4
+REFUSED  /tmp/gatestate/flot/gate/15f5ad4fa8ff/975a152660c2-1796297706915/receipt.json
+  - HEAD differs: the receipt judged 975a152660c2, here it is 0a50ac136635
 ```
+
+With `--key` the receipt is signed, and `flot gate verify --trust KEY`
+refuses one not signed by that key.
 
 `--json` prints the receipt itself (or `{"verdict": "ERROR", "error": …}`).
 
@@ -66,7 +79,7 @@ REFUSED  /tmp/gate-out/receipt.json
 | `PASS` | 0 | the tests caught every mutant of the change, and no changed file is one no mutant can prove |
 | `FAIL` | 1 | a mutant survived the tests, or its tests timed out or ran out of memory and the policy does not allow it |
 | `UNPROVEN` | 2 | nothing shows the tests catch the change: no code changed, the change only moves code or changes comments, layout or tests, it only deletes code, none of its mutants built, the tests caught none, or a changed file is one no mutant can prove |
-| `ERROR` | 3 | the gate could not judge: the work tree holds what HEAD does not, the base names no commit, cargo-mutants is missing or failed, the tests fail unmutated, the run passed its budget, or a path the gate keeps outside the work tree is inside it |
+| `ERROR` | 3 | the gate could not judge: the work tree holds what HEAD does not, the base names no commit or, unnamed, none is found, the work tree has no `Cargo.toml` at its top, cargo-mutants is missing or failed, the tests fail unmutated, the run passed its budget, or a path the gate keeps outside the work tree is inside it |
 
 `FAIL` comes before `UNPROVEN`: a mutant that survived is something to fix
 whatever else the change holds. A timeout is not a catch: the tests did not
@@ -131,12 +144,16 @@ another.
 | `budget_secs` | 3600 | the seconds the whole gate may take; past it, `ERROR` |
 | `test_args` | `[]` | passed on to `cargo test` after `--`, as `["--", "--test-threads=4"]` |
 
-An empty file is a policy of the defaults. A key the gate does not know is
+An empty file is a policy of the defaults, and so is no `--policy`: the
+receipt then holds the digest of no bytes, the same as an empty file's. A key the gate does not know is
 refused, so a misspelled `allow_timeout` does not pass silently.
 
 ## The receipt
 
-`--out` is a directory outside the work tree, empty or not there yet. It
+`--out` is a directory outside the work tree, empty or not there yet;
+without it, a new one under the state directory,
+`flot/gate/<work tree's digest, 12>/<HEAD, 12>-<unix ms>`, refused like a
+named one if it is inside the work tree. It
 holds `receipt.json`, the diff the mutants were made of (`changes.diff`),
 cargo-mutants' output (`mutants.out/`) and its log. The receipt:
 
@@ -178,7 +195,8 @@ keep it where the agent cannot read it. Without a key, `signature` is
 `"unsigned"`: the digest still shows an edit that did not write it anew, but
 anyone who can write the file could have written it.
 
-`flot gate verify RECEIPT --policy PATH [--trust KEY]` refuses, exiting 4,
+`flot gate verify RECEIPT [--policy PATH] [--trust KEY]` (without
+`--policy`, the default policy) refuses, exiting 4,
 a receipt that changed since it was written, a signature that does not
 verify, one by a key other than `--trust` (or none where `--trust` names
 one), a policy whose digest differs, and a repository where HEAD, its tree,

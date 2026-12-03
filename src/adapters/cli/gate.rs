@@ -20,7 +20,7 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
             receipt,
             policy,
             trust,
-        }) => gate::verify(cwd, receipt, policy, trust.as_deref()).map(|checked| {
+        }) => gate::verify(cwd, receipt, policy.as_deref(), trust.as_deref()).map(|checked| {
             if json {
                 println!("{}", verified_json(&checked));
             } else {
@@ -36,15 +36,11 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
             0
         }),
         None => {
-            let (Some(base), Some(policy), Some(out)) = (&args.base, &args.policy, &args.out)
-            else {
-                unreachable!("clap requires --base, --policy and --out");
-            };
             let request = Request {
                 root: cwd,
-                base,
-                policy,
-                out,
+                base: args.base.as_deref(),
+                policy: args.policy.as_deref(),
+                out: args.out.as_deref(),
                 key: args.key.as_deref(),
             };
             gate::gate(&request).map(|gated| {

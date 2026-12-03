@@ -17,6 +17,9 @@ mod verdicts;
 /// mutants that do not build, build files, renames, features.
 mod scope;
 
+/// The base, the policy and the output directory, unnamed.
+mod defaults;
+
 /// The crate before the change: one function and its test.
 const BASE: &str = "pub fn add(a: u32, b: u32) -> u32 {
     a + b
@@ -126,9 +129,9 @@ impl Fixture {
         let out = self.outside("out");
         gate(&Request {
             root: self.root(),
-            base: "main",
-            policy,
-            out: &out,
+            base: Some("main"),
+            policy: Some(policy),
+            out: Some(&out),
             key,
         })
     }

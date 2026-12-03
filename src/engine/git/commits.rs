@@ -13,6 +13,38 @@ impl Git<'_> {
             .map_err(|_| anyhow::anyhow!("`{rev}` names no commit here"))
     }
 
+    /// The base a change is judged since when none is named: the first of
+    /// the branch `origin/HEAD` names, `origin/main`, `origin/master`,
+    /// `main` and `master` that names a commit other than HEAD's.
+    pub fn default_base(&self) -> Result<String> {
+        let head = self.commit_of("HEAD")?;
+        let remote = self
+            .run(
+                &["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
+                None,
+            )
+            .ok()
+            .and_then(|name| name.strip_prefix("refs/remotes/").map(str::to_string));
+        let mut tried = Vec::new();
+        if remote.is_none() {
+            tried.push("origin/HEAD".to_string());
+        }
+        let names = ["origin/main", "origin/master", "main", "master"].map(String::from);
+        for name in remote.into_iter().chain(names) {
+            if tried.contains(&name) {
+                continue;
+            }
+            if self.commit_of(&name).is_ok_and(|commit| commit != head) {
+                return Ok(name);
+            }
+            tried.push(name);
+        }
+        bail!(
+            "no base to judge HEAD's change since: {} each name no commit here or HEAD's own; name one with --base",
+            tried.join(", ")
+        )
+    }
+
     /// The tree of `commit`.
     pub fn tree_of(&self, commit: &str) -> Result<String> {
         self.run(

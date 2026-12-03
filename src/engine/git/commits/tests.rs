@@ -84,3 +84,41 @@ fn a_commit_names_its_tree_and_its_diff_lists_each_file_without_renames() {
         ]
     );
 }
+
+#[test]
+fn the_default_base_is_the_first_name_of_a_commit_other_than_head() {
+    let dir = repo();
+    let root = dir.path();
+    let git_here = Git::open(root).unwrap();
+    let base = || git_here.default_base().map_err(|error| error.to_string());
+    // On `main` alone, each name is missing or HEAD's own commit.
+    let none = "no base to judge HEAD's change since: origin/HEAD, origin/main, origin/master, main, master each name no commit here or HEAD's own; name one with --base";
+    assert_eq!(base().unwrap_err(), none);
+    git(root, &["switch", "-qc", "work"]);
+    git(root, &["commit", "-q", "--allow-empty", "-m", "work"]);
+    assert_eq!(base().unwrap(), "main");
+    git(root, &["branch", "-q", "-m", "main", "master"]);
+    assert_eq!(base().unwrap(), "master");
+
+    // A remote's branches come before the local ones.
+    let remote = tempfile::tempdir().unwrap();
+    let bare = remote.path().to_str().unwrap();
+    git(root, &["init", "-q", "--bare", bare]);
+    git(root, &["remote", "add", "origin", bare]);
+    git(root, &["push", "-q", "origin", "master"]);
+    assert_eq!(base().unwrap(), "origin/master");
+    git(root, &["push", "-q", "origin", "master:main"]);
+    assert_eq!(base().unwrap(), "origin/main");
+    git(root, &["push", "-q", "origin", "master:trunk"]);
+    let names = ["symbolic-ref", "refs/remotes/origin/HEAD"];
+    git(root, &[names[0], names[1], "refs/remotes/origin/trunk"]);
+    assert_eq!(base().unwrap(), "origin/trunk");
+
+    // Each name once, when the branch `origin/HEAD` names is HEAD's.
+    git(root, &["push", "-qf", "origin", "work:main"]);
+    git(root, &["branch", "-qf", "master", "work"]);
+    git(root, &[names[0], names[1], "refs/remotes/origin/main"]);
+    git(root, &["push", "-q", "origin", ":trunk"]);
+    git(root, &["push", "-q", "origin", "work:master"]);
+    assert_eq!(base().unwrap_err(), none.replace("origin/HEAD, ", ""));
+}

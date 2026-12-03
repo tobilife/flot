@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{bail, Context, Result};
 
@@ -16,19 +16,25 @@ use crate::engine::gate as run;
 
 use super::keys;
 
+mod out;
 mod verify;
 
+use out::outside;
 pub use verify::{verify, Checked};
 
 /// What to judge, by what, and where to write it.
 pub struct Request<'a> {
     /// The top of the work tree whose HEAD is judged.
     pub root: &'a Path,
-    /// The revision the change is judged since.
-    pub base: &'a str,
-    pub policy: &'a Path,
-    /// A directory outside the work tree, empty or not there yet.
-    pub out: &'a Path,
+    /// The revision the change is judged since; without it, the first of
+    /// the names [`crate::engine::git::Git::default_base`] tries.
+    pub base: Option<&'a str>,
+    /// The policy, outside the work tree; without it, the policy an empty
+    /// file is.
+    pub policy: Option<&'a Path>,
+    /// A directory outside the work tree, empty or not there yet; without
+    /// it, a new one under the user's state directory.
+    pub out: Option<&'a Path>,
     /// The key that signs the receipt, outside the work tree.
     pub key: Option<&'a Path>,
 }
@@ -39,42 +45,19 @@ pub struct Gated {
     pub path: PathBuf,
 }
 
-/// `path` resolved through each link of the part of it that is there.
-fn resolved(path: &Path) -> Result<PathBuf> {
-    let absolute =
-        std::path::absolute(path).with_context(|| format!("cannot resolve {}", path.display()))?;
-    let mut there = absolute.as_path();
-    let mut rest = Vec::new();
-    while !there.exists() {
-        let (Some(parent), Some(name)) = (there.parent(), there.file_name()) else {
-            break;
-        };
-        rest.push(name.to_owned());
-        there = parent;
-    }
-    let mut resolved = std::fs::canonicalize(there).unwrap_or_else(|_| there.to_path_buf());
-    resolved.extend(rest.iter().rev());
-    Ok(resolved)
-}
-
-/// Refused when `path` is inside `root`, where the work it judges could
-/// change it.
-pub(crate) fn outside(root: &Path, path: &Path, what: &str) -> Result<()> {
-    if resolved(path)?.starts_with(resolved(root)?) {
-        bail!(
-            "{what} {} is inside the work tree; the gate keeps it outside, where the work it judges cannot change it",
-            path.display()
-        );
-    }
-    Ok(())
-}
-
-/// The policy at `path`, and the digest of its bytes.
-pub(crate) fn policy(path: &Path) -> Result<(Policy, String)> {
-    let bytes = std::fs::read(path)
-        .with_context(|| format!("cannot read the policy {}", path.display()))?;
+/// The policy at `path`, or the one an empty file is, and the digest of
+/// its bytes.
+pub(crate) fn policy(path: Option<&Path>) -> Result<(Policy, String)> {
+    let bytes = match path {
+        Some(path) => std::fs::read(path)
+            .with_context(|| format!("cannot read the policy {}", path.display()))?,
+        None => Vec::new(),
+    };
     let text = std::str::from_utf8(&bytes).context("the policy is not UTF-8")?;
-    let policy = gate::parse_policy(text).with_context(|| format!("in {}", path.display()))?;
+    let policy = gate::parse_policy(text).with_context(|| match path {
+        Some(path) => format!("in {}", path.display()),
+        None => "in the policy an empty file is".to_string(),
+    })?;
     Ok((policy, digest::bytes(&bytes)))
 }
 
@@ -82,8 +65,12 @@ pub(crate) fn policy(path: &Path) -> Result<(Policy, String)> {
 pub fn gate(request: &Request) -> Result<Gated> {
     let started = Instant::now();
     let root = request.root;
-    outside(root, request.policy, "the policy")?;
-    outside(root, request.out, "the output directory")?;
+    if let Some(path) = request.policy {
+        outside(root, path, "the policy")?;
+    }
+    if let Some(path) = request.out {
+        outside(root, path, "the output directory")?;
+    }
     let (policy, policy_digest) = policy(request.policy)?;
     let key = match request.key {
         Some(path) => {
@@ -93,7 +80,28 @@ pub fn gate(request: &Request) -> Result<Gated> {
         None => None,
     };
     let change = run::change(root, request.base)?;
-    let out = request.out;
+    if !root.join("Cargo.toml").is_file() {
+        bail!("flot gate judges Rust for now: no Cargo.toml at the top of the work tree");
+    }
+    let out = match request.out {
+        Some(out) => out.to_path_buf(),
+        None => {
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |since| since.as_millis());
+            let top = std::fs::canonicalize(root)?;
+            let out = out::dir(
+                |name| std::env::var_os(name),
+                cfg!(windows),
+                &top,
+                &change.head,
+                now,
+            )?;
+            outside(root, &out, "the output directory")?;
+            out
+        }
+    };
+    let out = out.as_path();
     if out.exists() && std::fs::read_dir(out)?.next().is_some() {
         bail!(
             "{} is not empty; the gate writes into a directory of its own",
@@ -181,7 +189,7 @@ pub fn gate(request: &Request) -> Result<Gated> {
         tool: format!("flot {}", env!("CARGO_PKG_VERSION")),
         engine,
         base: Base {
-            rev: request.base.to_string(),
+            rev: change.rev,
             commit: change.base,
             merge_base: change.merge_base,
         },

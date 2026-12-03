@@ -24,44 +24,38 @@ mod defaults;
 #[cfg(unix)]
 mod schemata;
 
-/// A gate stopped while its tests run ends then, with an error and no
-/// receipt.
+/// A gate stopped while it runs ends then, with an error and no receipt.
+/// Each run of the tests takes 3 s, so the gate is still running when it
+/// is stopped, and one that does not stop still ends, failing this test
+/// rather than holding it or leaving its processes behind.
 #[test]
 fn a_gate_stopped_ends_with_an_error_and_writes_no_receipt() {
     let fixture = Fixture::new();
     fixture.edit("a + b", "a + b + 0 * slow()");
     fixture.write(
         "src/slow.rs",
-        "pub fn slow() -> u32 {\n    std::thread::sleep(std::time::Duration::from_secs(60));\n    0\n}\n",
+        "pub fn slow() -> u32 {\n    std::thread::sleep(std::time::Duration::from_secs(3));\n    0\n}\n",
     );
     fixture.edit("pub fn add", "mod slow;\nuse slow::slow;\n\npub fn add");
     fixture.commit("slow");
     let (policy, out) = (fixture.policy(""), fixture.outside("out"));
-    let cache = fixture.outside("cache");
     let stop = crate::engine::exec::StopSignal::default();
-    let (done, gated) = std::sync::mpsc::channel();
-    // Not joined: a gate that does not stop must fail this test, not hold it.
-    std::thread::spawn({
-        let (stop, out) = (stop.clone(), out.clone());
-        move || {
-            let gated = gate(&Request {
-                root: fixture.root(),
-                base: Some("main"),
-                policy: Some(&policy),
-                out: Some(&out),
-                key: None,
-                cache: Some(&cache),
-                stop: &stop,
-            });
-            let _ = done.send(gated.map(|_| ()));
-        }
+    let gated = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            stop.stop();
+        });
+        gate(&Request {
+            root: fixture.root(),
+            base: Some("main"),
+            policy: Some(&policy),
+            out: Some(&out),
+            key: None,
+            cache: Some(&fixture.outside("cache")),
+            stop: &stop,
+        })
     });
-    std::thread::sleep(std::time::Duration::from_secs(3));
-    stop.stop();
-    let gated = gated
-        .recv_timeout(std::time::Duration::from_secs(30))
-        .expect("the gate stops when it is told to");
-    let error = format!("{:#}", gated.expect_err("a gate stopped judges nothing"));
+    let error = format!("{:#}", gated.err().expect("a gate stopped judges nothing"));
     assert!(error.contains("the gate was stopped"), "{error}");
     assert!(!out.join("receipt.json").exists());
 }

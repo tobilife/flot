@@ -215,8 +215,8 @@ plugin.json `version`, CHANGELOG `## Unreleased`→버전, README 3개의 최신
 ```
 M1  P1a 한 줄 실행 (기본 base/policy/out)                 ── 의존 없음  [완료, PR #80 머지 2026-12-04]
 M2  P1b 게이트 Action + PR 코멘트/주석                       ── M1  [완료, PR #82 + #83 머지 2026-12-04]
-M3  P2  MCP flot_gate + 플러그인 skill                      ── M1  [PR #85 + #86, 사람 머지 대기(tests/ 변경)]
-M4  P3a 엔진 추상화 + 영수증/정책 v2 (cargo-mutants만)       ── M1
+M3  P2  MCP flot_gate + 플러그인 skill                      ── M1  [완료, PR #85 + #86 main에 넣음 2026-12-04]
+M4  P3a 엔진 추상화 + 영수증/정책 v2 (cargo-mutants만)       ── M1  [진행 중: 정책 v2 PR]
 M5  P5  동등 뮤턴트 허용 목록                               ── M4 (Mutant.code 필요)
 M6  P4a 예산 안 부분 판정 + P4b shard/merge                  ── M4
 M7  P3b Stryker 엔진(TS/JS) + 스크래치 체크아웃              ── M4, M6
@@ -1178,6 +1178,10 @@ steps:
 | D11 | Kotlin: PIT 또는 자체 엔진 | M11 첫 PR에서 확인 뒤 결정 | 판정 품질 |
 | D12 | 마크업, 스타일, SQL, IaC의 기본 분류(§6.4.6) | `other`. 엄격 모드는 정책으로 | UNPROVEN 빈도 |
 | 결정됨 | 자체 엔진 언어 순서 | Python → Go (2026-11-29) | — |
+| 결정됨 | D5 | 영수증은 M4에서 v2로 한 번 올리고, M5·M6의 필드는 그 마일스톤에서 v2에 더한다. 0.4.0 릴리스 전이므로 v2를 읽는 쪽이 아직 없다 (2026-12-04, 사용자가 에이전트에 위임) | — |
+| 결정됨 | D2 | `--worktree`는 M6 뒤로 미룬다. 커밋 안 된 diff를 판정하려면 인덱스 복사와 intent-to-add가 필요하고 영수증도 없다. M3 skill은 "먼저 커밋, fixup 커밋도 됨"으로 충분하다 (2026-12-04, 위임) | — |
+| 결정됨 | Tester trait | 구현이 하나뿐인 M4에서는 만들지 않고 M7(Stryker)에서 두 번째 구현과 함께 만든다. 스키마타 빠른 길은 cargo-mutants의 span/함수 정보에 기대어 엔진 중립 모양에 맞지 않는다. M4는 정책 v2 → 언어 감지(테스터 없는 언어 파일은 이름과 함께 UNPROVEN) → 영수증 v2 순서의 PR 셋 (2026-12-04, 위임) | — |
+| 결정됨 | 매니페스트 감지 | 두 번째 언어가 생기는 M7로 미룬다 (2026-12-04, 위임) | — |
 
 ---
 

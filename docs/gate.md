@@ -133,23 +133,35 @@ and so is a file with `#[mutants::skip]`. The receipt holds the digest of
 the policy's bytes, and `flot gate verify` refuses a receipt judged by
 another.
 
+What holds for every language is at the top of the file; what holds for
+Rust is in its `[rust]` table:
+
+```toml
+budget_secs = 1800
+jobs = 3
+
+[rust]
+exclude_re = ["tests::"]
+test_args = ["--", "--test-threads=4"]
+```
+
 | Key | Default | What |
 |---|---|---|
-| `code` | `["**/*.rs"]` | the files that are code |
 | `review` | `build.rs`, `**/build.rs`, `.cargo/**`, `**/.cargo/**`, `rust-toolchain`, `rust-toolchain.toml` | files a change to which is unproven |
-| `exclude` | `[]` | code files left unjudged, as `--exclude` |
-| `exclude_re` | `[]` | mutants left untested, as `--exclude-re`: where a person accepts one no test can tell apart |
-| `all_features` | `true` | build with every feature |
-| `features` | `[]` | the features to build with, with `all_features = false` |
-| `cap_lints` | `true` | let a mutant that only warns build, as `--cap-lints=true` |
-| `timeout_secs` | five times the unmutated tests, at least 20 | the seconds each mutant's tests may take |
-| `build_timeout_secs` | none | the seconds each mutant may take to build |
+| `exclude` | `[]` | code files left unjudged (to cargo-mutants, `--exclude`) |
 | `jobs` | one a core, as many as fit in memory, at most 8 | mutants tested at once, never more than 8 |
 | `memory_mb` | 3072 | the MiB each process may hold, on Linux |
 | `allow_timeouts` | `false` | whether a mutant whose tests timed out or ran out of memory may stand |
 | `budget_secs` | 3600 | the seconds the whole gate may take; past it, `ERROR` |
-| `test_args` | `[]` | passed on to `cargo test` after `--`, as `["--", "--test-threads=4"]` |
-| `schemata` | `true` | find the mutants a test catches first on [schemata](#schemata), leaving the rest to cargo-mutants |
+| `rust.code` | `["**/*.rs"]` | the files that are Rust code |
+| `rust.exclude_re` | `[]` | mutants left untested, as `--exclude-re`: where a person accepts one no test can tell apart |
+| `rust.all_features` | `true` | build with every feature |
+| `rust.features` | `[]` | the features to build with, with `all_features = false` |
+| `rust.cap_lints` | `true` | let a mutant that only warns build, as `--cap-lints=true` |
+| `rust.timeout_secs` | five times the unmutated tests, at least 20 | the seconds each mutant's tests may take |
+| `rust.build_timeout_secs` | none | the seconds each mutant may take to build |
+| `rust.test_args` | `[]` | passed on to `cargo test` after `--`, as `["--", "--test-threads=4"]` |
+| `rust.schemata` | `true` | find the mutants a test catches first on [schemata](#schemata), leaving the rest to cargo-mutants |
 
 An empty file is a policy of the defaults, and so is no `--policy`: the
 receipt then holds the digest of no bytes, the same as an empty file's. A key the gate does not know is
@@ -226,7 +238,7 @@ tested: a change with none is judged without building one. Measured once,
 on flot's own commit `2e9c281` since `73c686d` (18 files, 458 lines added,
 19 deleted; 183 added lines left once what was only moved or of tests was
 left out), held to 4 cores of an Intel Core Ultra 7 265K under WSL2, with
-`jobs = 3`, `exclude_re = ["tests::"]` and `test_args = ["--",
+`jobs = 3`, and in `[rust]` `exclude_re = ["tests::"]` and `test_args = ["--",
 "--test-threads=4"]`: 39 mutants, 32 caught and 7 unviable, `PASS`, in
 2 min 57 s wall clock (the receipt's `duration_ms` 168771), the unmutated
 build and tests taking 14 s and 15 s of it.
@@ -257,7 +269,7 @@ so, not for want of memory. Every other mutant goes to cargo-mutants, which
 tests it as it always did: one no test reached, or none of those caught; one
 in a function the schemata cannot hold, such as a `const fn`, or whose arm
 does not build (the gate puts back what the compiler refuses and builds
-again); and every mutant, when `test_args` passes cargo anything before
+again); and every mutant, when `rust.test_args` passes cargo anything before
 `--`, or the tests fail unmutated on the schemata. What each step took, and
 a failure of the schemata, which is not an `ERROR`, are written to
 `schemata.log` in the output. The receipt's
@@ -326,8 +338,8 @@ and policy, signed, that `flot gate verify` checks against the repository.
 - A mutant can be equivalent: a change no test could tell apart, as `>=`
   for `>` in a `larger(a, b)` that returns `a` or `b`, the same value when
   they are equal. It fails the gate
-  until a person excludes it in the policy with `exclude_re`.
+  until a person excludes it in the policy with `rust.exclude_re`.
 - Code for another platform than the one the gate runs on is not built
   there, so no test catches its mutants, as with a feature not built.
-- It judges Rust only; another language's files named in `code` are
+- It judges Rust only; another language's files named in `rust.code` are
   unproven.

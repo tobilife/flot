@@ -223,9 +223,9 @@ pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
     for name in run.only {
         args.extend(["--re".into(), exactly(name)]);
     }
-    if !run.policy.test_args.is_empty() {
+    if !run.policy.rust.test_args.is_empty() {
         args.push("--".into());
-        args.extend(run.policy.test_args.iter().cloned());
+        args.extend(run.policy.rust.test_args.iter().cloned());
     }
     let log = run.out.join("cargo-mutants.log");
     let script = format!(

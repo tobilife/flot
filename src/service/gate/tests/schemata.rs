@@ -195,7 +195,7 @@ fn a_policy_naming_the_test_threads_runs_the_mutants_with_them_and_an_arm_that_d
         "fn main() {\n    assert_eq!(std::env::args().count(), 1);\n}\n",
     );
     fixture.commit("triple, plain and a program");
-    let policy = fixture.policy(r#"test_args = ["--", "--test-threads=1"]"#);
+    let policy = fixture.policy("[rust]\ntest_args = [\"--\", \"--test-threads=1\"]");
     let gated = fixture.gate(&policy, None).unwrap();
     let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
     assert!(

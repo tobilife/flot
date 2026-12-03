@@ -112,7 +112,7 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
     // Every mutant caught on the schemata: cargo-mutants tests none.
     let tested = passed.path.with_file_name("mutants.out").exists();
     assert_eq!(tested, !cfg!(unix));
-    let plain = fixture.policy("schemata = false");
+    let plain = fixture.policy("[rust]\nschemata = false");
     let plain = fixture.gate(&plain, None).unwrap().envelope.receipt;
     assert_eq!((plain.verdict, plain.mutants.len()), (Verdict::Pass, 3));
     assert!(!plain.engine.contains("schemata"), "{}", plain.engine);
@@ -122,7 +122,7 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
     );
 
     // The tests the policy runs are the ones that judge it.
-    let skipping = fixture.policy("test_args = [\"--\", \"--skip\", \"an_adult_is_one\"]");
+    let skipping = fixture.policy("[rust]\ntest_args = [\"--\", \"--skip\", \"an_adult_is_one\"]");
     let skipped = fixture.gate(&skipping, None).unwrap().envelope.receipt;
     assert_eq!(skipped.verdict, Verdict::Fail, "{skipped:#?}");
     assert_eq!(skipped.reasons, ["3 of 3 mutants no test catches"]);
@@ -217,7 +217,7 @@ pub fn count_to(n: u64) -> u64 {
     fixture.commit("count_to");
     // `i *= 1` leaves `i` at 0, and the loop never ends.
     let strict = fixture
-        .gate(&fixture.policy("timeout_secs = 3"), None)
+        .gate(&fixture.policy("[rust]\ntimeout_secs = 3"), None)
         .unwrap();
     let receipt = &strict.envelope.receipt;
     assert_eq!(receipt.verdict, Verdict::Fail, "{receipt:#?}");
@@ -231,7 +231,7 @@ pub fn count_to(n: u64) -> u64 {
         receipt.reasons
     );
 
-    let allowing = fixture.policy("timeout_secs = 3\nallow_timeouts = true");
+    let allowing = fixture.policy("allow_timeouts = true\n[rust]\ntimeout_secs = 3");
     let allowed = fixture.gate(&allowing, None).unwrap();
     assert_eq!(
         allowed.envelope.receipt.verdict,

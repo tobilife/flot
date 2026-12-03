@@ -30,7 +30,7 @@ pub(super) struct Testing<'a> {
 /// What testing each mutant came to, and how many the schemata caught.
 pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
     let left = || testing.deadline.saturating_duration_since(Instant::now());
-    let caught = match (&testing.cache, testing.policy.schemata) {
+    let caught = match (&testing.cache, testing.policy.rust.schemata) {
         (Ok(cache), true) if !testing.listed.is_empty() => {
             let fast = run::Fast {
                 policy: testing.policy,

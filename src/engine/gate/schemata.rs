@@ -95,7 +95,12 @@ pub fn caught(
     mutants: &[CargoMutant],
     notes: &mut Vec<String>,
 ) -> Result<BTreeSet<usize>> {
-    let to_cargo = fast.policy.test_args.first().is_some_and(|arg| arg != "--");
+    let to_cargo = fast
+        .policy
+        .rust
+        .test_args
+        .first()
+        .is_some_and(|arg| arg != "--");
     let (files, left) = schemata::plan(mutants);
     if !cfg!(unix) || to_cargo || files.is_empty() {
         notes.push(
@@ -197,5 +202,5 @@ fn command(program: &Path, args: &[String]) -> String {
 
 /// What the policy passes to the tests themselves, after `--`.
 fn test_args(policy: &Policy) -> Vec<String> {
-    policy.test_args.iter().skip(1).cloned().collect()
+    policy.rust.test_args.iter().skip(1).cloned().collect()
 }

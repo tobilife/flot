@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+The gate's policy keeps what holds for every language at its top (`review`,
+`exclude`, `jobs`, `memory_mb`, `allow_timeouts`, `budget_secs`) and what
+holds for Rust in a `[rust]` table: `code`, `exclude_re`, `all_features`,
+`features`, `cap_lints`, `timeout_secs`, `build_timeout_secs`, `test_args`
+and `schemata`. A policy that sets one of those at the top is refused as a
+key the gate does not know; move it under `[rust]`. An empty policy is the
+same as before.
+
 `flot gate` runs with no flags. Without `--base` it judges HEAD since the
 first of the branch `origin/HEAD` names, `origin/main`, `origin/master`,
 `main` and `master` that is not HEAD's commit, and names it in the receipt;
@@ -21,7 +29,7 @@ by cargo-mutants as before, so the schemata only ever say a test caught one.
 The build is kept between runs under `$XDG_CACHE_HOME/flot/gate`. On flot's
 own `2e9c281..d59a947`, 199 mutants, 4 cores: 1089 s without, 340 s with a
 cache from an earlier run, the same results. `schemata = false` in the
-policy turns it off; `schemata.log` in the output says what each step took.
+policy's `[rust]` turns it off; `schemata.log` in the output says what each step took.
 
 `flot gate report RECEIPT --markdown` prints a receipt as a pull request
 comment, and `--annotations` as GitHub workflow commands that mark the line

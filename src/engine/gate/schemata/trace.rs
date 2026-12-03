@@ -144,7 +144,7 @@ fn catches(
     args: &[String],
     mutant: u32,
 ) -> bool {
-    let timeout = timeout(fast.policy.timeout_secs, reached.took[at]);
+    let timeout = timeout(fast.policy.rust.timeout_secs, reached.took[at]);
     let mut env = env(binary);
     env.insert(MUTANT.into(), mutant.to_string());
     let stop = fast.stop.part();

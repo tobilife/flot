@@ -58,7 +58,7 @@ pub fn scope(
             scope.unproven.push(unproven(
                 "the policy names it for review: it changes what is built or how, which no mutant shows the tests catch",
             ));
-        } else if !Policy::matches(&policy.code, &path) {
+        } else if !Policy::matches(&policy.rust.code, &path) {
             scope.other.push(path);
         } else if file.deleted {
             scope.deleted.push(path);

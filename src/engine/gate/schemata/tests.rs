@@ -80,7 +80,7 @@ fn the_schemata_are_not_used_when_the_policy_passes_cargo_arguments_or_no_mutant
         .unwrap()
     };
     let tried = |test_args: &str, function: bool| {
-        let policy = parse_policy(&format!("test_args = {test_args}")).unwrap();
+        let policy = parse_policy(&format!("[rust]\ntest_args = {test_args}")).unwrap();
         let fast = Fast {
             policy: &policy,
             cache: &outside.path().join("cache"),

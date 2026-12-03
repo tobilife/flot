@@ -11,40 +11,48 @@ mod receipt;
 #[test]
 fn a_policy_left_empty_judges_rust_with_every_feature_and_reviews_build_files() {
     let policy = parse_policy("").unwrap();
-    assert_eq!(policy.code, ["**/*.rs"]);
+    assert_eq!(policy.rust.code, ["**/*.rs"]);
     assert!(Policy::matches(&policy.review, "build.rs"));
     assert!(Policy::matches(&policy.review, "crates/a/build.rs"));
     assert!(Policy::matches(&policy.review, ".cargo/mutants.toml"));
     assert!(Policy::matches(&policy.review, "rust-toolchain.toml"));
     assert!(!Policy::matches(&policy.review, "src/build.rs.txt"));
-    assert!(Policy::matches(&policy.code, "lib.rs"));
-    assert!(Policy::matches(&policy.code, "src/a/b.rs"));
+    assert!(Policy::matches(&policy.rust.code, "lib.rs"));
+    assert!(Policy::matches(&policy.rust.code, "src/a/b.rs"));
     // A `*` stays within one directory.
     assert!(!Policy::matches(&["src/*.rs".into()], "src/a/b.rs"));
     assert_eq!(policy.budget_secs, BUDGET_SECS);
+    assert!(policy.rust.schemata);
     assert_eq!(
         policy.args(),
         ["--no-config", "--all-features", "--cap-lints=true"]
     );
+    // A `[rust]` table that names some keys keeps the rest as they are.
+    let some = parse_policy("[rust]\ntimeout_secs = 9").unwrap();
+    assert_eq!(some.rust.code, ["**/*.rs"]);
+    assert!(some.rust.all_features && some.rust.cap_lints && some.rust.schemata);
 }
 
 #[test]
-fn a_policy_says_how_cargo_mutants_runs() {
+fn a_policy_says_how_the_gate_and_cargo_mutants_run() {
     let policy = parse_policy(
         r#"
-code = ["src/**/*.rs"]
 exclude = ["src/gen/**"]
+jobs = 2
+memory_mb = 1024
+allow_timeouts = true
+budget_secs = 600
+
+[rust]
+code = ["src/**/*.rs"]
 exclude_re = ["tests::"]
 all_features = false
 features = ["a", "b"]
 cap_lints = false
 timeout_secs = 60
 build_timeout_secs = 120
-jobs = 2
-memory_mb = 1024
-allow_timeouts = true
-budget_secs = 600
 test_args = ["--", "--test-threads=4"]
+schemata = false
 "#,
     )
     .unwrap();
@@ -64,19 +72,29 @@ test_args = ["--", "--test-threads=4"]
             "120",
         ]
     );
-    assert!(!Policy::matches(&policy.code, "build.rs"));
+    assert!(!Policy::matches(&policy.rust.code, "build.rs"));
     assert!(policy.allow_timeouts);
     assert_eq!((policy.jobs, policy.memory_mb), (Some(2), Some(1024)));
     assert_eq!(policy.budget_secs, 600);
+    assert_eq!(policy.rust.test_args, ["--", "--test-threads=4"]);
+    assert!(!policy.rust.schemata);
 }
 
 #[test]
 fn a_policy_that_cannot_be_held_is_refused() {
     for (text, said) in [
         ("skip = true", "not a gate policy"),
-        ("code = []", "`code` is empty"),
-        ("code = [\"[\"]", "`[` is not a glob"),
-        ("features = [\"a\"]", "`features` and `all_features`"),
+        // Rust's keys are in its table, not at the top.
+        ("schemata = false", "not a gate policy"),
+        ("[rust]\nskip = true", "not a gate policy"),
+        ("[rust]\ncode = []", "`rust.code` is empty"),
+        ("[rust]\ncode = [\"[\"]", "`[` is not a glob"),
+        ("review = [\"[\"]", "`[` is not a glob"),
+        ("exclude = [\"[\"]", "`[` is not a glob"),
+        (
+            "[rust]\nfeatures = [\"a\"]",
+            "`rust.features` and `rust.all_features`",
+        ),
         ("jobs = 0", "more than 0"),
         ("memory_mb = 0", "more than 0"),
         ("budget_secs = 0", "more than 0"),

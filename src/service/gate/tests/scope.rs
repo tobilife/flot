@@ -144,7 +144,7 @@ fn a_renamed_file_is_judged_at_its_new_path_and_code_behind_a_feature_is_built()
     }
     assert_eq!(scope.deleted, ["src/old.rs"]);
     // Without the feature, nothing builds `twice`, and its mutants live.
-    let (verdict, reasons, _) = judged(&fixture, "all_features = false");
+    let (verdict, reasons, _) = judged(&fixture, "[rust]\nall_features = false");
     assert_eq!(verdict, Verdict::Fail, "{reasons:?}");
 }
 

@@ -42,6 +42,7 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
                 policy: args.policy.as_deref(),
                 out: args.out.as_deref(),
                 key: args.key.as_deref(),
+                cache: None,
             };
             gate::gate(&request).map(|gated| {
                 if json {

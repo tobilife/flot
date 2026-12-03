@@ -15,3 +15,12 @@ fn the_mutants_build_without_debug_info_unless_the_environment_says_how() {
     assert_eq!(one_set, BTreeMap::from([zero("CARGO_PROFILE_DEV_DEBUG")]));
     assert!(environment(|_| true).is_empty());
 }
+
+#[test]
+fn a_mutant_is_named_to_cargo_mutants_by_a_pattern_that_matches_it_alone() {
+    let name = "src/a.rs:1:6: replace a.b() -> [u8; 2] with {x} | ^$*+?#&-~\\";
+    assert_eq!(
+        exactly(name),
+        "^src/a\\.rs:1:6: replace a\\.b\\(\\) \\-> \\[u8; 2\\] with \\{x\\} \\| \\^\\$\\*\\+\\?\\#\\&\\-\\~\\\\$"
+    );
+}

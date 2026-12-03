@@ -143,6 +143,7 @@ another.
 | `allow_timeouts` | `false` | whether a mutant whose tests timed out or ran out of memory may stand |
 | `budget_secs` | 3600 | the seconds the whole gate may take; past it, `ERROR` |
 | `test_args` | `[]` | passed on to `cargo test` after `--`, as `["--", "--test-threads=4"]` |
+| `schemata` | `true` | find the mutants a test catches first on [schemata](#schemata), leaving the rest to cargo-mutants |
 
 An empty file is a policy of the defaults, and so is no `--policy`: the
 receipt then holds the digest of no bytes, the same as an empty file's. A key the gate does not know is
@@ -224,6 +225,43 @@ left out), held to 4 cores of an Intel Core Ultra 7 265K under WSL2, with
 2 min 57 s wall clock (the receipt's `duration_ms` 168771), the unmutated
 build and tests taking 14 s and 15 s of it.
 
+The [schemata](#schemata), measured once on the same machine and limits, on
+flot's `d59a947` since `2e9c281` (cargo-mutants listed 199 mutants), with
+`jobs = 3` and `exclude_re = ["tests::"]`: with `schemata = false`,
+1089 s wall clock (`duration_ms` 1055173); with the schemata and their cache
+already built by a run before, 340 s (`duration_ms` 331951), the schemata
+catching 171 and cargo-mutants testing the 28 left (27 that did not build,
+one in no function). The run that built the cache from nothing took 756 s.
+Both receipts list the same 199 mutants with the same results.
+
+## Schemata
+
+Before cargo-mutants, on Unix, the gate builds every mutant of the change at
+once, as mutant schemata (Untch, Offutt and Harrold, ISSTA 1993): each
+function with mutants becomes a `match` on the mutant a process runs, read
+from `FLOT_SCHEMATA_MUTANT`, an arm for each and the body as it was for any
+other. The code is put back as it was before any test runs, so a test that reads
+it reads it as committed. The tests run once unmutated, noting which test
+reached which function, then each mutant runs on the tests that reached its function, the
+whole test binary when a thread or process no test is named for reached it,
+and stops at the first test libtest says failed.
+
+This only ever says a test caught a mutant: a test failed, in time, saying
+so, not for want of memory. Every other mutant goes to cargo-mutants, which
+tests it as it always did: one no test reached, or none of those caught; one
+in a function the schemata cannot hold, such as a `const fn`, or whose arm
+does not build (the gate puts back what the compiler refuses and builds
+again); and every mutant, when `test_args` passes cargo anything before
+`--`, or the tests fail unmutated on the schemata. What each step took, and
+a failure of the schemata, which is not an `ERROR`, are written to
+`schemata.log` in the output. The receipt's
+`engine` ends `, flot schemata` when they caught any.
+
+The copy they are built in and its build directory are kept between runs,
+under `$XDG_CACHE_HOME/flot/gate/<work tree's digest, 12>` (`~/.cache`;
+`%LOCALAPPDATA%\flot\cache\gate` on Windows, where they are not used yet),
+so a run rebuilds only what changed since the last.
+
 ## For agents
 
 Paste this into an orchestrator's prompt for the agent whose work is gated:
@@ -250,9 +288,9 @@ passes only if a test fails on every change.
 
 ## cargo-mutants
 
-The mutants and their testing are cargo-mutants': it makes them, builds
-each in a copy of the tree, runs the tests and records each outcome; the
-gate reads its `outcomes.json`. What flot adds is around it: the policy is
+The mutants are cargo-mutants': it lists them, and builds and tests each
+the schemata did not show caught, in a copy of the tree, recording each
+outcome; the gate reads its `outcomes.json`. What flot adds is around it: the policy is
 the orchestrator's, not the repository's, with cargo-mutants' own config
 and variables kept out; a verdict of four, where no mutant, none that built,
 a changed build file and a deletion are `UNPROVEN` instead of a pass with

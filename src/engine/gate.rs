@@ -181,6 +181,21 @@ pub struct Run<'a> {
     /// The bytes each process may hold, on Linux.
     pub memory: u64,
     pub timeout: Duration,
+    /// The names of the mutants to test; all, when empty.
+    pub only: &'a [String],
+}
+
+/// `name` as a regular expression that matches it alone.
+fn exactly(name: &str) -> String {
+    let mut pattern = String::from("^");
+    for c in name.chars() {
+        if "\\.+*?()|[]{}^$#&-~".contains(c) {
+            pattern.push('\\');
+        }
+        pattern.push(c);
+    }
+    pattern.push('$');
+    pattern
 }
 
 /// What testing each mutant came to.
@@ -194,6 +209,9 @@ pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
         "--output".into(),
         run.out.to_string_lossy().into_owned(),
     ]);
+    for name in run.only {
+        args.extend(["--re".into(), exactly(name)]);
+    }
     if !run.policy.test_args.is_empty() {
         args.push("--".into());
         args.extend(run.policy.test_args.iter().cloned());
@@ -241,6 +259,10 @@ pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
     };
     mutants::outcomes(value, &planned, &read_log)
 }
+
+mod schemata;
+
+pub use schemata::{caught, Fast};
 
 #[cfg(test)]
 mod tests;

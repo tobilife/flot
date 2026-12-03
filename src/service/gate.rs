@@ -17,6 +17,7 @@ use crate::engine::gate as run;
 use super::keys;
 
 mod out;
+mod tested;
 mod verify;
 
 use out::outside;
@@ -37,6 +38,9 @@ pub struct Request<'a> {
     pub out: Option<&'a Path>,
     /// The key that signs the receipt, outside the work tree.
     pub key: Option<&'a Path>,
+    /// The gate's cache for the work tree, kept between runs; without it,
+    /// one under the user's cache directory.
+    pub cache: Option<&'a Path>,
 }
 
 /// The receipt the gate wrote, and where.
@@ -146,19 +150,23 @@ pub fn gate(request: &Request) -> Result<Gated> {
         .min(capacity::MOST_JOBS)
         .min(listed.len())
         .max(1);
-    let outcomes = if listed.is_empty() {
-        Vec::new()
-    } else {
-        let tested = run::Run {
-            policy: &policy,
-            changes: &changes_path,
-            out,
-            jobs,
-            memory,
-            timeout: left(),
-        };
-        run::test(root, &tested)?
+    let cache = match request.cache {
+        Some(cache) => Ok(cache.to_path_buf()),
+        None => std::fs::canonicalize(root)
+            .map_err(anyhow::Error::from)
+            .and_then(|top| out::cache(|name| std::env::var_os(name), cfg!(windows), &top)),
     };
+    let (outcomes, fast) = tested::tested(&tested::Testing {
+        root,
+        policy: &policy,
+        listed: &listed,
+        changes: &changes_path,
+        out,
+        jobs,
+        memory,
+        cache,
+        deadline: started + budget,
+    })?;
     let mut found: Vec<Mutant> = outcomes
         .into_iter()
         .map(|outcome| {
@@ -187,7 +195,10 @@ pub fn gate(request: &Request) -> Result<Gated> {
     let receipt = Receipt {
         schema: SCHEMA.into(),
         tool: format!("flot {}", env!("CARGO_PKG_VERSION")),
-        engine,
+        engine: match fast {
+            0 => engine,
+            _ => format!("{engine}, flot schemata"),
+        },
         base: Base {
             rev: change.rev,
             commit: change.base,

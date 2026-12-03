@@ -1,0 +1,98 @@
+//! Testing the mutants listed: each a test catches found first on the
+//! schemata, the rest by cargo-mutants as they always were.
+
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use anyhow::{bail, Result};
+
+use crate::core::gate::Policy;
+use crate::core::mutants::{Outcome, Tested};
+use crate::engine::gate as run;
+
+/// What to test, and how.
+pub(super) struct Testing<'a> {
+    pub(super) root: &'a Path,
+    pub(super) policy: &'a Policy,
+    pub(super) listed: &'a [run::Listed],
+    pub(super) changes: &'a Path,
+    pub(super) out: &'a Path,
+    pub(super) jobs: usize,
+    pub(super) memory: u64,
+    /// The gate's cache for the work tree, when there is one.
+    pub(super) cache: Result<PathBuf>,
+    /// When the gate's budget runs out.
+    pub(super) deadline: Instant,
+}
+
+/// What testing each mutant came to, and how many the schemata caught.
+pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
+    let left = || testing.deadline.saturating_duration_since(Instant::now());
+    let caught = match (&testing.cache, testing.policy.schemata) {
+        (Ok(cache), true) if !testing.listed.is_empty() => {
+            let fast = run::Fast {
+                policy: testing.policy,
+                cache,
+                jobs: testing.jobs,
+                memory: testing.memory,
+                timeout: left(),
+            };
+            let mutants: Vec<_> = testing.listed.iter().map(|l| l.mutant.clone()).collect();
+            let mut notes = Vec::new();
+            let caught = run::caught(testing.root, &fast, &mutants, &mut notes);
+            // Not an error of the gate's: cargo-mutants tests what is left.
+            if let Err(error) = &caught {
+                notes.push(format!("failed: {error:#}"));
+            }
+            let log = testing.out.join("schemata.log");
+            let _ = std::fs::write(log, notes.join("\n") + "\n");
+            caught.unwrap_or_default()
+        }
+        _ => Default::default(),
+    };
+    let mut outcomes: Vec<Outcome> = caught
+        .iter()
+        .map(|&index| Outcome {
+            mutant: testing.listed[index].mutant.clone(),
+            tested: Tested::Caught,
+            diff_path: None,
+        })
+        .collect();
+    let rest: Vec<String> = testing
+        .listed
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !caught.contains(index))
+        .map(|(_, listed)| listed.mutant.name.clone())
+        .collect();
+    if !rest.is_empty() {
+        let only = if caught.is_empty() {
+            &[][..]
+        } else {
+            &rest[..]
+        };
+        let tested = run::Run {
+            policy: testing.policy,
+            changes: testing.changes,
+            out: testing.out,
+            jobs: testing.jobs.min(rest.len()),
+            memory: testing.memory,
+            timeout: left(),
+            only,
+        };
+        // cargo-mutants' `--re` does not leave out every kind of mutant:
+        // one it tests again stays as the schemata found it.
+        let again: Vec<Outcome> = run::test(testing.root, &tested)?
+            .into_iter()
+            .filter(|outcome| rest.contains(&outcome.mutant.name))
+            .collect();
+        if let Some(lost) = rest
+            .iter()
+            .find(|name| !again.iter().any(|outcome| outcome.mutant.name == **name))
+        {
+            bail!("cargo-mutants did not test {lost}");
+        }
+        outcomes.extend(again);
+    }
+    Ok((outcomes, caught.len()))
+}

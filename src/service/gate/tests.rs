@@ -20,6 +20,10 @@ mod scope;
 /// The base, the policy and the output directory, unnamed.
 mod defaults;
 
+/// What the schemata catch, and what they leave to cargo-mutants.
+#[cfg(unix)]
+mod schemata;
+
 /// The crate before the change: one function and its test.
 const BASE: &str = "pub fn add(a: u32, b: u32) -> u32 {
     a + b
@@ -133,6 +137,7 @@ impl Fixture {
             policy: Some(policy),
             out: Some(&out),
             key,
+            cache: Some(&self.outside.path().join("cache")),
         })
     }
 }

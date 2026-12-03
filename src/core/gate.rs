@@ -6,6 +6,7 @@
 
 mod policy;
 mod receipt;
+pub mod schemata;
 mod scope;
 mod verdict;
 

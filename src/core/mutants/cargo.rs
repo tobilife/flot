@@ -42,12 +42,48 @@ pub struct CargoMutant {
     /// The mutated file, relative to where cargo-mutants ran.
     pub file: String,
     span: Location,
+    /// The package the file is in.
+    #[serde(default)]
+    pub package: Option<String>,
+    /// The function it is in, whole, its attributes and comments too.
+    #[serde(default)]
+    function: Option<Function>,
+    /// The code put in the place of its span.
+    #[serde(default)]
+    pub replacement: Option<String>,
+}
+
+/// The function a mutant is in.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+struct Function {
+    span: Location,
+}
+
+/// A place in a file: from a 1-based line and column to another, the end
+/// excluded; columns count characters.
+pub type Place = ((u32, u32), (u32, u32));
+
+fn place(location: &Location) -> Place {
+    (
+        (location.start.line, location.start.column),
+        (location.end.line, location.end.column),
+    )
 }
 
 impl CargoMutant {
     /// The line it starts on.
     pub fn line(&self) -> u32 {
         self.span.start.line
+    }
+
+    /// The code it replaces.
+    pub fn place(&self) -> Place {
+        place(&self.span)
+    }
+
+    /// The function it is in, when it is in one.
+    pub fn function(&self) -> Option<Place> {
+        self.function.as_ref().map(|function| place(&function.span))
     }
 
     /// What it does: its description without its place.

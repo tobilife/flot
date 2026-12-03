@@ -60,6 +60,10 @@ pub struct Policy {
     /// What cargo-mutants passes on to `cargo test`, after `--`.
     #[serde(default)]
     pub test_args: Vec<String>,
+    /// Build every mutant at once, as schemata, and test each on the tests
+    /// that reach it first, leaving to cargo-mutants each no test caught so.
+    #[serde(default = "yes")]
+    pub schemata: bool,
 }
 
 fn code() -> Vec<String> {

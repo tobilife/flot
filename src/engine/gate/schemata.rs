@@ -1,0 +1,202 @@
+//! The mutants a test catches, found fast: every mutant of the change
+//! built once, as schemata, in a copy of the work tree kept between runs,
+//! and each run on the tests that reached its function. A mutant this
+//! finds no test catches, or cannot build or run so, is left to
+//! cargo-mutants, which tests it as before: this only ever says a test
+//! caught one.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result};
+
+use crate::core::gate::schemata::{self, Function};
+use crate::core::gate::Policy;
+use crate::core::mutants::CargoMutant;
+use crate::engine::exec::{self, Limits, StopSignal};
+
+use super::{quoted, ITS_VARIABLES, PRINTED};
+
+mod trace;
+mod work;
+
+#[cfg(all(test, unix))]
+mod tests;
+
+/// The variable naming the mutant a process runs, by its number; none, or
+/// 0, runs the code as it is.
+pub(super) const MUTANT: &str = "FLOT_SCHEMATA_MUTANT";
+
+/// The variable naming a directory where each process notes, in a file
+/// named by its id, each function it reached once a thread: the function's
+/// number, a space, and the thread's name (a test's, in a test).
+pub(super) const TRACE: &str = "FLOT_SCHEMATA_TRACE";
+
+/// The function each file built with mutants gains: which mutant runs,
+/// noting, when asked, which thread reached which function.
+pub(super) const CHOOSE: &str = r#"
+#[doc(hidden)]
+#[allow(dead_code, unused, clippy::all)]
+fn __flot_schemata(function: u32) -> u32 {
+    static ACTIVE: ::std::sync::OnceLock<u32> = ::std::sync::OnceLock::new();
+    static TRACE: ::std::sync::OnceLock<Option<::std::path::PathBuf>> = ::std::sync::OnceLock::new();
+    ::std::thread_local! {
+        static SEEN: ::std::cell::RefCell<::std::collections::BTreeSet<u32>> =
+            ::std::cell::RefCell::new(::std::collections::BTreeSet::new());
+    }
+    let trace = TRACE.get_or_init(|| ::std::env::var_os("FLOT_SCHEMATA_TRACE").map(::std::path::PathBuf::from));
+    if let Some(dir) = trace {
+        if SEEN.try_with(|seen| seen.borrow_mut().insert(function)).unwrap_or(false) {
+            let thread = ::std::thread::current();
+            let line = format!("{} {}\n", function, thread.name().unwrap_or(""));
+            let path = dir.join(::std::process::id().to_string());
+            if let Ok(mut file) = ::std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                let _ = ::std::io::Write::write_all(&mut file, line.as_bytes());
+            }
+        }
+    }
+    *ACTIVE.get_or_init(|| {
+        ::std::env::var("FLOT_SCHEMATA_MUTANT").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+    })
+}
+"#;
+
+/// How the schemata are built and run.
+pub struct Fast<'a> {
+    pub policy: &'a Policy,
+    /// A directory of the gate's own for this work tree, kept between
+    /// runs, so each builds on the last.
+    pub cache: &'a Path,
+    /// Mutants run at once.
+    pub jobs: usize,
+    /// The bytes each process may hold, on Linux.
+    pub memory: u64,
+    pub timeout: Duration,
+}
+
+/// A test binary cargo built.
+struct Binary {
+    package: String,
+    path: PathBuf,
+    /// Where cargo runs it: its package's directory.
+    dir: PathBuf,
+}
+
+/// The indexes of `mutants`, as cargo-mutants listed them in the work tree
+/// at `root`, that a test caught, and what each step took, for `notes`.
+/// Only on Unix, and only when the policy passes nothing to cargo itself,
+/// which the tests run here would not see.
+pub fn caught(
+    root: &Path,
+    fast: &Fast,
+    mutants: &[CargoMutant],
+    notes: &mut Vec<String>,
+) -> Result<BTreeSet<usize>> {
+    let to_cargo = fast.policy.test_args.first().is_some_and(|arg| arg != "--");
+    let (files, left) = schemata::plan(mutants);
+    if !cfg!(unix) || to_cargo || files.is_empty() {
+        notes.push(
+            "not used: not on Unix, a policy passing cargo arguments, or no mutant in a function"
+                .into(),
+        );
+        return Ok(BTreeSet::new());
+    }
+    let started = Instant::now();
+    let mut note =
+        |what: String| notes.push(format!("{:>7.1}s  {what}", started.elapsed().as_secs_f64()));
+    note(format!(
+        "{} mutants, {} in no function the schemata hold",
+        mutants.len(),
+        left.len()
+    ));
+    std::fs::create_dir_all(fast.cache)
+        .with_context(|| format!("cannot create {}", fast.cache.display()))?;
+    let lock = File::create(fast.cache.join("lock"))?;
+    lock.lock().context("cannot lock the gate's cache")?;
+    let copy = fast.cache.join("work");
+    work::copy(root, &copy)?;
+    note("copied".into());
+    let built = work::build(root, &copy, fast, &files)?;
+    // The tests read the code as it is, not as built.
+    work::copy(root, &copy)?;
+    note(format!(
+        "built in {} tries, {} mutants left out, {} test binaries",
+        built.tries,
+        built.left.len(),
+        built.binaries.len()
+    ));
+    let functions: BTreeMap<u32, u32> = files
+        .values()
+        .flatten()
+        .flat_map(|f: &Function| f.arms.iter().map(|arm| (arm.mutant, f.id)))
+        .filter(|(mutant, _)| !built.left.contains(mutant))
+        .collect();
+    let reached = trace::baseline(fast, &built.binaries)?;
+    note("ran the tests unmutated".into());
+    let (caught, each) = trace::run_mutants(fast, &built.binaries, &reached, mutants, &functions);
+    note(format!(
+        "ran {} mutants, {} caught",
+        functions.len(),
+        caught.len()
+    ));
+    notes.extend(each);
+    Ok(caught)
+}
+
+/// What a command run in `dir` with `env` came to, refused when it could
+/// not be run.
+fn run(
+    script: &str,
+    dir: &Path,
+    env: &BTreeMap<String, String>,
+    timeout: Duration,
+    memory: Option<u64>,
+) -> Result<exec::Outcome> {
+    watched(
+        script,
+        dir,
+        env,
+        (timeout, memory),
+        &StopSignal::default(),
+        None,
+    )
+}
+
+/// [`run`], told each line it prints, and stopped by `stop`.
+fn watched(
+    script: &str,
+    dir: &Path,
+    env: &BTreeMap<String, String>,
+    (timeout, memory): (Duration, Option<u64>),
+    stop: &StopSignal,
+    lines: Option<&exec::Lines>,
+) -> Result<exec::Outcome> {
+    let limits = Limits {
+        timeout,
+        max_output_bytes: PRINTED,
+        memory,
+    };
+    exec::run_confined(
+        &format!("{ITS_VARIABLES}\n{script}"),
+        dir,
+        env,
+        limits,
+        stop,
+        None,
+        lines,
+    )
+}
+
+/// `program` and `args` as `sh` runs them.
+fn command(program: &Path, args: &[String]) -> String {
+    let mut words = vec![quoted(&program.to_string_lossy())];
+    words.extend(args.iter().map(|arg| quoted(arg)));
+    words.join(" ")
+}
+
+/// What the policy passes to the tests themselves, after `--`.
+fn test_args(policy: &Policy) -> Vec<String> {
+    policy.test_args.iter().skip(1).cloned().collect()
+}

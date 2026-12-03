@@ -21,6 +21,7 @@ fn unnamed_the_base_is_one_git_has_and_the_policy_is_an_empty_file() {
         policy: None,
         out: Some(&out),
         key: None,
+        cache: None,
     })
     .unwrap();
     let receipt = &gated.envelope.receipt;
@@ -131,5 +132,37 @@ fn a_state_directory_inside_the_work_tree_is_refused() {
     assert!(
         error.to_string().contains("is inside the work tree"),
         "{error}"
+    );
+}
+
+#[test]
+fn the_cache_is_one_directory_a_work_tree_under_the_cache_directory() {
+    let top = absolute("top");
+    let (xdg, home, local) = (absolute("xdg"), absolute("home"), absolute("local"));
+    let all = [
+        ("XDG_CACHE_HOME", xdg.as_path()),
+        ("HOME", home.as_path()),
+        ("LOCALAPPDATA", local.as_path()),
+    ];
+    let repository = crate::core::digest::bytes(top.as_os_str().as_encoded_bytes());
+    let repository = &repository["sha256:".len()..][..12];
+    let cache = |set: &[(&str, &Path)], windows| out::cache(env(set), windows, &top);
+    let under = |dir: PathBuf| dir.join("gate").join(repository);
+    assert_eq!(cache(&all, false).unwrap(), under(xdg.join("flot")));
+    assert_eq!(
+        cache(&all[1..], false).unwrap(),
+        under(home.join(".cache").join("flot"))
+    );
+    assert_eq!(
+        cache(&all, true).unwrap(),
+        under(local.join("flot").join("cache"))
+    );
+    assert_eq!(
+        cache(&all[..1], true).unwrap_err().to_string(),
+        "LOCALAPPDATA is not set"
+    );
+    assert_ne!(
+        out::cache(env(&all), false, &absolute("other")).unwrap(),
+        cache(&all, false).unwrap()
     );
 }

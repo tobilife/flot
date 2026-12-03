@@ -13,6 +13,16 @@ to a new directory under `$XDG_STATE_HOME/flot/gate` (`~/.local/state`;
 tree with no `Cargo.toml` at its top is an `ERROR` saying the gate judges
 Rust for now, before cargo-mutants fails on it.
 
+The gate finds the mutants a test catches on mutant schemata first, on
+Unix: every mutant of the change built once, each a `match` arm chosen by
+`FLOT_SCHEMATA_MUTANT`, run on only the tests that reached its function
+unmutated and stopped at the first that fails. Every other mutant is tested
+by cargo-mutants as before, so the schemata only ever say a test caught one.
+The build is kept between runs under `$XDG_CACHE_HOME/flot/gate`. On flot's
+own `2e9c281..d59a947`, 199 mutants, 4 cores: 1089 s without, 340 s with a
+cache from an earlier run, the same results. `schemata = false` in the
+policy turns it off; `schemata.log` in the output says what each step took.
+
 ## 0.2.15
 
 `flot gate --base REV --policy PATH --out DIR` judges HEAD's change since a

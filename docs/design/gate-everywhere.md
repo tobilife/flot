@@ -215,7 +215,7 @@ plugin.json `version`, CHANGELOG `## Unreleased`→버전, README 3개의 최신
 ```
 M1  P1a 한 줄 실행 (기본 base/policy/out)                 ── 의존 없음  [완료, PR #80 머지 2026-12-04]
 M2  P1b 게이트 Action + PR 코멘트/주석                       ── M1  [완료, PR #82 + #83 머지 2026-12-04]
-M3  P2  MCP flot_gate + 플러그인 skill                      ── M1
+M3  P2  MCP flot_gate + 플러그인 skill                      ── M1  [PR #85 + #86, 사람 머지 대기(tests/ 변경)]
 M4  P3a 엔진 추상화 + 영수증/정책 v2 (cargo-mutants만)       ── M1
 M5  P5  동등 뮤턴트 허용 목록                               ── M4 (Mutant.code 필요)
 M6  P4a 예산 안 부분 판정 + P4b shard/merge                  ── M4
@@ -432,7 +432,18 @@ jobs:
 
 ### 5.1 MCP 도구 `flot_gate`
 
-- **지금 상태**: `serve_mcp(&Workspace)`라서 flow가 없으면 MCP 서버가 뜨지 않는다.
+**구현 기록 (PR #85, 2026-12-04)**: 아래 설계와 다른 점.
+- "flow가 없으면 서버가 뜨지 않는다"는 틀렸다. `Workspace::locate`는 `--file` 없이는 실패하지 않아
+  서버는 이미 떴고, flow 도구는 "cannot read flow file …"을 돌려준다. 바꾼 것 없음.
+- 게이트 도구는 서버 디렉터리를 담은 git 작업 트리의 최상위에서 돈다(`service::gate::top`).
+  인자의 경로도 그 최상위 기준이다.
+- `timeout_secs`는 빼었다(예산은 정책의 것). 진행 알림도 뺐다(`flot_run`도 보내지 않는다).
+- 응답에 `verdict`를 최상위에 더했다. `flot_gate_verify`(`receipt`, `policy?`, `trust?`)도 넣었다.
+- 취소: `Request.stop`이 cargo-mutants 목록/테스트, schemata 빌드/테스트까지 간다. schemata의
+  테스트 실행별 stop은 `StopSignal::part()`로 호출의 stop 아래에 둔다.
+- `tests/cli/mcp.rs`의 도구 수(11→13)를 고쳐야 해서 사람 머지 대상이다.
+
+- **(설계 당시) 지금 상태**: `serve_mcp(&Workspace)`라서 flow가 없으면 MCP 서버가 뜨지 않는다.
 - **계약 변경**: `flot mcp`는 flow가 없어도 뜬다.
   - flow 도구들은 flow가 없으면 도구 오류 "no flot.toml at or above <dir>"를 돌려준다.
   - `flot_gate`와 `flot_gate_verify`는 flow 없이 항상 동작한다.
@@ -476,6 +487,11 @@ jobs:
 
 ### 5.3 Claude Code 플러그인 skill
 
+**구현 기록 (PR #86, 2026-12-04)**: skill `flot-gate`를 넣었다. D2가 정해지지 않아 "커밋한 뒤 돌린다
+(fixup 커밋 가능)"로 썼다. skill이 부르는 도구가 서버에 있는지는 `tests/cli/mcp.rs`가 모든 skill에 대해
+검사한다(`unit` 단계 inputs가 `skills/flot/SKILL.md`만 담고 `flot.toml`은 고치지 않으므로 `cli` 단계 쪽).
+남은 것: guard 규칙(낮은 우선순위), Codex/Cursor 설정 예시(`[확인 필요]` 그대로).
+
 - 새 파일 `plugins/claude-code/skills/flot-gate/SKILL.md`. 지금 `skills/flot/SKILL.md`는 flow 전용이다.
 - 내용(`docs/gate.md`의 "For agents" 절을 기반으로):
   1. 코드를 바꾸고 테스트를 추가했다고 말하기 전에 `flot_gate`를 부른다.
@@ -496,6 +512,11 @@ jobs:
   `[확인 필요: 각 도구의 MCP 설정 파일 형식]`.
 
 ### 5.4 수용 기준
+
+**결과 (2026-12-04, `docs/mcp.md`에 기록)**: Claude Code 2.1.332, `--setting-sources project`. flot을
+말하지 않은 프롬프트로 skill을 불러 `flot_gate` FAIL → 테스트 보강 → 커밋 → ERROR(자기 `cargo test`가
+만든 추적 안 된 `Cargo.lock`) → 삭제 → PASS, $0.74. 사용자 설정 그대로 돌린 첫 시도는 사용자 훅이 명령을
+바꿔 `Bash(git:*)` 승인이 안 맞았고, skill 273개 중 flow skill을 골라 게이트에 닿지 못했다($1.21).
 
 Claude Code에서 플러그인을 켠 상태로 약한 테스트를 쓰게 시킨다. 에이전트가 스스로 `flot_gate`를
 부르고, FAIL을 본 뒤 테스트를 보강해 PASS를 얻는지 확인한다. 이 시연은 한 번 실제로 돌려서

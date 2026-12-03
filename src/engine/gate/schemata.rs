@@ -74,6 +74,7 @@ pub struct Fast<'a> {
     /// The bytes each process may hold, on Linux.
     pub memory: u64,
     pub timeout: Duration,
+    pub stop: &'a StopSignal,
 }
 
 /// A test binary cargo built.
@@ -145,23 +146,16 @@ pub fn caught(
     Ok(caught)
 }
 
-/// What a command run in `dir` with `env` came to, refused when it could
-/// not be run.
+/// What a command run in `dir` with `env` came to, in the time `fast`
+/// gives and stopped by its signal, refused when it could not be run.
 fn run(
+    fast: &Fast,
     script: &str,
     dir: &Path,
     env: &BTreeMap<String, String>,
-    timeout: Duration,
     memory: Option<u64>,
 ) -> Result<exec::Outcome> {
-    watched(
-        script,
-        dir,
-        env,
-        (timeout, memory),
-        &StopSignal::default(),
-        None,
-    )
+    watched(script, dir, env, (fast.timeout, memory), fast.stop, None)
 }
 
 /// [`run`], told each line it prints, and stopped by `stop`.

@@ -50,7 +50,7 @@ pub(super) fn check_arguments(
     Ok(())
 }
 
-/// Whether a tool only reads the store, or runs the flow's commands.
+/// Whether a tool only reads, or runs the flow's commands or the tests.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Effect {
     Reads,
@@ -70,8 +70,9 @@ fn tool(
     schema.insert("required".into(), json!(required));
     schema.insert("additionalProperties".into(), json!(false));
     // Hosts use these hints to decide what needs a person's approval. Running
-    // a flow executes arbitrary, unsandboxed commands, so it claims nothing
-    // reassuring; reading the store changes nothing and reaches nothing.
+    // a flow or the gate executes arbitrary, unsandboxed commands (the flow's,
+    // the project's tests), so it claims nothing reassuring; reading the store
+    // or a receipt changes nothing and reaches nothing.
     let annotations = match effect {
         Effect::Reads => json!({
             "readOnlyHint": true,
@@ -203,6 +204,28 @@ pub(super) fn tool_catalog() -> Vec<Value> {
                 "limit": { "type": "integer", "minimum": 1, "description": "Stop after this many hits; defaults to 50." }
             }),
             &["query"],
+        ),
+        tool(
+            "flot_gate",
+            Effect::Runs,
+            "Judge HEAD's committed change since a base by whether its tests catch the mutants of it, as `flot gate --json` does, and write an unsigned receipt outside the work tree. Needs no flow; Rust only for now, with cargo-mutants installed; it can take minutes. Act on `verdict` and `next`: `PASS` when a test caught every mutant of the change (it says the tests catch the change, not that the code is right); `FAIL` when a mutant survived, each one under `receipt.mutants` with the `diff` no test caught; `UNPROVEN` when nothing shows the tests catch the change, as `receipt.reasons` says; `ERROR` (and `isError`) when the gate could not judge, as `error` says, such as uncommitted or untracked files. `receipt_path` is the receipt flot_gate_verify checks.",
+            json!({
+                "base": { "type": "string", "description": "The revision the change is judged since; defaults to the first of the branch origin/HEAD names, origin/main, origin/master, main and master that is not HEAD's commit." },
+                "policy": { "type": "string", "description": "The gate's policy, a TOML file outside the work tree, from its top; defaults to the policy an empty file is." },
+                "out": { "type": "string", "description": "An empty or new directory outside the work tree, from its top, for the receipt and cargo-mutants' output; defaults to a new one under the user's state directory." }
+            }),
+            &[],
+        ),
+        tool(
+            "flot_gate_verify",
+            Effect::Reads,
+            "Check a gate receipt against HEAD of the work tree here and a policy, as `flot gate verify --json` does. `verified` is false, and `isError` set, when it does not hold, each way under `refusals`: the receipt changed since it was written, its signature does not verify or is not by `trust`, the policy, HEAD, its tree, where HEAD left the base or the change differ, or the work tree holds what HEAD does not. Its `verdict` counts only when `verified`.",
+            json!({
+                "receipt": { "type": "string", "description": "The receipt, from the top of the work tree." },
+                "policy": { "type": "string", "description": "The policy it was judged by, from the top of the work tree; defaults to the policy an empty file is." },
+                "trust": { "type": "string", "description": "The public key it must be signed by, `ed25519:<hex>`." }
+            }),
+            &["receipt"],
         ),
     ]
 }

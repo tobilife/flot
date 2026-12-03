@@ -8,6 +8,7 @@ use anyhow::{bail, Result};
 
 use crate::core::gate::Policy;
 use crate::core::mutants::{Outcome, Tested};
+use crate::engine::exec::StopSignal;
 use crate::engine::gate as run;
 
 /// What to test, and how.
@@ -23,6 +24,7 @@ pub(super) struct Testing<'a> {
     pub(super) cache: Result<PathBuf>,
     /// When the gate's budget runs out.
     pub(super) deadline: Instant,
+    pub(super) stop: &'a StopSignal,
 }
 
 /// What testing each mutant came to, and how many the schemata caught.
@@ -36,6 +38,7 @@ pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
                 jobs: testing.jobs,
                 memory: testing.memory,
                 timeout: left(),
+                stop: testing.stop,
             };
             let mutants: Vec<_> = testing.listed.iter().map(|l| l.mutant.clone()).collect();
             let mut notes = Vec::new();
@@ -79,6 +82,7 @@ pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
             memory: testing.memory,
             timeout: left(),
             only,
+            stop: testing.stop,
         };
         // cargo-mutants' `--re` does not leave out every kind of mutant:
         // one it tests again stays as the schemata found it.

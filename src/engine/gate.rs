@@ -91,8 +91,8 @@ fn environment(set: impl Fn(&str) -> bool) -> BTreeMap<String, String> {
 /// log instead.
 const PRINTED: usize = 256 << 20;
 
-/// What `args` print, refused when cargo-mutants fails.
-fn printed(root: &Path, args: &[String], timeout: Duration) -> Result<Vec<u8>> {
+/// What `args` print, refused when cargo-mutants fails or `stop` stops it.
+fn printed(root: &Path, args: &[String], timeout: Duration, stop: &StopSignal) -> Result<Vec<u8>> {
     let limits = Limits {
         timeout,
         max_output_bytes: PRINTED,
@@ -103,10 +103,13 @@ fn printed(root: &Path, args: &[String], timeout: Duration) -> Result<Vec<u8>> {
         root,
         &environment(|key| std::env::var_os(key).is_some()),
         limits,
-        &StopSignal::default(),
+        stop,
         None,
         None,
     )?;
+    if ran.interrupted {
+        bail!("the gate was stopped");
+    }
     if !ran.succeeded() {
         bail!(
             "`cargo mutants {}` {}: {}",
@@ -114,7 +117,7 @@ fn printed(root: &Path, args: &[String], timeout: Duration) -> Result<Vec<u8>> {
             match (ran.timed_out, ran.exit_code) {
                 (true, _) => "ran past the gate's budget".to_string(),
                 (false, Some(code)) => format!("exited {code}"),
-                (false, None) => "was stopped".to_string(),
+                (false, None) => "was killed by a signal".to_string(),
             },
             String::from_utf8_lossy(&ran.stderr).trim()
         );
@@ -123,22 +126,27 @@ fn printed(root: &Path, args: &[String], timeout: Duration) -> Result<Vec<u8>> {
 }
 
 /// cargo-mutants' name and version, as `cargo-mutants 27.1.0`.
-pub fn engine(root: &Path) -> Result<String> {
-    let printed = printed(root, &["--version".into()], Duration::from_secs(60)).context(
+pub fn engine(root: &Path, stop: &StopSignal) -> Result<String> {
+    let printed = printed(root, &["--version".into()], Duration::from_secs(60), stop).context(
         "cannot run cargo-mutants; install it with `cargo install --locked cargo-mutants`",
     )?;
     Ok(String::from_utf8_lossy(&printed).trim().to_string())
 }
 
 /// The files cargo-mutants mutates, by the policy.
-pub fn visited(root: &Path, policy: &Policy, timeout: Duration) -> Result<BTreeSet<String>> {
+pub fn visited(
+    root: &Path,
+    policy: &Policy,
+    timeout: Duration,
+    stop: &StopSignal,
+) -> Result<BTreeSet<String>> {
     #[derive(Deserialize)]
     struct File {
         path: String,
     }
     let mut args = policy.args();
     args.extend(["--list-files".into(), "--json".into()]);
-    let files: Vec<File> = serde_json::from_slice(&printed(root, &args, timeout)?)
+    let files: Vec<File> = serde_json::from_slice(&printed(root, &args, timeout, stop)?)
         .context("cargo-mutants listed its files in a form flot does not read")?;
     Ok(files.into_iter().map(|file| file.path).collect())
 }
@@ -158,6 +166,7 @@ pub fn listed(
     policy: &Policy,
     changes: &Path,
     timeout: Duration,
+    stop: &StopSignal,
 ) -> Result<Vec<Listed>> {
     let mut args = policy.args();
     args.extend([
@@ -167,7 +176,7 @@ pub fn listed(
         "--json".into(),
         "--diff".into(),
     ]);
-    serde_json::from_slice(&printed(root, &args, timeout)?)
+    serde_json::from_slice(&printed(root, &args, timeout, stop)?)
         .context("cargo-mutants listed its mutants in a form flot does not read")
 }
 
@@ -184,6 +193,7 @@ pub struct Run<'a> {
     pub timeout: Duration,
     /// The names of the mutants to test; all, when empty.
     pub only: &'a [String],
+    pub stop: &'a StopSignal,
 }
 
 /// `name` as a regular expression that matches it alone.
@@ -233,7 +243,7 @@ pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
         root,
         &environment(|key| std::env::var_os(key).is_some()),
         limits,
-        &StopSignal::default(),
+        run.stop,
         None,
         None,
     )?;
@@ -242,6 +252,9 @@ pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
         let tail: Vec<&str> = text.lines().rev().take(20).collect();
         tail.into_iter().rev().collect::<Vec<_>>().join("\n")
     };
+    if ran.interrupted {
+        bail!("the gate was stopped");
+    }
     if ran.timed_out {
         bail!("cargo-mutants ran past the gate's budget; {}", said());
     }

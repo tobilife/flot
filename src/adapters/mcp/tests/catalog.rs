@@ -10,7 +10,7 @@ fn every_catalog_tool_declares_an_object_schema() {
     let (_dir, server) = project(PROVEN);
     let response = server.handle(&request("tools/list", json!({}))).unwrap();
     let tools = response["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 11);
+    assert_eq!(tools.len(), 13);
     for entry in tools {
         assert!(entry["name"].as_str().unwrap().starts_with("flot_"));
         assert!(!entry["description"].as_str().unwrap().is_empty());
@@ -43,11 +43,11 @@ fn every_tool_the_plugin_skill_names_is_one_the_server_lists() {
 }
 
 #[test]
-fn only_running_the_flow_is_announced_as_having_effects() {
+fn only_running_the_flow_or_the_gate_is_announced_as_having_effects() {
     let (_dir, server) = project(PROVEN);
     let response = server.handle(&request("tools/list", json!({}))).unwrap();
     for entry in response["result"]["tools"].as_array().unwrap() {
-        let runs = entry["name"] == "flot_run";
+        let runs = entry["name"] == "flot_run" || entry["name"] == "flot_gate";
         let hints = &entry["annotations"];
         assert_eq!(hints["readOnlyHint"], !runs, "{}", entry["name"]);
         assert_eq!(hints["destructiveHint"], runs, "{}", entry["name"]);

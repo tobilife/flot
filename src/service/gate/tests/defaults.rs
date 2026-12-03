@@ -22,6 +22,7 @@ fn unnamed_the_base_is_one_git_has_and_the_policy_is_an_empty_file() {
         out: Some(&out),
         key: None,
         cache: None,
+        stop: &Default::default(),
     })
     .unwrap();
     let receipt = &gated.envelope.receipt;

@@ -167,7 +167,7 @@ pub(super) fn build(
             super::quoted(&target.to_string_lossy()),
             command(Path::new("cargo"), &args)
         );
-        let ran = run(&script, copy, &env, fast.timeout, Some(fast.memory))?;
+        let ran = run(fast, &script, copy, &env, Some(fast.memory))?;
         let messages: Vec<Message> = String::from_utf8_lossy(&ran.stdout)
             .lines()
             .filter_map(|line| serde_json::from_str(line).ok())

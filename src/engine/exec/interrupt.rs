@@ -19,16 +19,32 @@ pub fn interrupted() -> bool {
 /// one does, recording what happened, but flot stays up and other runs are
 /// untouched.
 #[derive(Debug, Clone, Default)]
-pub struct StopSignal(Arc<AtomicBool>);
+pub struct StopSignal {
+    own: Arc<AtomicBool>,
+    /// The signal this one was made under, which stops it too.
+    under: Option<Arc<StopSignal>>,
+}
 
 impl StopSignal {
     pub fn stop(&self) {
-        self.0.store(true, Ordering::SeqCst);
+        self.own.store(true, Ordering::SeqCst);
     }
 
-    /// Whether the run must stop: it was withdrawn, or flot was interrupted.
+    /// Whether the run must stop: it was withdrawn, or the signal it was
+    /// made under was, or flot was interrupted.
     pub fn is_set(&self) -> bool {
-        self.0.load(Ordering::SeqCst) || interrupted()
+        self.own.load(Ordering::SeqCst)
+            || interrupted()
+            || self.under.as_ref().is_some_and(|under| under.is_set())
+    }
+
+    /// A signal of its own for part of a run, which this one stops too:
+    /// stopping it stops only that part.
+    pub fn part(&self) -> StopSignal {
+        StopSignal {
+            own: Arc::default(),
+            under: Some(Arc::new(self.clone())),
+        }
     }
 }
 

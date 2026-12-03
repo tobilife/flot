@@ -4,10 +4,11 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
+use serde::Serialize;
 
 use crate::core::attest;
 use crate::core::digest;
-use crate::core::gate::{Envelope, SCHEMA};
+use crate::core::gate::{Envelope, Verdict, SCHEMA};
 use crate::engine::git::Git;
 
 /// A receipt read, and each way it does not hold of the repository here.
@@ -17,6 +18,29 @@ pub struct Checked {
     pub signer: Option<String>,
     /// Each way it does not hold; none when it does.
     pub refusals: Vec<String>,
+}
+
+/// A receipt checked, as a machine reads it.
+#[derive(Serialize)]
+pub struct Verified<'a> {
+    /// Whether it holds.
+    pub verified: bool,
+    /// What it says, which counts only when it holds.
+    pub verdict: Verdict,
+    /// The key that signed it, or `unsigned`.
+    pub signer: &'a str,
+    pub refusals: &'a [String],
+}
+
+impl Checked {
+    pub fn verified(&self) -> Verified<'_> {
+        Verified {
+            verified: self.refusals.is_empty(),
+            verdict: self.envelope.receipt.verdict,
+            signer: self.signer.as_deref().unwrap_or("unsigned"),
+            refusals: &self.refusals,
+        }
+    }
 }
 
 /// Check the receipt at `path` against HEAD of the work tree at `root`

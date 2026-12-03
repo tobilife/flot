@@ -8,6 +8,7 @@
 
 mod calls;
 mod catalog;
+mod gate;
 mod jsonrpc;
 #[cfg(test)]
 mod tests;
@@ -162,7 +163,7 @@ impl Server {
                 "name": "flot",
                 "version": env!("CARGO_PKG_VERSION"),
             },
-            "instructions": "Run declared flows and read their receipts. A claim is unverified until its verify command exits zero, so treat any run whose verdict is not `passed` as unproven. Inline output is budgeted; fetch complete streams with flot_read_object using the digest from a receipt."
+            "instructions": "Run declared flows and read their receipts. A claim is unverified until its verify command exits zero, so treat any run whose verdict is not `passed` as unproven. Inline output is budgeted; fetch complete streams with flot_read_object using the digest from a receipt. flot_gate, which needs no flow, judges HEAD's committed change by whether its tests catch the mutants of it: act on its `verdict` and `next`."
         })
     }
 }

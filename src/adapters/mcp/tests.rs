@@ -9,6 +9,7 @@ use super::Server;
 mod anchoring;
 mod calls;
 mod catalog;
+mod gate;
 mod protocol;
 mod reading;
 mod runs;

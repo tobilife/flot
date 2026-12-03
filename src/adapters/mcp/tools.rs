@@ -133,6 +133,7 @@ impl Server {
                 count("max_bytes").unwrap_or(DEFAULT_OBJECT_BYTES),
             )?)?,
             "flot_runs" => serde_json::to_value(workspace.runs(count("limit").unwrap_or(20))?)?,
+            "flot_gate" | "flot_gate_verify" => return Ok(self.gate_tool(name, arguments, stop)),
             "flot_search" => serde_json::to_value(workspace.search(
                 &required("query")?,
                 count("runs").unwrap_or(50),

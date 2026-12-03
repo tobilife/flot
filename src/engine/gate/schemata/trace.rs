@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, Result};
 
 use crate::core::mutants::CargoMutant;
-use crate::engine::exec::{self, StopSignal, Stream};
+use crate::engine::exec::{self, Stream};
 
 use super::{command, run, test_args, watched, Binary, Fast, MUTANT, TRACE};
 
@@ -56,10 +56,10 @@ pub(super) fn baseline(fast: &Fast, binaries: &[Binary]) -> Result<Reached> {
         let mut listing = vec!["--list".to_string(), "--format".into(), "terse".into()];
         listing.extend(test_args(fast.policy));
         let listed = run(
+            fast,
             &command(&binary.path, &listing),
             &binary.dir,
             &env(binary),
-            fast.timeout,
             None,
         )?;
         let listed_tests: BTreeSet<String> = String::from_utf8_lossy(&listed.stdout)
@@ -71,7 +71,7 @@ pub(super) fn baseline(fast: &Fast, binaries: &[Binary]) -> Result<Reached> {
         let mut env = env(binary);
         env.insert(TRACE.into(), dir.to_string_lossy().into());
         let script = command(&binary.path, &test_args(fast.policy));
-        let ran = run(&script, &binary.dir, &env, fast.timeout, Some(fast.memory))?;
+        let ran = run(fast, &script, &binary.dir, &env, Some(fast.memory))?;
         if !listed.succeeded() || !ran.succeeded() {
             bail!(
                 "the tests of {} do not pass unmutated",
@@ -147,7 +147,7 @@ fn catches(
     let timeout = timeout(fast.policy.timeout_secs, reached.took[at]);
     let mut env = env(binary);
     env.insert(MUTANT.into(), mutant.to_string());
-    let stop = StopSignal::default();
+    let stop = fast.stop.part();
     let saw = Arc::new(AtomicBool::new(false));
     let lines: exec::Lines = {
         let (stop, saw) = (stop.clone(), saw.clone());

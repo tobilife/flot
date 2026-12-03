@@ -34,6 +34,17 @@ of, the receipt is uploaded as `flot-gate-receipt`, and `fail-on` (by
 default `fail,error`) names the verdicts that fail the job. Both actions
 install flot with `scripts/install-flot.sh`.
 
+`flot mcp` has the gate as tools, which need no flow and run at the top of
+the work tree holding the server's directory: `flot_gate` replies with the
+receipt `flot gate --json` prints, unsigned, and its `verdict`,
+`receipt_path` and `next`, what an agent does on that verdict (on `FAIL`,
+write a test that fails on each mutant no test caught and call it again);
+what the gate cannot judge is `{"verdict": "ERROR", …}` with `isError`.
+`flot_gate_verify` checks a receipt as `flot gate verify --json` does,
+with `isError` when it does not hold. Cancelling `flot_gate` stops
+cargo-mutants and the tests it runs, and the gate with them. A directory
+outside any git repository is named as such, not as "the flow".
+
 ## 0.2.15
 
 `flot gate --base REV --policy PATH --out DIR` judges HEAD's change since a

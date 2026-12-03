@@ -12,6 +12,7 @@ use crate::core::digest;
 use crate::core::gate::{self, Base, Envelope, Head, Mutant, Policy, Receipt, SCHEMA};
 use crate::core::mutants::{self, Tested};
 use crate::engine::capacity;
+use crate::engine::exec::StopSignal;
 use crate::engine::gate as run;
 
 use super::keys;
@@ -41,6 +42,8 @@ pub struct Request<'a> {
     /// The gate's cache for the work tree, kept between runs; without it,
     /// one under the user's cache directory.
     pub cache: Option<&'a Path>,
+    /// Stops the commands the gate runs, and so the gate, with an error.
+    pub stop: &'a StopSignal,
 }
 
 /// The receipt the gate wrote, and where.
@@ -115,7 +118,8 @@ pub fn gate(request: &Request) -> Result<Gated> {
     std::fs::create_dir_all(out).with_context(|| format!("cannot create {}", out.display()))?;
     let budget = Duration::from_secs(policy.budget_secs);
     let left = || budget.saturating_sub(started.elapsed());
-    let engine = run::engine(root)?;
+    let stop = request.stop;
+    let engine = run::engine(root, stop)?;
 
     let whole = mutants::files(&change.whole).context("cannot read the change git gives")?;
     let changes = mutants::changes(&change.whole).context("cannot read the change git gives")?;
@@ -123,7 +127,7 @@ pub fn gate(request: &Request) -> Result<Gated> {
     std::fs::write(&changes_path, &changes)
         .with_context(|| format!("cannot write {}", changes_path.display()))?;
     let left_in = mutants::files(&changes)?;
-    let visited = run::visited(root, &policy, left())?;
+    let visited = run::visited(root, &policy, left(), stop)?;
     let marked: BTreeSet<String> = left_in
         .iter()
         .filter(|file| visited.contains(&file.path))
@@ -138,7 +142,7 @@ pub fn gate(request: &Request) -> Result<Gated> {
     let listed = if scope.judged.is_empty() {
         Vec::new()
     } else {
-        run::listed(root, &policy, &changes_path, left())?
+        run::listed(root, &policy, &changes_path, left(), stop)?
     };
     let memory = policy
         .memory_mb
@@ -166,6 +170,7 @@ pub fn gate(request: &Request) -> Result<Gated> {
         memory,
         cache,
         deadline: started + budget,
+        stop,
     })?;
     let mut found: Vec<Mutant> = outcomes
         .into_iter()
@@ -228,6 +233,11 @@ pub fn gate(request: &Request) -> Result<Gated> {
     std::fs::write(&path, text + "\n")
         .with_context(|| format!("cannot write {}", path.display()))?;
     Ok(Gated { envelope, path })
+}
+
+/// The top of the git work tree that holds `dir`, where the gate runs.
+pub fn top(dir: &Path) -> Result<PathBuf> {
+    Ok(PathBuf::from(crate::engine::git::Git::open(dir)?.top()?))
 }
 
 /// A new signing key at `path`, outside any work tree it signs for, and its

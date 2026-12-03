@@ -24,6 +24,42 @@ mod defaults;
 #[cfg(unix)]
 mod schemata;
 
+/// A gate stopped while its tests run ends then, with an error and no
+/// receipt.
+#[test]
+fn a_gate_stopped_ends_with_an_error_and_writes_no_receipt() {
+    let fixture = Fixture::new();
+    fixture.edit("a + b", "a + b + 0 * slow()");
+    fixture.write(
+        "src/slow.rs",
+        "pub fn slow() -> u32 {\n    std::thread::sleep(std::time::Duration::from_secs(60));\n    0\n}\n",
+    );
+    fixture.edit("pub fn add", "mod slow;\nuse slow::slow;\n\npub fn add");
+    fixture.commit("slow");
+    let (policy, out) = (fixture.policy(""), fixture.outside("out"));
+    let stop = crate::engine::exec::StopSignal::default();
+    let started = std::time::Instant::now();
+    let gated = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            stop.stop();
+        });
+        gate(&Request {
+            root: fixture.root(),
+            base: Some("main"),
+            policy: Some(&policy),
+            out: Some(&out),
+            key: None,
+            cache: Some(&fixture.outside("cache")),
+            stop: &stop,
+        })
+    });
+    let error = format!("{:#}", gated.err().expect("a gate stopped judges nothing"));
+    assert!(error.contains("the gate was stopped"), "{error}");
+    assert!(started.elapsed() < std::time::Duration::from_secs(50));
+    assert!(!out.join("receipt.json").exists());
+}
+
 /// The crate before the change: one function and its test.
 const BASE: &str = "pub fn add(a: u32, b: u32) -> u32 {
     a + b
@@ -138,6 +174,7 @@ impl Fixture {
             out: Some(&out),
             key,
             cache: Some(&self.outside.path().join("cache")),
+            stop: &Default::default(),
         })
     }
 }

@@ -54,6 +54,7 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
                 out: args.out.as_deref(),
                 key: args.key.as_deref(),
                 cache: None,
+                stop: &Default::default(),
             };
             gate::gate(&request).map(|gated| {
                 if json {
@@ -219,13 +220,7 @@ fn verified_text(checked: &Checked, path: &Path) -> String {
 }
 
 fn verified_json(checked: &Checked) -> String {
-    serde_json::json!({
-        "verified": checked.refusals.is_empty(),
-        "verdict": checked.envelope.receipt.verdict,
-        "signer": checked.signer.as_deref().unwrap_or("unsigned"),
-        "refusals": checked.refusals,
-    })
-    .to_string()
+    serde_json::to_string(&checked.verified()).expect("a checked receipt serializes")
 }
 
 mod report;

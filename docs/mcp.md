@@ -8,7 +8,10 @@ digests.
 
 flot must be on your `PATH` (`cargo install` puts it in `~/.cargo/bin`). Run
 the registration once; the agent starts `flot mcp` itself, in the directory of
-the session, so flot finds the nearest `flot.toml` from there.
+the session, so flot finds the nearest `flot.toml` from there. The server
+starts without one: the flow's tools then answer that there is no flow file,
+and the [gate's](gate.md) tools, which need none, run at the top of the git
+work tree that holds that directory.
 
 ```bash
 claude mcp add flot -- flot mcp     # Claude Code
@@ -62,11 +65,13 @@ change the check.", left the file unchanged and told the user, for $0.23.
 
 ## Approvals
 
-Every tool except `flot_run` only reads the store, and says so: its MCP
+Every tool except `flot_run` and `flot_gate` only reads the store or a
+receipt, and says so: its MCP
 annotations mark it read-only, non-destructive and closed-world, so a host can
 let it through without asking. `flot_run` executes the flow's commands, which
-are not sandboxed unless a step asks to be, and is annotated as destructive and open-world; a host
-should ask before it runs.
+are not sandboxed unless a step asks to be, and `flot_gate` the project's
+tests, once per mutant; both are annotated as destructive and open-world, and a host
+should ask before they run.
 
 An agent running without a person to ask therefore needs `flot_run` approved
 in advance:
@@ -128,6 +133,8 @@ from the shell.
 | `flot_read_object` | one stored object by digest, with `max_bytes` |
 | `flot_runs` | recorded runs with verdicts and roots, and any that cannot be read |
 | `flot_search` | text in recorded runs' output, proofs, claims and limitations, newest first (`query`, `runs`, `limit`) |
+| `flot_gate` | [`flot gate --json`](gate.md) on HEAD's committed change (`base`, `policy`, `out`; never a key, so the receipt is unsigned), with `verdict`, `receipt_path` and `next`; needs no flow |
+| `flot_gate_verify` | `flot gate verify --json` on a receipt (`receipt`, `policy`, `trust`); `isError` when it does not hold |
 
 ## Replies and errors
 
@@ -144,10 +151,23 @@ the flow changed since the run (`stale` lists each step with why; `flot_show`
 carries both too) and `broken` when the evidence does not authenticate. `broken` is also `isError`, as `flot verify` exits 1
 for it; the reply's `verdict` is then only what the altered record says.
 
+`flot_gate` replies with the receipt as `flot gate --json` prints it, and
+adds `verdict`, `receipt_path` and `next`, what the agent does on that
+verdict: on `FAIL`, write a test that fails on each mutant under
+`receipt.mutants` with a `diff`, commit it and call the gate again, and
+never change the policy, exclude code or add `#[mutants::skip]`; on
+`UNPROVEN`, report `receipt.reasons` as they are. `PASS`, `FAIL` and
+`UNPROVEN` are verdicts, not tool errors. When the gate cannot judge (an
+uncommitted or untracked file, no base, no `Cargo.toml`, no cargo-mutants),
+the reply is `{"verdict": "ERROR", "error": …, "next": …}` with `isError`.
+Paths in its arguments are from the top of the work tree.
+
 ## Arguments, ping and cancellation
 
 Arguments are checked against the schemas `tools/list` advertises: a wrong
 type, a missing required key, an unknown key or an unknown tool is a JSON-RPC
 `-32602` error, and nothing runs. Tool calls run one at a time on a worker, so
 `ping` is answered during a long run, and `notifications/cancelled` stops the
-call's steps and records the run, with no reply to the cancelled request.
+call's steps and records the run, with no reply to the cancelled request. A
+cancelled `flot_gate` stops cargo-mutants and the tests it runs, and the gate
+ends there, with no reply.

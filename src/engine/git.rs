@@ -38,7 +38,10 @@ impl<'a> Git<'a> {
         let git = Git { root };
         git.run(&["rev-parse", "--git-dir"], None)
             .map_err(|error| {
-                fault::environment(format!("the flow is not in a git repository: {error:#}"))
+                fault::environment(format!(
+                    "{} is not in a git repository: {error:#}",
+                    root.display()
+                ))
             })?;
         Ok(git)
     }

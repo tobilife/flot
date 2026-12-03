@@ -106,6 +106,18 @@ fn a_failing_line_fails_a_multi_line_command() {
     assert!(run("false || true\necho ok").succeeded());
 }
 
+#[test]
+fn a_part_of_a_run_stops_with_it_and_stops_alone() {
+    let run = StopSignal::default();
+    let (part, other) = (run.part(), run.part());
+    let within = part.part();
+    part.stop();
+    assert!(part.is_set() && within.is_set());
+    assert!(!run.is_set() && !other.is_set());
+    run.stop();
+    assert!(other.is_set());
+}
+
 // Windows has no signals: a killed process exits with whatever code its
 // killer chose.
 #[cfg(unix)]

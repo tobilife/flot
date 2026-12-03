@@ -87,6 +87,7 @@ fn the_schemata_are_not_used_when_the_policy_passes_cargo_arguments_or_no_mutant
             jobs: 1,
             memory: 1 << 30,
             timeout: std::time::Duration::from_secs(5),
+            stop: &Default::default(),
         };
         let mut notes = Vec::new();
         // Not a git work tree: used, it fails.

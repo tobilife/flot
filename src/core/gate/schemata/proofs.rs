@@ -23,28 +23,32 @@ proptest::proptest! {
     }
 }
 
-/// A place found is a character boundary of the text, on the line asked.
+/// Kani's harness: its name holds `tests::`, as the mutants the gate and
+/// the self-check make leave out, since a build without Kani has none of it.
 #[cfg(kani)]
-#[kani::proof]
-#[kani::unwind(5)]
-fn a_place_found_is_a_boundary_on_its_line() {
-    let bytes: [u8; 3] = kani::any();
-    let length: usize = kani::any_where(|length| *length <= 3);
-    for byte in &bytes[..length] {
-        // `é` is 0xC3 0xA9.
-        kani::assume([b'a', b'\n', 0xC3, 0xA9].contains(byte));
-    }
-    let Ok(text) = std::str::from_utf8(&bytes[..length]) else {
-        return;
-    };
-    let line: u32 = kani::any_where(|line| *line <= 3);
-    let column: u32 = kani::any_where(|column| *column <= 4);
-    if let Some(at) = super::offset(text, (line, column)) {
-        assert!(text.is_char_boundary(at));
-        let newlines = text.as_bytes()[..at]
-            .iter()
-            .filter(|&&b| b == b'\n')
-            .count();
-        assert_eq!(newlines + 1, line as usize);
+mod kani_tests {
+    /// A place found is a character boundary of the text, on the line asked.
+    #[kani::proof]
+    #[kani::unwind(5)]
+    fn a_place_found_is_a_boundary_on_its_line() {
+        let bytes: [u8; 3] = kani::any();
+        let length: usize = kani::any_where(|length| *length <= 3);
+        for byte in &bytes[..length] {
+            // `é` is 0xC3 0xA9.
+            kani::assume([b'a', b'\n', 0xC3, 0xA9].contains(byte));
+        }
+        let Ok(text) = std::str::from_utf8(&bytes[..length]) else {
+            return;
+        };
+        let line: u32 = kani::any_where(|line| *line <= 3);
+        let column: u32 = kani::any_where(|column| *column <= 4);
+        if let Some(at) = super::super::offset(text, (line, column)) {
+            assert!(text.is_char_boundary(at));
+            let newlines = text.as_bytes()[..at]
+                .iter()
+                .filter(|&&b| b == b'\n')
+                .count();
+            assert_eq!(newlines + 1, line as usize);
+        }
     }
 }

@@ -1,6 +1,6 @@
 //! A package named from its id, and what a run of tests shows.
 
-use super::trace::{failed, failed_line};
+use super::trace::{failed, failed_line, timeout};
 use super::work::package;
 use super::{caught, Fast};
 use crate::core::gate::parse_policy;
@@ -42,6 +42,10 @@ fn a_run_shows_a_test_failed_only_when_libtest_says_so_and_it_exited_in_time() {
             &mut stopped.output_overflow,
         ][flag] = true;
         assert!(!failed(&stopped));
+    }
+    // Only both halves of the message say memory ran out.
+    for half in ["memory allocation of 8", "8 bytes failed"] {
+        assert!(failed(&ran(Some(101), &format!("{said}{half}\n"))));
     }
     let starved = format!("{said}memory allocation of 8 bytes failed\n");
     assert!(!failed(&ran(Some(101), &starved)));
@@ -100,4 +104,13 @@ fn the_schemata_are_not_used_when_the_policy_passes_cargo_arguments_or_no_mutant
     assert_eq!(tried(r#"["--", "--skip", "x"]"#, false), Ok((0, 1)));
     assert_eq!(tried(r#"["--", "--skip", "x"]"#, true), Err(()));
     assert_eq!(tried("[]", true), Err(()));
+}
+
+#[test]
+fn a_mutant_may_run_five_times_as_long_as_its_tests_did_and_20_s_at_least_unless_the_policy_says() {
+    let secs = std::time::Duration::from_secs;
+    assert_eq!(timeout(None, secs(1)), secs(20));
+    assert_eq!(timeout(None, secs(5)), secs(25));
+    assert_eq!(timeout(None, secs(10)), secs(50));
+    assert_eq!(timeout(Some(3), secs(10)), secs(3));
 }

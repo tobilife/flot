@@ -56,6 +56,19 @@ pub fn options() -> Opts {
     }
 
     #[test]
+    fn triples_in_another_thread_than_its_own() {
+        assert_eq!(std::thread::Builder::new().name(\"helper\".into()).spawn(|| super::triple(4)).unwrap().join().unwrap(), 12);
+    }
+
+    #[test]
+    fn triples_slowly_mutated() {
+        if std::env::var(\"FLOT_SCHEMATA_MUTANT\").is_ok_and(|m| m != \"0\") {
+            std::thread::sleep(std::time::Duration::from_secs(60));
+        }
+        assert_eq!(super::triple(1), 3);
+    }
+
+    #[test]
     fn options_set_a() {
         assert_eq!(super::options().a, 1);
     }
@@ -81,6 +94,27 @@ pub fn options() -> Opts {
         "{log}"
     );
     assert!(log.contains("s  ran 6 mutants, 6 caught\n"), "{log}");
+    // A thread no test is named for reaches triple: its mutants run the
+    // whole binary, stopped at the first test that fails, not after the
+    // one that sleeps a minute.
+    let each: Vec<&str> = log
+        .lines()
+        .filter(|line| line.contains("  mutant "))
+        .collect();
+    let whole = each
+        .iter()
+        .filter(|line| line.ends_with(", 1 of whole binaries"));
+    assert_eq!(whole.count(), 4, "{log}");
+    for line in &each {
+        let secs: f64 = line
+            .trim_start()
+            .split('s')
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(secs < 30.0, "{log}");
+    }
     // A const fn cannot ask which mutant runs: cargo-mutants tests it.
     let planned = std::fs::read_to_string(out.join("mutants.out/mutants.json")).unwrap();
     assert!(
@@ -138,4 +172,22 @@ fn tests_that_fail_unmutated_on_the_schemata_leave_every_mutant_to_cargo_mutants
     let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
     assert!(log.contains("failed: the tests of "), "{log}");
     assert!(log.ends_with(" do not pass unmutated\n"), "{log}");
+}
+
+#[test]
+fn a_policy_naming_the_test_threads_runs_the_mutants_with_them() {
+    let fixture = Fixture::new();
+    fixture.edit(
+        "#[cfg(test)]",
+        "pub fn triple(x: u32) -> u32 {\n    x * 3\n}\n\n#[cfg(test)]",
+    );
+    fixture.edit(
+        "        assert_eq!(super::add(2, 3), 5);\n    }",
+        "        assert_eq!(super::add(2, 3), 5);\n    }\n\n    #[test]\n    fn triples() {\n        assert_eq!(super::triple(3), 9);\n    }",
+    );
+    fixture.commit("triple");
+    let policy = fixture.policy(r#"test_args = ["--", "--test-threads=1"]"#);
+    let gated = fixture.gate(&policy, None).unwrap();
+    let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
+    assert!(log.contains("s  ran 4 mutants, 4 caught\n"), "{log}");
 }

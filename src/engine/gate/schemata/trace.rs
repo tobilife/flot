@@ -117,6 +117,15 @@ pub(super) fn failed(ran: &exec::Outcome) -> bool {
         && !(has(b"memory allocation of ") && has(b" bytes failed"))
 }
 
+/// How long a mutant's tests may run: as the policy says, or five times
+/// what they took unmutated, and 20 s at least.
+pub(super) fn timeout(policy: Option<u64>, took: Duration) -> Duration {
+    policy.map_or_else(
+        || (took * 5).max(Duration::from_secs(20)),
+        Duration::from_secs,
+    )
+}
+
 /// Whether `line`, printed by a test binary, says one of its `tests`
 /// failed, as libtest says it.
 pub(super) fn failed_line(line: &[u8], tests: &BTreeSet<String>) -> bool {
@@ -135,10 +144,7 @@ fn catches(
     args: &[String],
     mutant: u32,
 ) -> bool {
-    let timeout = fast.policy.timeout_secs.map_or_else(
-        || (reached.took[at] * 5).max(Duration::from_secs(20)),
-        Duration::from_secs,
-    );
+    let timeout = timeout(fast.policy.timeout_secs, reached.took[at]);
     let mut env = env(binary);
     env.insert(MUTANT.into(), mutant.to_string());
     let stop = StopSignal::default();
@@ -197,19 +203,22 @@ pub(super) fn run_mutants(
                         .filter(|(&at, _)| package.is_none_or(|p| p == binaries[at].package))
                         .collect();
                     by.sort_by_key(|&(&at, _)| (reached.took[at], at));
-                    let mut runs = 0;
+                    let (mut runs, mut whole) = (0, 0);
                     let caught = by.into_iter().any(|(&at, tests)| {
                         runs += 1;
                         let mut words = Vec::new();
-                        if let Some(names) = tests.as_ref().filter(|names| names.len() <= NAMED) {
-                            words.push("--exact".to_string());
-                            words.extend(names.iter().cloned());
+                        match tests.as_ref().filter(|names| names.len() <= NAMED) {
+                            Some(names) => {
+                                words.push("--exact".to_string());
+                                words.extend(names.iter().cloned());
+                            }
+                            None => whole += 1,
                         }
                         words.extend(args.iter().cloned());
                         catches(fast, reached, (at, &binaries[at]), &words, mutant)
                     });
                     let note = format!(
-                        "{:>7.1}s  mutant {mutant} {} in {runs} runs",
+                        "{:>7.1}s  mutant {mutant} {} in {runs} runs, {whole} of whole binaries",
                         started.elapsed().as_secs_f64(),
                         if caught { "caught" } else { "not caught" }
                     );

@@ -62,19 +62,30 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
     );
     assert_eq!(receipt.head.commit, fixture.git(&["rev-parse", "HEAD"]));
     assert_eq!(receipt.base.merge_base, fixture.git(&["rev-parse", "main"]));
-    // The schemata caught two; cargo-mutants found the third lives.
-    assert!(
-        receipt.engine.starts_with("cargo-mutants ") && receipt.engine.ends_with(", flot schemata"),
-        "{}",
-        receipt.engine
-    );
     let out = failed.path.parent().unwrap();
     let log = std::fs::read_to_string(out.join("schemata.log")).unwrap();
-    assert!(log.contains("s  ran 3 mutants, 2 caught\n"), "{log}");
     let planned = std::fs::read_to_string(out.join("mutants.out/mutants.json")).unwrap();
+    if cfg!(unix) {
+        // The schemata caught two; cargo-mutants found the third lives.
+        assert!(
+            receipt.engine.ends_with(", flot schemata"),
+            "{}",
+            receipt.engine
+        );
+        assert!(log.contains("s  ran 3 mutants, 2 caught\n"), "{log}");
+        assert!(
+            planned.contains("with true") && !planned.contains("with false"),
+            "{planned}"
+        );
+    } else {
+        assert!(!receipt.engine.contains("schemata"), "{}", receipt.engine);
+        assert!(log.starts_with("not used: not on Unix"), "{log}");
+        assert!(planned.contains("with false"), "{planned}");
+    }
     assert!(
-        planned.contains("with true") && !planned.contains("with false"),
-        "{planned}"
+        receipt.engine.starts_with("cargo-mutants "),
+        "{}",
+        receipt.engine
     );
     let written: crate::core::gate::Envelope =
         serde_json::from_slice(&std::fs::read(&failed.path).unwrap()).unwrap();
@@ -99,7 +110,8 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
         .all(|m| m.result == Tested::Caught && m.diff.is_none()));
     assert_eq!(receipt.jobs, 1);
     // Every mutant caught on the schemata: cargo-mutants tests none.
-    assert!(!passed.path.with_file_name("mutants.out").exists());
+    let tested = passed.path.with_file_name("mutants.out").exists();
+    assert_eq!(tested, !cfg!(unix));
     let plain = fixture.policy("schemata = false");
     let plain = fixture.gate(&plain, None).unwrap().envelope.receipt;
     assert_eq!((plain.verdict, plain.mutants.len()), (Verdict::Pass, 3));

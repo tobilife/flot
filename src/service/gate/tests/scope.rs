@@ -126,8 +126,11 @@ fn a_renamed_file_is_judged_at_its_new_path_and_code_behind_a_feature_is_built()
     let (verdict, reasons, scope) = (receipt.verdict, &receipt.reasons, &receipt.scope);
     assert_eq!(verdict, Verdict::Pass, "{reasons:?}");
     // The schemata are built with the feature too.
-    let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
-    assert!(log.contains("s  ran 4 mutants, 4 caught\n"), "{log}");
+    #[cfg(unix)]
+    {
+        let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
+        assert!(log.contains("s  ran 4 mutants, 4 caught\n"), "{log}");
+    }
     assert_eq!(scope.judged, ["src/lib.rs", "src/new.rs"]);
     // Held to 1 MiB, cargo cannot.
     #[cfg(target_os = "linux")]

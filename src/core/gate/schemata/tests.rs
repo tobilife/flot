@@ -42,6 +42,16 @@ fn a_body_is_the_block_the_last_brace_closes_past_comments_strings_and_character
     assert_eq!(body(r"fn f() { '\\' '}' }"), Some(r"{ '\\' '}' }"));
     // A raw string ends at its quote and hashes, not at a quote.
     assert_eq!(body(r##"fn f() { r#"a"}"# }"##), Some(r##"{ r#"a"}"# }"##));
+    assert_eq!(
+        body(r###"fn f() { r##"a"#}"## }"###),
+        Some(r###"{ r##"a"#}"## }"###)
+    );
+    assert_eq!(
+        body(r###"fn f() { r#"#}"# }"###),
+        Some(r###"{ r#"#}"# }"###)
+    );
+    // A string ends at its own quote.
+    assert_eq!(body(r#"fn f() { "a}" }"#), Some(r#"{ "a}" }"#));
     // A word that ends in `r` is not a raw string's prefix, as in a macro's
     // input in the 2018 edition.
     assert_eq!(

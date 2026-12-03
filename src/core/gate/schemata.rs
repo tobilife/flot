@@ -133,7 +133,7 @@ fn offset(text: &str, (line, column): (u32, u32)) -> Option<usize> {
         0
     } else {
         text.match_indices('\n')
-            .nth(usize::try_from(line).ok()? - 2)?
+            .nth(usize::try_from(line).ok()?.checked_sub(2)?)?
             .0
             + 1
     };

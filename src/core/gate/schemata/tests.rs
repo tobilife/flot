@@ -197,4 +197,6 @@ fn a_function_not_where_it_says_or_without_a_body_is_not_rewritten() {
     assert_eq!(offset("ab\ncd", (2, 3)), Some(5));
     assert_eq!(offset("ab\ncd", (1, 4)), None);
     assert_eq!(offset("ab\ncd", (1, 0)), None);
+    // Line 0 is no line: it overflowed, a panic in a debug build.
+    assert_eq!(offset("ab\ncd", (0, 1)), None);
 }

@@ -28,6 +28,8 @@ fn unnamed_the_base_is_one_git_has_and_the_policy_is_an_empty_file() {
     assert_eq!(receipt.base.rev, "main");
     assert_eq!(receipt.base.commit, fixture.git(&["rev-parse", "main"]));
     assert_eq!(receipt.verdict, Verdict::Unproven, "{receipt:#?}");
+    // No mutant listed: the schemata are not tried.
+    assert!(!gated.path.with_file_name("schemata.log").exists());
 
     // An empty policy file is the same policy, and the same digest.
     let empty = fixture.outside("empty.toml");

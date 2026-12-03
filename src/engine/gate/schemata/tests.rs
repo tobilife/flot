@@ -2,6 +2,8 @@
 
 use super::trace::{failed, failed_line};
 use super::work::package;
+use super::{caught, Fast};
+use crate::core::gate::parse_policy;
 use crate::engine::exec::Outcome;
 
 #[test]
@@ -55,4 +57,47 @@ fn a_line_says_a_test_failed_only_as_libtest_says_it_of_one_of_the_tests() {
     assert!(!failed_line(b"test a::b ... ok", &tests));
     assert!(!failed_line(b"test a::c ... FAILED", &tests));
     assert!(!failed_line(b"  test a::b ... FAILED", &tests));
+}
+
+#[test]
+fn the_schemata_are_not_used_when_the_policy_passes_cargo_arguments_or_no_mutant_is_in_a_function()
+{
+    let outside = tempfile::tempdir().unwrap();
+    let mutant = |function: bool| -> crate::core::mutants::CargoMutant {
+        let span =
+            serde_json::json!({"start": {"line": 1, "column": 1}, "end": {"line": 1, "column": 2}});
+        serde_json::from_value(serde_json::json!({
+            "name": "src/lib.rs:1:1: m",
+            "file": "src/lib.rs",
+            "span": span,
+            "function": function.then(|| serde_json::json!({"span": span})),
+            "replacement": "0",
+        }))
+        .unwrap()
+    };
+    let tried = |test_args: &str, function: bool| {
+        let policy = parse_policy(&format!("test_args = {test_args}")).unwrap();
+        let fast = Fast {
+            policy: &policy,
+            cache: &outside.path().join("cache"),
+            jobs: 1,
+            memory: 1 << 30,
+            timeout: std::time::Duration::from_secs(5),
+        };
+        let mut notes = Vec::new();
+        // Not a git work tree: used, it fails.
+        let caught = caught(
+            &outside.path().join("none"),
+            &fast,
+            &[mutant(function)],
+            &mut notes,
+        );
+        caught
+            .map(|caught| (caught.len(), notes.len()))
+            .map_err(|_| ())
+    };
+    assert_eq!(tried(r#"["--release"]"#, true), Ok((0, 1)));
+    assert_eq!(tried(r#"["--", "--skip", "x"]"#, false), Ok((0, 1)));
+    assert_eq!(tried(r#"["--", "--skip", "x"]"#, true), Err(()));
+    assert_eq!(tried("[]", true), Err(()));
 }

@@ -32,6 +32,16 @@ fn a_body_is_the_block_the_last_brace_closes_past_comments_strings_and_character
     assert!(found.starts_with("{\n    let _ = '{';"), "{found}");
     assert!(found.ends_with("{ [0, 1] }\n}"), "{found}");
     assert_eq!(body("fn f() { }"), Some("{ }"));
+    assert_eq!(body("fn f() { 1 / 2 }"), Some("{ 1 / 2 }"));
+    // A lifetime is not a character; an escaped one is.
+    assert_eq!(body("fn f<'a>() { '}' }"), Some("{ '}' }"));
+    assert_eq!(body("fn f() { 'a: loop { break 'a} }"), Some("{ 'a: loop { break 'a} }"));
+    assert_eq!(body(r"fn f() { '\\' '}' }"), Some(r"{ '\\' '}' }"));
+    // A raw string ends at its quote and hashes, not at a quote.
+    assert_eq!(body(r##"fn f() { r#"a"}"# }"##), Some(r##"{ r#"a"}"# }"##));
+    // A word that ends in `r` is not a raw string's prefix, as in a macro's
+    // input in the 2018 edition.
+    assert_eq!(body(r#"fn f() { m!(ar"\"}") }"#), Some(r#"{ m!(ar"\"}") }"#));
     assert_eq!(body("fn f();"), None);
     assert_eq!(body("fn f() } {}"), None);
     assert_eq!(body("fn f() { \"}"), None);
@@ -69,6 +79,15 @@ fn the_mutants_of_a_function_are_built_together_and_those_of_nested_ones_are_not
     );
     assert_eq!(files["b.rs"][0].id, 2);
     assert_eq!(files.len(), 2);
+
+    // One function ending where the next starts is in neither.
+    let (h, k) = (((1, 1), (1, 9)), ((1, 9), (1, 17)));
+    let touching = [
+        mutant("c.rs", Some(h), ((1, 7), (1, 8)), Some("1")),
+        mutant("c.rs", Some(k), ((1, 15), (1, 16)), Some("2")),
+    ];
+    let (files, left) = plan(&touching);
+    assert_eq!((files["c.rs"].len(), left), (2, vec![]));
 }
 
 const TEXT: &str = "use x;\n\n/// Adds.\nfn add(a: u32) -> u32 {\n    a + 1\n}\n\nfn other() {}\n";
@@ -94,13 +113,19 @@ fn a_function_becomes_a_match_on_the_mutant_chosen_with_its_body_for_any_other()
                 place: ((8, 1), (8, 3)),
                 replacement: "0".into(),
             },
+            // On the brace that opens the body, outside it.
+            Arm {
+                mutant: 12,
+                place: ((4, 23), (4, 24)),
+                replacement: "0".into(),
+            },
         ],
     };
     let rewritten = rewrite(TEXT, &[function], "<choose>").unwrap();
     let expected = "use x;\n\n/// Adds.\nfn add(a: u32) -> u32 { match __flot_schemata(4) {\n9 => {\n    a - 1\n}\n10 => {\n    0\n}\n_ => {\n    a + 1\n}\n} }\n\nfn other() {}\n";
     assert_eq!(&rewritten.text[..expected.len()], expected);
     assert_eq!(&rewritten.text[expected.len()..], "<choose>");
-    assert_eq!(rewritten.unplaced, [11]);
+    assert_eq!(rewritten.unplaced, [11, 12]);
     let regions: Vec<Region> = (1..=16).map(|line| rewritten.region(line)).collect();
     use Region::{Arm as A, File as N, Function as F};
     assert_eq!(

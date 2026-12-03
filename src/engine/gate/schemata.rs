@@ -178,8 +178,13 @@ fn watched(
         max_output_bytes: PRINTED,
         memory,
     };
+    // Set after the variables are unset: the schemata's own among them.
+    let ours: String = [MUTANT, TRACE]
+        .iter()
+        .filter_map(|key| Some(format!("export {key}={}\n", quoted(env.get(*key)?))))
+        .collect();
     exec::run_confined(
-        &format!("{ITS_VARIABLES}\n{script}"),
+        &format!("{ITS_VARIABLES}\n{ours}{script}"),
         dir,
         env,
         limits,

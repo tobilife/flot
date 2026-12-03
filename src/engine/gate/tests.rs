@@ -24,3 +24,16 @@ fn a_mutant_is_named_to_cargo_mutants_by_a_pattern_that_matches_it_alone() {
         "^src/a\\.rs:1:6: replace a\\.b\\(\\) \\-> \\[u8; 2\\] with \\{x\\} \\| \\^\\$\\*\\+\\?\\#\\&\\-\\~\\\\$"
     );
 }
+
+#[test]
+fn every_run_starts_without_the_variables_of_cargo_mutants_or_of_a_schemata_it_runs_in() {
+    let unset: Vec<&str> = ITS_VARIABLES.split(' ').collect();
+    for key in [
+        schemata::MUTANT,
+        schemata::TRACE,
+        "CARGO_TARGET_DIR",
+        "CARGO_MUTANTS_JOBS",
+    ] {
+        assert!(unset.contains(&key), "{key}");
+    }
+}

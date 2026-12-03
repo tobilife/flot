@@ -60,9 +60,10 @@ pub fn change(root: &Path, base: Option<&str>) -> Result<Change> {
 }
 
 /// cargo-mutants' variables, which would change what it does past the
-/// policy, and cargo's for one build directory, which would make the
-/// mutants tested at once build over each other.
-const ITS_VARIABLES: &str = "unset CARGO_MUTANTS_JOBS CARGO_MUTANTS_MINIMUM_TEST_TIMEOUT CARGO_MUTANTS_OUTPUT CARGO_MUTANTS_TRACE_LEVEL CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR";
+/// policy, cargo's for one build directory, which would make the mutants
+/// tested at once build over each other, and the schemata's, which a gate
+/// run by a test of schemata would take for its own.
+const ITS_VARIABLES: &str = "unset CARGO_MUTANTS_JOBS CARGO_MUTANTS_MINIMUM_TEST_TIMEOUT CARGO_MUTANTS_OUTPUT CARGO_MUTANTS_TRACE_LEVEL CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR FLOT_SCHEMATA_MUTANT FLOT_SCHEMATA_TRACE";
 
 /// `text` as one word to `sh`.
 fn quoted(text: &str) -> String {

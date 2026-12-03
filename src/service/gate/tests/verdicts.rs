@@ -67,26 +67,30 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
     let planned = std::fs::read_to_string(out.join("mutants.out/mutants.json")).unwrap();
     if cfg!(unix) {
         // The schemata caught two; cargo-mutants found the third lives.
-        assert!(
-            receipt.engine.ends_with(", flot schemata"),
-            "{}",
-            receipt.engine
-        );
+        assert_eq!(receipt.engines[1..], ["flot schemata"]);
         assert!(log.contains("s  ran 3 mutants, 2 caught\n"), "{log}");
         assert!(
             planned.contains("with true") && !planned.contains("with false"),
             "{planned}"
         );
     } else {
-        assert!(!receipt.engine.contains("schemata"), "{}", receipt.engine);
+        assert_eq!(receipt.engines.len(), 1, "{:?}", receipt.engines);
         assert!(log.starts_with("not used: not on Unix"), "{log}");
         assert!(planned.contains("with false"), "{planned}");
     }
     assert!(
-        receipt.engine.starts_with("cargo-mutants "),
-        "{}",
-        receipt.engine
+        receipt.engines[0].starts_with("cargo-mutants "),
+        "{:?}",
+        receipt.engines
     );
+    // Each mutant holds the digest of the code it replaces.
+    let compared = receipt
+        .mutants
+        .iter()
+        .find(|mutant| mutant.mutation == "replace >= with < in is_adult")
+        .unwrap();
+    assert_eq!(compared.code, crate::core::digest::bytes(b">="));
+    assert_eq!(compared.language, crate::core::gate::Language::Rust);
     let written: crate::core::gate::Envelope =
         serde_json::from_slice(&std::fs::read(&failed.path).unwrap()).unwrap();
     assert_eq!(written, failed.envelope);
@@ -115,7 +119,7 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
     let plain = fixture.policy("[rust]\nschemata = false");
     let plain = fixture.gate(&plain, None).unwrap().envelope.receipt;
     assert_eq!((plain.verdict, plain.mutants.len()), (Verdict::Pass, 3));
-    assert!(!plain.engine.contains("schemata"), "{}", plain.engine);
+    assert_eq!(plain.engines.len(), 1, "{:?}", plain.engines);
     assert_eq!(
         receipt.head.tree,
         fixture.git(&["rev-parse", "HEAD^{tree}"])

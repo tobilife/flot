@@ -2,27 +2,31 @@
 //! and policy it judged them by, and signed by a key outside the work, or
 //! saying it is not.
 
+use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::core::attest;
 use crate::core::digest;
 use crate::core::mutants::Tested;
 
-use super::{Scope, Verdict};
+use super::{Language, Scope, Verdict};
 
 /// The receipt's format.
-pub const SCHEMA: &str = "flot-gate-receipt-v1";
+pub const SCHEMA: &str = "flot-gate-receipt-v2";
 
 /// Separates a gate receipt's signature from every other use of the key.
-const DOMAIN: &str = "flot-gate-receipt-v1";
+const DOMAIN: &str = "flot-gate-receipt-v2";
 
 /// One mutant tested, and what that came to.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Mutant {
     pub file: String,
     pub line: u32,
-    /// What it does, as cargo-mutants describes it.
+    /// What it does, as its engine describes it.
     pub mutation: String,
+    pub language: Language,
+    /// Digest of the code it replaces, which stays as other code moves.
+    pub code: String,
     pub result: Tested,
     /// The mutation as a diff, for a mutant no test caught.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -51,8 +55,8 @@ pub struct Receipt {
     pub schema: String,
     /// The flot that judged it, as `flot 0.2.14`.
     pub tool: String,
-    /// The mutation tester, as `cargo-mutants 27.1.0`.
-    pub engine: String,
+    /// The mutation testers that ran, as `cargo-mutants 27.1.0`, sorted.
+    pub engines: Vec<String>,
     pub base: Base,
     pub head: Head,
     /// Digest of the change, as `git diff --raw` lists it.
@@ -133,6 +137,27 @@ impl Receipt {
 }
 
 impl Envelope {
+    /// The receipt `text` holds, refused when it is not one or is of a
+    /// format this flot does not read.
+    pub fn parse(text: &[u8]) -> Result<Envelope> {
+        #[derive(Deserialize)]
+        struct Outer {
+            receipt: Inner,
+        }
+        #[derive(Deserialize)]
+        struct Inner {
+            schema: String,
+        }
+        let outer: Outer = serde_json::from_slice(text)?;
+        if outer.receipt.schema != SCHEMA {
+            bail!(
+                "its schema {} is not read by this flot, which reads {SCHEMA}; run the gate again",
+                outer.receipt.schema
+            );
+        }
+        Ok(serde_json::from_slice(text)?)
+    }
+
     /// The key that signed the receipt as it is, `None` when it says it is
     /// not signed; why not when it is not as written, or the signature
     /// does not cover it.

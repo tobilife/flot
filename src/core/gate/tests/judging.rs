@@ -24,6 +24,8 @@ pub(super) fn mutant(result: Tested) -> Mutant {
         file: "src/a.rs".into(),
         line: 3,
         mutation: "replace a -> u32 with 0".into(),
+        language: Language::Rust,
+        code: "sha256:code".into(),
         result,
         diff: None,
     }

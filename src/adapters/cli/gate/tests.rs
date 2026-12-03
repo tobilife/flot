@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use crate::core::gate::{Envelope, Mutant, Unproven, Verdict};
+use crate::core::gate::{Envelope, Language, Mutant, Unproven, Verdict};
 use crate::core::mutants::Tested;
 
 use super::super::args::{GateAction, GateArgs};
@@ -161,6 +161,8 @@ fn a_reader_is_told_each_mutant_no_test_caught_and_each_file_unproven() {
         file: "src/lib.rs".into(),
         line: 2,
         mutation: "replace one -> u32 with 0".into(),
+        language: Language::Rust,
+        code: "sha256:code".into(),
         result,
         diff: diff.map(String::from),
     };

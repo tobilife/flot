@@ -1,8 +1,11 @@
 //! The language a file is written in, told by its extension, so a change
 //! to code the gate has no mutation tester for is named, not let through.
 
+use serde::{Deserialize, Serialize};
+
 /// A language whose source the gate knows by its extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Language {
     Rust,
     JavaScript,

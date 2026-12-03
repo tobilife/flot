@@ -9,7 +9,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use anyhow::{bail, Context, Result};
 
 use crate::core::digest;
-use crate::core::gate::{self, Base, Envelope, Head, Mutant, Policy, Receipt, SCHEMA};
+use crate::core::gate::{self, Base, Envelope, Head, Language, Mutant, Policy, Receipt, SCHEMA};
 use crate::core::mutants::{self, Tested};
 use crate::engine::capacity;
 use crate::engine::exec::StopSignal;
@@ -172,22 +172,33 @@ pub fn gate(request: &Request) -> Result<Gated> {
         deadline: started + budget,
         stop,
     })?;
-    let mut found: Vec<Mutant> = outcomes
-        .into_iter()
-        .map(|outcome| {
-            let unproved = !matches!(outcome.tested, Tested::Caught | Tested::Unviable);
-            Mutant {
-                file: outcome.mutant.file.clone(),
-                line: outcome.mutant.line(),
-                mutation: outcome.mutant.mutation().to_string(),
-                result: outcome.tested,
-                diff: unproved
-                    .then(|| listed.iter().find(|l| l.mutant.name == outcome.mutant.name))
-                    .flatten()
-                    .map(|listed| listed.diff.clone()),
-            }
-        })
-        .collect();
+    let mut texts = std::collections::BTreeMap::new();
+    let mut found = Vec::new();
+    for outcome in outcomes {
+        let file = &outcome.mutant.file;
+        if !texts.contains_key(file) {
+            let text = std::fs::read_to_string(root.join(file))
+                .with_context(|| format!("cannot read {file}, which a mutant is of"))?;
+            texts.insert(file.clone(), text);
+        }
+        let code = outcome
+            .mutant
+            .code(&texts[file])
+            .with_context(|| format!("{} is placed outside {file}", outcome.mutant.name))?;
+        let unproved = !matches!(outcome.tested, Tested::Caught | Tested::Unviable);
+        found.push(Mutant {
+            file: file.clone(),
+            line: outcome.mutant.line(),
+            mutation: outcome.mutant.mutation().to_string(),
+            language: Language::Rust,
+            code,
+            result: outcome.tested,
+            diff: unproved
+                .then(|| listed.iter().find(|l| l.mutant.name == outcome.mutant.name))
+                .flatten()
+                .map(|listed| listed.diff.clone()),
+        });
+    }
     found.sort();
     let (verdict, reasons) = gate::judge(&found, &scope, policy.allow_timeouts);
     let named = |results: &[Tested]| -> Vec<String> {
@@ -200,9 +211,9 @@ pub fn gate(request: &Request) -> Result<Gated> {
     let receipt = Receipt {
         schema: SCHEMA.into(),
         tool: format!("flot {}", env!("CARGO_PKG_VERSION")),
-        engine: match fast {
-            0 => engine,
-            _ => format!("{engine}, flot schemata"),
+        engines: match fast {
+            0 => vec![engine],
+            _ => vec![engine, "flot schemata".to_string()],
         },
         base: Base {
             rev: change.rev,

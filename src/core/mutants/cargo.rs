@@ -81,6 +81,13 @@ impl CargoMutant {
         place(&self.span)
     }
 
+    /// Digest of the code it replaces in `text`, its file, which stays as
+    /// other code moves; none when it is placed outside `text`.
+    pub fn code(&self, text: &str) -> Option<String> {
+        let (start, end) = self.place();
+        span(text, start, end).map(|code| digest::bytes(code.as_bytes()))
+    }
+
     /// The function it is in, when it is in one.
     pub fn function(&self) -> Option<Place> {
         self.function.as_ref().map(|function| place(&function.span))
@@ -225,19 +232,15 @@ fn named(mutant: &CargoMutant, source: &dyn Fn(&str) -> Option<String>) -> Resul
             mutant.file
         )
     })?;
-    let location = &mutant.span;
-    let code = span(
-        &text,
-        (location.start.line, location.start.column),
-        (location.end.line, location.end.column),
-    )
-    .with_context(|| format!("{} is placed outside {}", mutant.name, mutant.file))?;
+    let code = mutant
+        .code(&text)
+        .with_context(|| format!("{} is placed outside {}", mutant.name, mutant.file))?;
     // The name leads with where the mutant is, which other code moves.
     Ok(Survivor {
         mutation: mutant.mutation().to_string(),
         file: mutant.file.clone(),
-        code: digest::bytes(code.as_bytes()),
-        line: location.start.line,
+        code,
+        line: mutant.line(),
     })
 }
 

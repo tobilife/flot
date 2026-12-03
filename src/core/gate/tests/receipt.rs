@@ -9,7 +9,7 @@ pub(crate) fn receipt() -> Receipt {
     Receipt {
         schema: SCHEMA.into(),
         tool: "flot 0.0.0".into(),
-        engine: "cargo-mutants 27.1.0".into(),
+        engines: vec!["cargo-mutants 27.1.0".into()],
         base: Base {
             rev: "main".into(),
             commit: "b".repeat(40),
@@ -88,4 +88,22 @@ fn a_receipt_not_signed_says_unsigned() {
     );
     edited.digest = edited.receipt.digest();
     assert_eq!(edited.signer(), Ok(None));
+}
+
+#[test]
+fn a_receipt_of_another_format_is_not_read() {
+    let written = serde_json::to_vec(&receipt().unsigned()).unwrap();
+    assert_eq!(Envelope::parse(&written).unwrap(), receipt().unsigned());
+    let mut value: serde_json::Value = serde_json::from_slice(&written).unwrap();
+    value["receipt"]["schema"] = "flot-gate-receipt-v1".into();
+    let error = Envelope::parse(&serde_json::to_vec(&value).unwrap()).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "its schema flot-gate-receipt-v1 is not read by this flot, which reads flot-gate-receipt-v2; run the gate again"
+    );
+    // One that says it is of this format still has to be.
+    value["receipt"]["schema"] = SCHEMA.into();
+    value["receipt"].as_object_mut().unwrap().remove("engines");
+    assert!(Envelope::parse(&serde_json::to_vec(&value).unwrap()).is_err());
+    assert!(Envelope::parse(b"{}").is_err());
 }

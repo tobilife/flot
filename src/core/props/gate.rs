@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use crate::core::gate::schemata::{plan, rewrite, Function};
-use crate::core::gate::{judge, Mutant, Scope, Verdict};
+use crate::core::gate::{judge, Language, Mutant, Scope, Verdict};
 use crate::core::mutants::Tested;
 
 fn tested() -> impl Strategy<Value = Tested> {
@@ -23,6 +23,8 @@ fn mutants() -> impl Strategy<Value = Vec<Mutant>> {
                 file: "src/lib.rs".into(),
                 line: u32::try_from(line).unwrap(),
                 mutation: format!("m{line}"),
+                language: Language::Rust,
+                code: format!("sha256:{line}"),
                 result,
                 diff: None,
             })

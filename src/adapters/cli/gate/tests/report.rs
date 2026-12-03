@@ -2,7 +2,7 @@
 
 use std::process::ExitCode;
 
-use crate::core::gate::{Envelope, Mutant, Unproven, Verdict};
+use crate::core::gate::{Envelope, Language, Mutant, Unproven, Verdict};
 use crate::core::mutants::Tested;
 
 use super::super::super::args::GateAction;
@@ -23,6 +23,8 @@ fn receipt() -> (Envelope, tempfile::TempDir, tempfile::TempDir) {
         file: file.into(),
         line: 7,
         mutation: mutation.into(),
+        language: Language::Rust,
+        code: "sha256:code".into(),
         result,
         diff: diff.map(String::from),
     };

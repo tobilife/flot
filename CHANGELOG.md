@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+The gate's receipt is `flot-gate-receipt-v2`, its signature over that name
+too. `engine` is `engines`, each mutation tester that ran, sorted
+(`["cargo-mutants 27.1.0", "flot schemata"]`), and each mutant holds its
+`language` and `code`, the digest of the code it replaces, which stays as
+other code moves. `flot gate verify` and `flot gate report` do not read a
+v1 receipt: they say its schema is not read and the gate has to run again.
+Fields for the gate's allow list and its shards are added to v2 before it
+is released.
+
 **The gate's verdict changes for a change with code in another language.**
 A changed file the gate knows by its extension as JavaScript, TypeScript,
 Python, Go, Java, Kotlin, C#, Scala, PHP, Ruby, Swift, C, C++, Dart or
@@ -38,7 +47,8 @@ by cargo-mutants as before, so the schemata only ever say a test caught one.
 The build is kept between runs under `$XDG_CACHE_HOME/flot/gate`. On flot's
 own `2e9c281..d59a947`, 199 mutants, 4 cores: 1089 s without, 340 s with a
 cache from an earlier run, the same results. `schemata = false` in the
-policy's `[rust]` turns it off; `schemata.log` in the output says what each step took.
+policy's `[rust]` turns it off; `schemata.log` in the output says what each
+step took.
 
 `flot gate report RECEIPT --markdown` prints a receipt as a pull request
 comment, and `--annotations` as GitHub workflow commands that mark the line

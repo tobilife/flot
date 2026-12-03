@@ -82,11 +82,7 @@ pub fn options() -> Opts {
     let gated = fixture.gate(&fixture.policy(""), None).unwrap();
     let receipt = &gated.envelope.receipt;
     assert_eq!(receipt.verdict, Verdict::Pass, "{receipt:#?}");
-    assert!(
-        receipt.engine.ends_with(", flot schemata"),
-        "{}",
-        receipt.engine
-    );
+    assert_eq!(receipt.engines[1..], ["flot schemata"]);
     let out = gated.path.parent().unwrap();
     let log = std::fs::read_to_string(out.join("schemata.log")).unwrap();
     assert!(
@@ -169,7 +165,7 @@ fn tests_that_fail_unmutated_on_the_schemata_leave_every_mutant_to_cargo_mutants
     let gated = fixture.gate(&fixture.policy(""), None).unwrap();
     let receipt = &gated.envelope.receipt;
     assert_eq!(receipt.verdict, Verdict::Pass, "{receipt:#?}");
-    assert!(!receipt.engine.contains("schemata"), "{}", receipt.engine);
+    assert_eq!(receipt.engines.len(), 1, "{:?}", receipt.engines);
     let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
     assert!(log.contains("failed: the tests of "), "{log}");
     assert!(log.ends_with(" do not pass unmutated\n"), "{log}");

@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::core::attest;
 use crate::core::digest;
-use crate::core::gate::{Envelope, Verdict, SCHEMA};
+use crate::core::gate::{Envelope, Verdict};
 use crate::engine::git::Git;
 
 /// A receipt read, and each way it does not hold of the repository here.
@@ -54,13 +54,10 @@ pub fn verify(
 ) -> Result<Checked> {
     let text = std::fs::read(path)
         .with_context(|| format!("cannot read the receipt {}", path.display()))?;
-    let envelope: Envelope = serde_json::from_slice(&text)
+    let envelope = Envelope::parse(&text)
         .with_context(|| format!("{} is not a gate receipt", path.display()))?;
     let receipt = &envelope.receipt;
     let mut refusals = Vec::new();
-    if receipt.schema != SCHEMA {
-        refusals.push(format!("its schema is {}, not {SCHEMA}", receipt.schema));
-    }
     let signer = match envelope.signer() {
         Ok(signer) => signer.map(str::to_string),
         Err(error) => {

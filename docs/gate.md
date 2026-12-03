@@ -189,9 +189,9 @@ cargo-mutants' output (`mutants.out/`) and its log. The receipt:
 ```json
 {
   "receipt": {
-    "schema": "flot-gate-receipt-v1",
+    "schema": "flot-gate-receipt-v2",
     "tool": "flot 0.2.14",
-    "engine": "cargo-mutants 27.1.0",
+    "engines": ["cargo-mutants 27.1.0"],
     "base": { "rev": "main", "commit": "76ef5fe8b2c8cee35afc1e96c2a155f7eb56f82b", "merge_base": "76ef5fe8b2c8cee35afc1e96c2a155f7eb56f82b" },
     "head": { "commit": "a682ebdd94673f693c15e51a0def0e5a190421c7", "tree": "103a7626ed6743af0a7e96ff6a787c8c022728b7" },
     "diff_digest": "sha256:…",
@@ -199,9 +199,9 @@ cargo-mutants' output (`mutants.out/`) and its log. The receipt:
     "verdict": "PASS",
     "reasons": [],
     "mutants": [
-      { "file": "src/lib.rs", "line": 7, "mutation": "replace >= with < in is_adult", "result": "caught" },
-      { "file": "src/lib.rs", "line": 7, "mutation": "replace is_adult -> bool with false", "result": "caught" },
-      { "file": "src/lib.rs", "line": 7, "mutation": "replace is_adult -> bool with true", "result": "caught" }
+      { "file": "src/lib.rs", "line": 7, "mutation": "replace >= with < in is_adult", "language": "rust", "code": "sha256:…", "result": "caught" },
+      { "file": "src/lib.rs", "line": 7, "mutation": "replace is_adult -> bool with false", "language": "rust", "code": "sha256:…", "result": "caught" },
+      { "file": "src/lib.rs", "line": 7, "mutation": "replace is_adult -> bool with true", "language": "rust", "code": "sha256:…", "result": "caught" }
     ],
     "timed_out": [],
     "unviable": [],
@@ -215,7 +215,11 @@ cargo-mutants' output (`mutants.out/`) and its log. The receipt:
 ```
 
 A mutant's `result` is `caught`, `missed`, `timeout`, `out_of_memory` or
-`unviable`; one no test caught carries its `diff`. `diff_digest` is of
+`unviable`; one no test caught carries its `diff`. Its `code` is the digest
+of the code it replaces, the same while other code moves. `engines` names
+each mutation tester that ran, sorted. A receipt of another `schema` is not
+read: `flot gate verify` and `flot gate report` say which, and the gate has
+to run again. `diff_digest` is of
 `git diff --raw` from the merge base to HEAD, the same whatever git is
 configured to show.
 
@@ -283,7 +287,7 @@ again); and every mutant, when `rust.test_args` passes cargo anything before
 `--`, or the tests fail unmutated on the schemata. What each step took, and
 a failure of the schemata, which is not an `ERROR`, are written to
 `schemata.log` in the output. The receipt's
-`engine` ends `, flot schemata` when they caught any.
+`engines` holds `flot schemata` when they caught any.
 
 The copy they are built in and its build directory are kept between runs,
 under `$XDG_CACHE_HOME/flot/gate/<work tree's digest, 12>` (`~/.cache`;

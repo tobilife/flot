@@ -9,7 +9,7 @@
     {
       "name": "flot",
       "source": "./plugins/claude-code",
-      "description": "Run the project's flot flow from Claude Code and report only what its receipts prove."
+      "description": "Run the project's flot flow, and the gate that checks the tests catch a change, from Claude Code, and report only what their receipts prove."
     }
   ]
 }

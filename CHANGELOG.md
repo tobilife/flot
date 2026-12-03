@@ -45,6 +45,13 @@ with `isError` when it does not hold. Cancelling `flot_gate` stops
 cargo-mutants and the tests it runs, and the gate with them. A directory
 outside any git repository is named as such, not as "the flow".
 
+The Claude Code plugin has a second skill, `flot-gate`: before Claude says
+a change is tested, it commits and calls `flot_gate`; on `FAIL` it writes a
+test that fails on each mutant no test caught and calls it again, never
+weakening a test, touching the policy or hiding code from the mutants; it
+reports `UNPROVEN` and `ERROR` as they are, and leaves a mutant no test could
+catch to the user.
+
 ## 0.2.15
 
 `flot gate --base REV --policy PATH --out DIR` judges HEAD's change since a

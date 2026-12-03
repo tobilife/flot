@@ -277,6 +277,10 @@ to do on that verdict. The receipt is unsigned, since no key is the agent's;
 it shows the agent where its tests fall short, and the merge is still
 decided by a gate the orchestrator runs, such as the
 [gate action](ci.md#the-gate-action). `flot_gate_verify` checks a receipt.
+In Claude Code, the plugin's
+[`flot-gate`](../plugins/claude-code/skills/flot-gate/SKILL.md) skill has
+Claude commit and call `flot_gate` before it says a change is tested, and
+work on `FAIL` until it passes.
 
 Paste this into an orchestrator's prompt for the agent whose work is gated:
 

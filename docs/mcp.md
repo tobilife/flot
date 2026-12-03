@@ -23,11 +23,17 @@ Any other client that speaks MCP over stdio can run `flot mcp` the same way.
 ### Claude Code plugin
 
 The plugin in [`plugins/claude-code`](../plugins/claude-code) registers the
-same server (its tools are named `mcp__plugin_flot_flot__…`) and adds one
-skill, [`flot`](../plugins/claude-code/skills/flot/SKILL.md), which tells
+same server (its tools are named `mcp__plugin_flot_flot__…`) and adds two
+skills. [`flot`](../plugins/claude-code/skills/flot/SKILL.md) tells
 Claude to call `flot_run`, on the whole flow, before it says a change works,
 to report its `result` as it is, to stop and tell the user when the hook
-refuses a call, and not to edit a proof to make it pass. Its `PreToolUse`
+refuses a call, and not to edit a proof to make it pass.
+[`flot-gate`](../plugins/claude-code/skills/flot-gate/SKILL.md) tells it to
+commit and call `flot_gate` before it says a change is tested, on `FAIL` to
+write a test that fails on each mutant no test caught and call it again,
+never to weaken a test, touch the policy or hide code from the mutants, to
+report `UNPROVEN` and `ERROR` as they are, and to leave a mutant no test
+could catch to the user. Its `PreToolUse`
 hook runs `flot guard --hook` before every tool call, and denies an edit, a
 command line or another tool's input that names the flow file, a file a
 step's `verify_inputs` matches, the store, a CI workflow, a git hook,

@@ -1,4 +1,4 @@
-//! The flow served over MCP.
+//! The server over MCP: the flow run through it, and the tools the plugin's skills name.
 
 use crate::support::{flot_bin, Project, PROVEN};
 use std::process::Command;
@@ -47,4 +47,57 @@ fn the_mcp_server_handshakes_and_runs_the_flow_over_stdio() {
         "passed"
     );
     assert!(project.path().join(".flot/runs").exists());
+}
+
+/// Started where no flow is, the server lists its tools, and each tool a
+/// skill of the Claude Code plugin names is one of them.
+#[test]
+fn the_server_starts_without_a_flow_and_lists_every_tool_the_plugin_skills_name() {
+    use std::io::Write;
+
+    let nowhere = tempfile::tempdir().unwrap();
+    let mut child = Command::new(flot_bin())
+        .arg("mcp")
+        .current_dir(nowhere.path())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("flot mcp starts");
+    writeln!(
+        child.stdin.as_mut().expect("piped stdin"),
+        r#"{{"jsonrpc":"2.0","id":1,"method":"tools/list"}}"#
+    )
+    .unwrap();
+    drop(child.stdin.take());
+    let output = child.wait_with_output().expect("mcp server exits");
+    assert!(output.status.success());
+    let reply: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let listed: Vec<&str> = reply["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+
+    let skills =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("plugins/claude-code/skills");
+    let mut read = 0;
+    for skill in std::fs::read_dir(skills).unwrap() {
+        let path = skill.unwrap().path().join("SKILL.md");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let named: Vec<&str> = text
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .filter(|word| word.starts_with("flot_"))
+            .collect();
+        assert!(!named.is_empty(), "{} names no tool", path.display());
+        for name in named {
+            assert!(
+                listed.contains(&name),
+                "{} names {name}, which is not a tool",
+                path.display()
+            );
+        }
+        read += 1;
+    }
+    assert_eq!(read, 2, "the flow's skill and the gate's");
 }

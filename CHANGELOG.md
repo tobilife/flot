@@ -23,6 +23,10 @@ own `2e9c281..d59a947`, 199 mutants, 4 cores: 1089 s without, 340 s with a
 cache from an earlier run, the same results. `schemata = false` in the
 policy turns it off; `schemata.log` in the output says what each step took.
 
+`flot gate report RECEIPT --markdown` prints a receipt as a pull request
+comment, and `--annotations` as GitHub workflow commands that mark the line
+of each mutant no test caught and each file unproven.
+
 ## 0.2.15
 
 `flot gate --base REV --policy PATH --out DIR` judges HEAD's change since a

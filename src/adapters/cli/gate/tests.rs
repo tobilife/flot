@@ -10,6 +10,9 @@ use crate::core::mutants::Tested;
 use super::super::args::{GateAction, GateArgs};
 use super::*;
 
+/// A receipt as a pull request comment and as workflow commands.
+mod report;
+
 /// A crate committed on `main` with nothing changed since, and a policy
 /// outside it.
 fn repository() -> (tempfile::TempDir, tempfile::TempDir, PathBuf) {

@@ -35,6 +35,17 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
             say!("{key}");
             0
         }),
+        Some(GateAction::Report {
+            receipt,
+            annotations,
+            ..
+        }) => read(receipt).map(|envelope| {
+            match annotations {
+                true => println!("{}", report::annotations(&envelope)),
+                false => println!("{}", report::markdown(&envelope)),
+            }
+            0
+        }),
         None => {
             let request = Request {
                 root: cwd,
@@ -67,6 +78,23 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
             ExitCode::from(Verdict::Error.exit_code())
         }
     }
+}
+
+/// The receipt at `path`, as written.
+fn read(path: &Path) -> anyhow::Result<Envelope> {
+    let text = std::fs::read(path)
+        .map_err(|error| anyhow::anyhow!("cannot read the receipt {}: {error}", path.display()))?;
+    serde_json::from_slice(&text)
+        .map_err(|error| anyhow::anyhow!("{} is not a gate receipt: {error}", path.display()))
+}
+
+/// The lines of `diff` a mutation removes and adds.
+fn changed(diff: &str) -> impl Iterator<Item = &str> {
+    diff.lines().filter(|line| {
+        (line.starts_with('-') || line.starts_with('+'))
+            && !line.starts_with("---")
+            && !line.starts_with("+++")
+    })
 }
 
 /// `verdict` as the summary leads with it.
@@ -126,16 +154,7 @@ fn gated_text(envelope: &Envelope, path: &Path) -> String {
             mutant.file, mutant.line, mutant.mutation
         ));
         // The lines it changes; the receipt holds the whole diff.
-        let changed = mutant
-            .diff
-            .iter()
-            .flat_map(|diff| diff.lines())
-            .filter(|line| {
-                (line.starts_with('-') || line.starts_with('+'))
-                    && !line.starts_with("---")
-                    && !line.starts_with("+++")
-            });
-        for line in changed {
+        for line in mutant.diff.iter().flat_map(|diff| changed(diff)) {
             text.push(format!("    {line}"));
         }
         text.push(format!("  {what}"));
@@ -208,6 +227,8 @@ fn verified_json(checked: &Checked) -> String {
     })
     .to_string()
 }
+
+mod report;
 
 #[cfg(test)]
 mod tests;

@@ -71,6 +71,12 @@ With `--key` the receipt is signed, and `flot gate verify --trust KEY`
 refuses one not signed by that key.
 
 `--json` prints the receipt itself (or `{"verdict": "ERROR", "error": …}`).
+`flot gate report RECEIPT --markdown` prints it as a pull request comment,
+led by `<!-- flot-gate -->` so a later run can find and update it, and
+`--annotations` as GitHub workflow commands: `::error` on the line of each
+mutant no test caught, `::warning` on each file unproven, with `%`, CR, LF,
+and in a property `:` and `,`, escaped as actions/toolkit escapes them. It
+does not check the receipt: `flot gate verify` does.
 
 ## Verdicts
 

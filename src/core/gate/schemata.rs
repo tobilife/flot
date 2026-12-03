@@ -14,7 +14,7 @@ use crate::core::mutants::{CargoMutant, Place};
 
 mod lex;
 
-#[cfg(kani)]
+#[cfg(any(test, kani))]
 mod proofs;
 
 /// A function to build with its mutants.

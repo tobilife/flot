@@ -46,5 +46,5 @@ pub(super) struct Location {
     pub(super) end: Position,
 }
 
-#[cfg(kani)]
+#[cfg(test)]
 mod proofs;

@@ -29,11 +29,12 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-`cargo test` runs the property tests in `src/core/props/` too (proptest):
-each states a bug fixed in `core` for every input of its shape. Kani
-(`cargo install --locked kani-verifier`, then `cargo kani setup`) proves
-what the `#[kani::proof]` harnesses under `src/core/` state, for every input
-up to their bounds: `cargo kani --lib`. CI does not run it.
+`cargo test` runs the property tests too (proptest): those in
+`src/core/props/` each state a bug fixed in `core` for every input of its
+shape, and each `proofs.rs` states what a function never does. Kani
+(`cargo install --locked kani-verifier`) proves what the `#[kani::proof]`
+harnesses state, for every input up to their bounds: `cargo kani --lib`, in
+about 13 minutes on 4 cores. CI does not run it.
 
 flot also gates itself: `cargo run -- run` runs [`flot.toml`](flot.toml), which
 proves each of those checks and records receipts in `.flot/`.

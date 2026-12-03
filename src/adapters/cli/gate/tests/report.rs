@@ -39,7 +39,7 @@ fn receipt() -> (Envelope, tempfile::TempDir, tempfile::TempDir) {
         ),
         mutant(
             "src/lib.rs",
-            "replace += with *=",
+            "`a` += 1 as *=",
             Tested::Timeout,
             Some("-a\n+b\n"),
         ),
@@ -72,7 +72,7 @@ HEAD `{head}` since `main` at `{head}`
 ````
 no test catches this mutation
 
-`src/lib.rs:7` `replace += with *=`
+`src/lib.rs:7` `` `a` += 1 as *= ``
 ```diff
 -a
 +b
@@ -92,7 +92,7 @@ fn each_mutant_no_test_caught_is_one_escaped_workflow_command_on_its_line() {
     assert_eq!(
         annotations(&envelope),
         "::error file=src/a%2Cb%3Ac%25.rs,line=7,title=flot gate%3A no test catches this mutation::replace `x` -> u8 with 0%0A::stop-commands::
-::error file=src/lib.rs,line=7,title=flot gate%3A its tests timed out%2C which no test caught::replace += with *=
+::error file=src/lib.rs,line=7,title=flot gate%3A its tests timed out%2C which no test caught::`a` += 1 as *=
 ::warning file=build.rs,title=flot gate%3A unproven::a build script, 1%25"
     );
 }

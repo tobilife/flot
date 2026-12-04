@@ -1045,6 +1045,18 @@ cargo-mutants가 중간에 죽고 ERROR가 된다. flow 단계에서는 시작�
   `untested`가 나온다. 시간 의존 테스트가 흔들리지 않도록 예산 판단을 `Clock` 주입 가능한 함수로
   둔다(실제 시간 대신 "이미 X초 썼다"를 넘긴다).
 
+구현 기록 (PR #97, 2026-12-04): 예산이 다 되면 cargo-mutants를 멈추고, 그때까지 `outcomes.json`에
+적힌 결과(기준선이 통과한 경우만)와 스키마타가 잡은 것을 판정한다. 스키마타도 예산이 다 되면 잡은 것을
+돌려주고 나머지는 untested로 둔다. 남은 뮤턴트는 영수증 `untested`에, 예산은 `budget_secs`에 적고
+영수증은 `flot-gate-receipt-v3`로 올렸다(D5). missed가 하나라도 있으면 FAIL에 예산 이유를 덧붙이고,
+아니면 UNPROVEN(`tested 3 of 5 mutants within the budget of 40 s, …; 2 untested`). 아무 뮤턴트도
+테스트하기 전에 예산이 다 되면 지금처럼 ERROR다(무엇을 하다 넘었는지가 더 쓸모 있다). 계획과 다른 점:
+- 순서는 `digest(head||id)`가 아니라 cargo-mutants `--no-shuffle`(소스 순서)이다. 배치마다
+  cargo-mutants를 새로 띄우면 배치마다 트리 복사·빌드·기준선을 다시 하므로, 한 번 띄우고 예산에서
+  끊는 쪽이 같은 예산에 훨씬 많이 테스트한다. 같은 HEAD·같은 예산이면 같은 앞부분이 테스트된다.
+- 추정(`estimate.rs` 이동)은 하지 않았다. 끊는 방식은 추정이 필요 없다.
+- `verify`는 영수증의 `budget_secs`가 정책과 다르면 거부한다.
+
 ### 7.3 P4b: shard와 merge (CI 병렬)
 
 ```yaml

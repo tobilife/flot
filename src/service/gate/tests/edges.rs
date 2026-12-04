@@ -1,8 +1,8 @@
 //! What QA found the gate got wrong, each as it is now: a file under a
 //! directory `b`, a change cargo-mutants makes no mutant of, an output
 //! directory two gates take at once, the budget while the schemata test,
-//! a receipt whose verdict its own mutants do not bear out, and what verify
-//! says to do with a work tree that holds more than HEAD.
+//! a receipt whose verdict or reasons its own mutants do not bear out, and
+//! what verify says to do with a work tree that holds more than HEAD.
 
 use crate::core::gate::Verdict;
 use crate::service::gate::verify;
@@ -167,4 +167,24 @@ fn verify_says_how_to_clear_the_work_tree_without_another_head() {
     fixture.git(&["stash", "-q", "--include-untracked"]);
     let held = verify(fixture.root(), &gated.path, Some(&policy), None).unwrap();
     assert!(held.refusals.is_empty(), "{:?}", held.refusals);
+}
+
+#[test]
+fn a_receipt_with_its_verdict_for_other_reasons_is_refused_by_them() {
+    let fixture = Fixture::new();
+    let policy = fixture.policy("");
+    let gated = fixture.gate(&policy, None).unwrap();
+    // As a gate of another version wrote it, unsigned, its digest anew.
+    let mut earlier = gated.envelope.receipt.clone();
+    earlier.reasons = vec!["nothing to judge".into()];
+    let path = gated.path.with_file_name("earlier.json");
+    let text = serde_json::to_string(&earlier.unsigned()).unwrap();
+    std::fs::write(&path, text).unwrap();
+    let refused = verify(fixture.root(), &path, Some(&policy), None)
+        .unwrap()
+        .refusals;
+    assert_eq!(
+        refused,
+        ["its reasons are not those its mutants and scope come to, no code changed since the base; run the gate again"]
+    );
 }

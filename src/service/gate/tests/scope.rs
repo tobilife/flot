@@ -232,3 +232,28 @@ fn the_gate_runs_from_the_top_of_the_work_and_sees_through_links_into_it() {
         );
     }
 }
+
+#[test]
+fn rust_the_policy_does_not_judge_is_named_not_said_unchanged() {
+    let fixture = Fixture::new();
+    fixture.edit(
+        "pub fn add",
+        "pub fn mul(a: u32, b: u32) -> u32 {\n    a * b\n}\n\npub fn add",
+    );
+    fixture.commit("mul");
+    for (policy, why) in [
+        ("[rust]\ncode = [\"nothing/**\"]", "outside rust.code"),
+        ("exclude = [\"**\"]", "excluded"),
+    ] {
+        let (verdict, reasons, _) = judged(&fixture, policy);
+        assert_eq!(
+            (verdict, reasons),
+            (
+                Verdict::Unproven,
+                vec![format!(
+                    "no changed file is code the policy judges: src/lib.rs is {why}"
+                )]
+            )
+        );
+    }
+}

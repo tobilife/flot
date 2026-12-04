@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::mutants::Tested;
 
-use super::{Mutant, Scope};
+use super::{Language, Mutant, Scope};
 
 /// The gate's verdict. It shows how well the tests catch a change to the
 /// changed code, not that the code is right.
@@ -80,23 +80,57 @@ pub fn judge(mutants: &[Mutant], scope: &Scope, allow_timeouts: bool) -> (Verdic
         ));
     }
     if caught == 0 {
-        unproven.push(if !mutants.is_empty() && unviable == mutants.len() {
-            format!("none of the {unviable} mutants made of the change built, so none was tested")
+        unproven.extend(if !mutants.is_empty() && unviable == mutants.len() {
+            Some(format!(
+                "none of the {unviable} mutants made of the change built, so none was tested"
+            ))
         } else if !mutants.is_empty() {
-            "the tests caught no mutant of the change".to_string()
+            Some("the tests caught no mutant of the change".to_string())
         } else if !scope.judged.is_empty() {
-            "the changed lines hold no code cargo-mutants mutates".to_string()
+            Some("the changed lines hold no code cargo-mutants mutates".to_string())
         } else if !scope.deleted.is_empty() && scope.left_out.is_empty() {
-            "the change only deletes code; no mutant shows the tests catch a deletion".to_string()
+            Some("the change only deletes code; no mutant shows the tests catch a deletion".to_string())
         } else if !scope.left_out.is_empty() {
-            "the change only moves code, or changes comments, layout or tests, so no mutant was made of it".to_string()
+            Some("the change only moves code, or changes comments, layout or tests, so no mutant was made of it".to_string())
         } else {
-            "no code changed since the base".to_string()
+            unjudged(scope)
         });
     }
     if unproven.is_empty() {
         (Verdict::Pass, Vec::new())
     } else {
         (Verdict::Unproven, unproven)
+    }
+}
+
+/// Why no mutant was made of a change with no file the gate judges: the
+/// policy leaves its Rust out of `rust.code` or excludes its code, or no
+/// code changed. None when its files no mutant can prove are why.
+fn unjudged(scope: &Scope) -> Option<String> {
+    let outside: Vec<&String> = scope
+        .other
+        .iter()
+        .filter(|path| Language::of(path) == Some(Language::Rust))
+        .collect();
+    let excluded: Vec<&String> = scope.excluded.iter().collect();
+    let why: Vec<String> = [(outside, "outside rust.code"), (excluded, "excluded")]
+        .into_iter()
+        .filter_map(|(paths, why)| {
+            let (first, rest) = paths.split_first()?;
+            Some(match rest.len() {
+                0 => format!("{first} is {why}"),
+                more => format!("{first} and {more} more are {why}"),
+            })
+        })
+        .collect();
+    if !why.is_empty() {
+        Some(format!(
+            "no changed file is code the policy judges: {}",
+            why.join("; ")
+        ))
+    } else if scope.unproven.is_empty() {
+        Some("no code changed since the base".to_string())
+    } else {
+        None
     }
 }

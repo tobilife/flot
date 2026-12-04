@@ -7,6 +7,8 @@ use super::*;
 mod judging;
 /// The receipt, signed or not.
 mod receipt;
+/// A change none of whose code the policy judges.
+mod unjudged;
 
 #[test]
 fn a_policy_left_empty_judges_rust_with_every_feature_and_reviews_build_files() {

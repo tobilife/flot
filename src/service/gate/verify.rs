@@ -122,11 +122,20 @@ pub fn verify(
         }
     }
     let (verdict, reasons) = gate::judge(&receipt.mutants, &receipt.scope, policy.allow_timeouts);
-    if (verdict, &reasons) != (receipt.verdict, &receipt.reasons) {
+    if verdict != receipt.verdict {
         refusals.push(format!(
             "its verdict is {}, but its mutants and scope come to {}",
             format!("{:?}", receipt.verdict).to_uppercase(),
             format!("{verdict:?}").to_uppercase()
+        ));
+    } else if reasons != receipt.reasons {
+        // As a gate of another version, that gave other reasons, wrote it.
+        refusals.push(format!(
+            "its reasons are not those its mutants and scope come to, {}; run the gate again",
+            match reasons.is_empty() {
+                true => "none".to_string(),
+                false => reasons.join("; "),
+            }
         ));
     }
 

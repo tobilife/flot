@@ -179,3 +179,16 @@ fn an_adopted_process_ending_is_waited_for_not_charged() {
     );
     assert!(state.running[&0].escaped.is_empty(), "charged to none");
 }
+
+/// With nothing below it, a pass has nothing to wait for.
+#[test]
+fn a_pass_with_nothing_below_waits_for_nothing() {
+    let mut state = State {
+        running: BTreeMap::new(),
+        stopped: BTreeSet::new(),
+        unread: BTreeMap::new(),
+    };
+    // No process has this parent or group.
+    assert!(!pass(&mut state, 99_999_999, -1, -1));
+    assert!(!look(&mut state, &[], None, 99_999_999, -1, -1));
+}

@@ -234,7 +234,7 @@ pub(super) enum Command {
     ///
     /// The change is HEAD's since a base. Needs no flow. Exits 0 PASS, 1
     /// FAIL, 2 UNPROVEN, 3 ERROR.
-    Gate(GateArgs),
+    Gate(Box<GateArgs>),
     /// Manage the host signing key.
     Key {
         #[command(subcommand)]

@@ -28,7 +28,7 @@ inputs:
     description: On a pull request, post the report as a comment and update it on later runs. Needs `pull-requests write`.
     default: "true"
   shard:
-    description: "Test only this shard of the change's mutants, `k/n` with `k` from 0, as `${{ matrix.shard }}/4`: its receipt is uploaded as `flot-gate-shard-<k>` for a job with `merge` to judge, and the job fails only when it writes none."
+    description: "Test only this shard of the change's mutants, `k/n` with `k` from 0, as `0/4` from a matrix: its receipt is uploaded as `flot-gate-shard-<k>` for a job with `merge` to judge, and the job fails only when it writes none."
     default: ""
   merge:
     description: Merge the receipts the `shard` jobs of this run uploaded into the verdict on the change, and report it.

@@ -9,14 +9,19 @@ use super::super::{gate, merge, verify, Merging, Request};
 use super::Fixture;
 
 /// The receipt the gate on HEAD since `main` writes of `shard`, and where.
-fn sharded(fixture: &Fixture, policy: &Path, shard: Option<Shard>) -> (Receipt, PathBuf) {
+fn sharded(
+    fixture: &Fixture,
+    policy: &Path,
+    shard: Option<Shard>,
+    key: Option<&Path>,
+) -> (Receipt, PathBuf) {
     let out = fixture.outside("out");
     let gated = gate(&Request {
         root: fixture.root(),
         base: Some("main"),
         policy: Some(policy),
         out: Some(&out),
-        key: None,
+        key,
         cache: Some(&fixture.outside("cache")),
         shard,
         stop: &Default::default(),
@@ -50,10 +55,12 @@ fn a_change_judged_in_shards_and_merged_comes_to_what_one_gate_comes_to() {
     );
     fixture.commit("is_one, and half, weakly tested");
     let policy = fixture.policy("");
-    let (whole, _) = sharded(&fixture, &policy, None);
+    let (whole, _) = sharded(&fixture, &policy, None, None);
     assert!(whole.mutants.len() >= 4, "{whole:#?}");
-    let (zero, zero_path) = sharded(&fixture, &policy, Some(Shard { k: 0, n: 2 }));
-    let (one, one_path) = sharded(&fixture, &policy, Some(Shard { k: 1, n: 2 }));
+    let key = fixture.outside("gate.key");
+    let public = super::super::new_key(&key).unwrap();
+    let (zero, zero_path) = sharded(&fixture, &policy, Some(Shard { k: 0, n: 2 }), Some(&key));
+    let (one, one_path) = sharded(&fixture, &policy, Some(Shard { k: 1, n: 2 }), None);
     // Each tests its own, every other one, and together all of them.
     assert_eq!(zero.mutants.len() + one.mutants.len(), whole.mutants.len());
     assert!(!zero.mutants.is_empty() && !one.mutants.is_empty());
@@ -69,6 +76,27 @@ fn a_change_judged_in_shards_and_merged_comes_to_what_one_gate_comes_to() {
         checked.refusals,
         ["it is shard 0/2 of the change's mutants, no verdict on the change; merge the shards with `flot gate merge`"]
     );
+
+    // Each signed by the key trusted, or none merged.
+    let trusted = |receipts: &[PathBuf]| {
+        merge(&Merging {
+            receipts,
+            policy: Some(&policy),
+            out: &fixture.outside("trusted"),
+            key: None,
+            trust: Some(&public),
+        })
+        .map(|_| ())
+        .map_err(|error| format!("{error:#}"))
+    };
+    let said = trusted(&[zero_path.clone(), one_path.clone()]).unwrap_err();
+    assert!(
+        said.contains(" is not signed by the key trusted, "),
+        "{said}"
+    );
+    assert!(said.starts_with(&one_path.display().to_string()), "{said}");
+    let (_, signed_one) = sharded(&fixture, &policy, Some(Shard { k: 1, n: 2 }), Some(&key));
+    assert_eq!(trusted(&[zero_path.clone(), signed_one]), Ok(()));
 
     let out = fixture.outside("merged");
     let receipts = [one_path, zero_path];

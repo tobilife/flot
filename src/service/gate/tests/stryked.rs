@@ -189,6 +189,13 @@ fn stryker_not_installed_failing_or_past_the_budget_is_an_error() {
     );
     let said = error("[js]\ninstall = \"true\"");
     assert!(said.ends_with("StrykerJS is not installed in the project: add @stryker-mutator/core and its test runner's plugin, as @stryker-mutator/vitest-runner, to devDependencies"), "{said}");
+    // Nor is one that says a version and fails.
+    let failing = "[js]\ninstall = \"mkdir -p node_modules/.bin && printf '#!/bin/sh\\\\necho 10.1.1\\\\nexit 1\\\\n' > node_modules/.bin/stryker && chmod +x node_modules/.bin/stryker\"";
+    let said = error(failing);
+    assert!(
+        said.contains("StrykerJS is not installed in the project: "),
+        "{said}"
+    );
     let said = error(&installing("fail"));
     assert!(
         said.contains("StrykerJS failed; its log, ")

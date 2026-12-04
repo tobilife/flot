@@ -7,7 +7,7 @@ use serde_json::json;
 
 use crate::core::gate::parse_policy;
 
-use super::{command, config, named, runner, Scratch, Stryker};
+use super::{command, config, named, quoted, runner, Scratch, Stryker};
 
 #[test]
 fn the_runner_is_the_policys_or_the_one_whose_plugin_the_package_names() {
@@ -120,15 +120,15 @@ fn stryker_is_the_nearest_from_the_project_up_to_the_top() {
         "{said}"
     );
     let bin = |at: &Path| {
-        let bin = at.join("node_modules/.bin");
-        std::fs::create_dir_all(&bin).unwrap();
-        std::fs::write(bin.join("stryker"), "").unwrap();
-        bin.join("stryker").to_string_lossy().into_owned()
+        std::fs::create_dir_all(at.join("node_modules/.bin")).unwrap();
+        let bin = at.join("node_modules/.bin/stryker");
+        std::fs::write(&bin, "").unwrap();
+        quoted(&bin.to_string_lossy())
     };
     let top = bin(dir.path());
-    assert!(command(&scratch, "packages/age").unwrap().contains(&top));
-    assert!(command(&scratch, "").unwrap().contains(&top));
+    assert_eq!(command(&scratch, "packages/age").unwrap(), top);
+    assert_eq!(command(&scratch, "").unwrap(), top);
     let age = bin(&dir.path().join("packages/age"));
-    assert!(command(&scratch, "packages/age").unwrap().contains(&age));
-    assert!(command(&scratch, "packages/other").unwrap().contains(&top));
+    assert_eq!(command(&scratch, "packages/age").unwrap(), age);
+    assert_eq!(command(&scratch, "packages/other").unwrap(), top);
 }

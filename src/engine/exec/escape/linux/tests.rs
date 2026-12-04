@@ -91,3 +91,46 @@ fn an_orphan_whose_environment_reads_empty_is_looked_at_again_first() {
     assert!(!state.unread.contains_key(&pid));
     assert!(parent.wait().is_ok());
 }
+
+#[test]
+fn an_orphan_of_a_command_this_flot_swept_is_stopped_and_charged_to_no_other() {
+    // As above, a shell stands in for flot. What it starts carries the
+    // token of a command of this process no longer running.
+    let token = format!("{}-{}", std::process::id(), u64::MAX);
+    let mut parent = Command::new("/bin/sh")
+        .args(["-c", "/bin/sleep 5 & wait"])
+        .env(TOKEN_ENV, &token)
+        .spawn()
+        .unwrap();
+    let me = parent.id() as libc::pid_t;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let pid = loop {
+        let found = processes()
+            .into_iter()
+            .find(|process| process.ppid == me && comm(process.pid).trim() == "sleep");
+        if let Some(process) = found {
+            break process.pid;
+        }
+        assert!(Instant::now() < deadline, "sleep never started");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    let mut state = State {
+        running: BTreeMap::new(),
+        stopped: BTreeSet::new(),
+        unread: BTreeMap::new(),
+    };
+    let other = Running {
+        group: 0,
+        token: "1-0".into(),
+        ended: false,
+        escaped: BTreeMap::new(),
+    };
+    state.running.insert(0, other);
+    while mark_of(pid) == Mark::Unread {
+        assert!(Instant::now() < deadline, "its environment was never read");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(pass(&mut state, me, 0, 0), "it is stopped");
+    assert!(state.running[&0].escaped.is_empty(), "charged to another");
+    assert!(parent.wait().is_ok());
+}

@@ -68,6 +68,23 @@ fn first_error(log: &str) -> Option<String> {
     )
 }
 
+/// `text` without its ANSI colour sequences (`ESC [ … m`), as a log of a
+/// cargo told `CARGO_TERM_COLOR=always` holds them.
+fn uncoloured(text: &str) -> String {
+    let mut plain = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("\x1b[") {
+        plain.push_str(&rest[..at]);
+        let after = &rest[at + 2..];
+        rest = match after.find('m') {
+            Some(end) => &after[end + 1..],
+            None => "",
+        };
+    }
+    plain.push_str(rest);
+    plain
+}
+
 /// Refused, saying why, when `value`, cargo-mutants' outcomes in `dir`,
 /// says the tests did not pass unmutated, as `policy` runs them.
 pub(super) fn passed(value: &Value, dir: &Path, policy: &Policy) -> Result<()> {
@@ -87,10 +104,14 @@ pub(super) fn passed(value: &Value, dir: &Path, policy: &Policy) -> Result<()> {
                 .components()
                 .all(|part| matches!(part, Component::Normal(_)))
         })
-        .map(|path| dir.join(path));
+        .map(|path| {
+            path.split('/')
+                .fold(dir.to_path_buf(), |at, part| at.join(part))
+        });
     let text = log
         .as_ref()
         .and_then(|log| std::fs::read_to_string(log).ok())
+        .map(|text| uncoloured(&text))
         .unwrap_or_default();
     let built = unmutated
         .phase_results
@@ -144,7 +165,7 @@ mod tests {
     fn the_tests_unmutated_say_why_no_mutant_was_tested_and_where_the_log_is() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("log")).unwrap();
-        let log = dir.path().join("log/baseline.log");
+        let log = dir.path().join("log").join("baseline.log");
         let policy = crate::core::gate::parse_policy("[rust]\ntimeout_secs = 7").unwrap();
         let why = |value: &Value| format!("{:#}", passed(value, dir.path(), &policy).unwrap_err());
         let ok = serde_json::json!("Success");
@@ -159,6 +180,15 @@ mod tests {
         assert_eq!(
             why(&unbuilt),
             format!("the code does not build unmutated, so no mutant was tested: error[E0308]: mismatched types, at src/lib.rs:2:44; cargo-mutants' log of them is {}", log.display())
+        );
+        // The same, as a cargo told to colour writes it.
+        std::fs::write(
+            &log,
+            "\x1b[0m\x1b[1m\x1b[38;5;9merror[E0308]\x1b[0m\x1b[1m: mismatched types\x1b[0m\n \x1b[0m\x1b[1m\x1b[38;5;12m--> \x1b[0msrc/lib.rs:2:44\n",
+        )
+        .unwrap();
+        assert!(
+            why(&unbuilt).contains("tested: error[E0308]: mismatched types, at src/lib.rs:2:44; ")
         );
 
         std::fs::write(&log, "test a::b ... FAILED\ntest a::c ... ok\n").unwrap();

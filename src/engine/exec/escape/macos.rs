@@ -210,6 +210,7 @@ pub(super) fn pass(
             Some(owner) => {
                 owner.escaped.insert(pid, true);
             }
+            None if super::swept_here(token.as_deref()) => {}
             None => {
                 for running in state.running.values_mut() {
                     running.escaped.entry(pid).or_insert(false);

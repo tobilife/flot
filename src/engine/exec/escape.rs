@@ -96,6 +96,15 @@ fn token(id: u64) -> String {
     format!("{}-{id}", std::process::id())
 }
 
+/// Whether `token` is of a command this flot ran and has swept: what it
+/// left is stopped, but charged to no command still running, which it is
+/// not below. A command's own tools move processes into groups of their
+/// own (cargo-mutants runs each `cargo test` so), which can be found only
+/// after the command's sweep is over.
+fn swept_here(token: Option<&str>) -> bool {
+    token.is_some_and(|token| token.starts_with(&format!("{}-", std::process::id())))
+}
+
 /// One command, from before it is spawned until it is swept.
 pub struct Watch {
     id: u64,

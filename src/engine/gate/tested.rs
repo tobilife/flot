@@ -141,6 +141,8 @@ pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
     for key in ["TMPDIR", "TMP", "TEMP"] {
         env.insert(key.into(), scratch.0.to_string_lossy().into_owned());
     }
+    // Its logs are read, by people and by the gate, as text.
+    env.insert("CARGO_TERM_COLOR".into(), "never".into());
     let dir = run.out.join("mutants.out");
     let done = AtomicBool::new(false);
     let ran = std::thread::scope(|scope| {

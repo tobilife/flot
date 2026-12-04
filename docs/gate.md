@@ -436,6 +436,12 @@ nothing tested; the change it mutates, without what only moved or changed
 comments, layout or tests; and a receipt bound to the commit, tree, diff
 and policy, signed, that `flot gate verify` checks against the repository.
 
+A gate killed outright (SIGKILL, `timeout -s KILL`, a CI job cancelled)
+writes no receipt, and leaves nothing running: on Linux and macOS its
+lifeline stops cargo-mutants, the `cargo test` it started in a group of
+its own, and the schemata's tests, an endless mutant's among them
+([Execution](flows.md#execution)).
+
 ## Limits
 
 - It proves the tests catch a change, not that the code is right. A test

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::super::Running;
+use super::super::{Running, TOKEN_ENV};
 use super::*;
 
 fn start(command: &mut Command) -> Child {

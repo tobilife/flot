@@ -1,0 +1,93 @@
+//! Tests of finding escaped processes on Linux: the token a process was
+//! started with, and what a pass waits for.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::process::{Child, Command};
+
+use super::super::Running;
+use super::*;
+
+fn comm(pid: libc::pid_t) -> String {
+    std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default()
+}
+
+#[test]
+fn an_empty_environment_is_unread_not_tokenless() {
+    let sleep = || {
+        let mut command = Command::new("/bin/sleep");
+        command.arg("5").env_clear();
+        command
+    };
+    let mut marked = sleep().env(TOKEN_ENV, "1-2").spawn().unwrap();
+    let mut other = sleep().env("A", "1").spawn().unwrap();
+    let mut empty = sleep().spawn().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mark = |child: &Child| loop {
+        let mark = mark_of(child.id() as libc::pid_t);
+        if mark != Mark::Unread || Instant::now() >= deadline {
+            break mark;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert_eq!(mark(&marked), Mark::Token("1-2".into()));
+    assert_eq!(mark(&other), Mark::Tokenless);
+    assert_eq!(mark_of(empty.id() as libc::pid_t), Mark::Unread);
+    for child in [&mut marked, &mut other, &mut empty] {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+#[test]
+fn an_orphan_whose_environment_reads_empty_is_looked_at_again_first() {
+    // A shell stands in for flot, so that no other test's process is
+    // its child; what it starts drops its environment. Both stay in
+    // this process's group, where the sweeps of other tests look past
+    // them, and this pass is told of no group of flot's own.
+    let mut parent = Command::new("/bin/sh")
+        .args(["-c", "env -i /bin/sleep 5 & wait"])
+        .spawn()
+        .unwrap();
+    let me = parent.id() as libc::pid_t;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let pid = loop {
+        let found = processes()
+            .into_iter()
+            .find(|process| process.ppid == me && comm(process.pid).trim() == "sleep");
+        if let Some(process) = found {
+            break process.pid;
+        }
+        assert!(Instant::now() < deadline, "sleep never started");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    let own_group = 0;
+    let mut state = State {
+        running: BTreeMap::new(),
+        stopped: BTreeSet::new(),
+        unread: BTreeMap::new(),
+    };
+    state.running.insert(
+        0,
+        Running {
+            group: 0,
+            token: "1-0".into(),
+            ended: true,
+            escaped: BTreeMap::new(),
+        },
+    );
+    assert!(pass(&mut state, me, own_group, 0), "it is waited for");
+    assert!(state.running[&0].escaped.is_empty(), "charged at once");
+    assert!(state.unread.contains_key(&pid));
+    assert_eq!(comm(pid).trim(), "sleep", "stopped at once");
+    // Still empty once the wait is over: it has no environment.
+    state.unread.insert(pid, Instant::now() - UNREAD);
+    pass(&mut state, me, own_group, 0);
+    let charged: Vec<(u32, bool)> = state.running[&0]
+        .escaped
+        .iter()
+        .map(|(&pid, &traced)| (pid, traced))
+        .collect();
+    assert_eq!(charged, [(pid as u32, false)]);
+    assert!(!state.unread.contains_key(&pid));
+    assert!(parent.wait().is_ok());
+}

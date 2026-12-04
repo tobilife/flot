@@ -25,6 +25,9 @@
 //!
 //! A process that moves into flot's own process group is not told apart
 //! from the git processes flot runs itself, and is not found.
+//!
+//! Should flot be killed outright, its lifeline finds by their tokens the
+//! processes its commands left, and stops them.
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -38,7 +41,11 @@ use std::sync::{Mutex, MutexGuard, Once};
 use std::time::{Duration, Instant};
 
 #[cfg(target_os = "linux")]
+pub(super) use self::linux::marked;
+#[cfg(target_os = "linux")]
 use self::linux::{pass, watch_orphans};
+#[cfg(target_os = "macos")]
+pub(super) use self::macos::marked;
 #[cfg(target_os = "macos")]
 use self::macos::{inspect, pass, watch_orphans, STARTED};
 

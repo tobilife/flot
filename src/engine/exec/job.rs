@@ -25,7 +25,9 @@ pub struct Job(HANDLE);
 
 impl Drop for Job {
     // Closing the last handle kills whatever is still in the job, so a
-    // step cannot outlive the flot that ran it.
+    // step cannot outlive the flot that ran it. Only flot holds one, since
+    // the handle is not inheritable, and the system closes it as flot
+    // exits however it ends, killed outright included.
     fn drop(&mut self) {
         unsafe { CloseHandle(self.0) };
     }

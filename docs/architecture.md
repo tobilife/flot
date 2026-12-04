@@ -35,7 +35,10 @@ process execution. `baseline` compares a proof with a git revision through
 in a process group of its own; on Linux flot is also a child subreaper and
 tags each command with `FLOT_COMMAND_ID`, so after a command it can find in
 `/proc` every adopted process that left its group, stop it, and hand it to
-the runner, which turns it into a limitation and unverified claims.
+the runner, which turns it into a limitation and unverified claims. Should
+flot be killed outright, `exec::lifeline` stops what it ran: the binary
+starts itself again, in a group of its own, and flot tells that copy each
+group it starts and stops over a socket whose end closes with flot.
 `progress` is what a run reports while it goes (steps starting, the lines
 `exec` reads from them, how each ended) to a sink in `RunOptions`; the
 engine only calls it, the CLI renders it on stderr, and nothing it carries

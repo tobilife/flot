@@ -2,10 +2,13 @@
 //! records the processes below each running command, and libproc and
 //! sysctl tell of each process.
 
+mod token;
 mod watcher;
 
-use super::{state, State, TOKEN_ENV};
+use super::{state, State};
 
+pub(in crate::engine::exec) use token::marked;
+use token::token_of;
 pub(super) use watcher::{Process, STARTED};
 use watcher::{LAUNCHD, POLL};
 
@@ -81,72 +84,6 @@ fn processes() -> Vec<Process> {
         .into_iter()
         .filter_map(inspect)
         .collect()
-}
-
-/// The largest block of arguments and environment a process can have.
-fn argument_space() -> Option<usize> {
-    let mut name = [libc::CTL_KERN, libc::KERN_ARGMAX];
-    let mut space: libc::c_int = 0;
-    let mut size = std::mem::size_of::<libc::c_int>();
-    // SAFETY: the kernel writes at most `size` bytes into `space`.
-    let rc = unsafe {
-        libc::sysctl(
-            name.as_mut_ptr(),
-            2,
-            (&raw mut space).cast(),
-            &mut size,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    if rc == 0 {
-        usize::try_from(space).ok()
-    } else {
-        None
-    }
-}
-
-/// The token in the environment `pid` was started with, if it kept one.
-/// KERN_PROCARGS2 gives the process's argument count, then the path it
-/// was started from, padded with NULs, then each argument and each
-/// environment entry, NUL terminated; the kernel gives it only for a
-/// process of flot's own user. `area` is sized once to hold the largest
-/// such block, and reused from one process to the next.
-fn token_of(pid: libc::pid_t, area: &mut Vec<u8>) -> Option<String> {
-    if area.is_empty() {
-        area.resize(argument_space()?, 0);
-    }
-    let mut name = [libc::CTL_KERN, libc::KERN_PROCARGS2, pid];
-    let mut size = area.len();
-    // SAFETY: the kernel writes at most `size` bytes into `area`, and
-    // sets `size` to how many it wrote.
-    let rc = unsafe {
-        libc::sysctl(
-            name.as_mut_ptr(),
-            3,
-            area.as_mut_ptr().cast(),
-            &mut size,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    if rc != 0 {
-        return None;
-    }
-    let (count, strings) = area.get(..size)?.split_first_chunk::<4>()?;
-    let count = usize::try_from(i32::from_ne_bytes(*count)).ok()?;
-    let mut strings = strings.split(|byte| *byte == 0);
-    strings.next()?;
-    let prefix = format!("{TOKEN_ENV}=");
-    strings
-        .skip_while(|string| string.is_empty())
-        .skip(count)
-        .take_while(|string| !string.is_empty())
-        .find_map(|entry| {
-            entry
-                .strip_prefix(prefix.as_bytes())
-                .map(|value| String::from_utf8_lossy(value).into_owned())
-        })
 }
 
 /// Add to each running command every process whose parent is recorded

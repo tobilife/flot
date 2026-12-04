@@ -14,6 +14,8 @@ use anyhow::{Context, Result};
 use super::escape;
 #[cfg(windows)]
 use super::job;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+use super::lifeline;
 use super::output::drain;
 #[cfg(not(windows))]
 use super::stop_group;
@@ -127,6 +129,10 @@ pub fn run_confined(
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let spawned = builder.spawn();
     let mut child = spawned.with_context(|| format!("cannot start `{command}`"))?;
+    // From here on, should flot be killed outright, its lifeline stops the
+    // group. Killed before this, flot leaves the group running.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let held = lifeline::hold(child.id());
     // Windows has no process groups to signal; a job object holds the step
     // and everything it starts instead.
     #[cfg(windows)]
@@ -183,6 +189,10 @@ pub fn run_confined(
     // returning at all.
     #[cfg(not(windows))]
     let stopped_others = stop_group(&child);
+    // Released before the leader is reaped, while its pid still pins the
+    // group's id.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    drop(held);
     #[cfg(windows)]
     let stopped_others = {
         let leader_running = matches!(child.try_wait(), Ok(None));

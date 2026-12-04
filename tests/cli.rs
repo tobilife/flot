@@ -38,6 +38,9 @@ mod held;
 mod init;
 #[path = "cli/keying.rs"]
 mod keying;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[path = "cli/lifeline.rs"]
+mod lifeline;
 #[path = "cli/log.rs"]
 mod log;
 #[path = "cli/markdown.rs"]

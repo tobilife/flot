@@ -485,6 +485,21 @@ runs is noticed. Ctrl-C (or SIGTERM, SIGHUP; on Windows, Ctrl-C or closing the
 console) stops the running steps with their process groups and still records
 the run; a second one exits at once.
 
+Killed outright (SIGKILL, the OOM killer, `timeout -s KILL`, a CI job
+cancelled), or exiting at a second Ctrl-C, flot records nothing, but what
+it ran does not keep running. On Linux and macOS the first command flot
+starts also starts its lifeline: flot's own binary again, in a process
+group of its own that ignores SIGINT, SIGTERM and SIGHUP. Once flot is
+gone, however it went, the lifeline stops the process group of every step
+command, proof and gate test still running, then every process left that
+carries one of flot's `FLOT_COMMAND_ID`s, such as the `cargo test`
+cargo-mutants starts in a group of its own, and exits. Should flot be
+killed in the moment between starting a command and telling its lifeline,
+that command keeps running, as does a process that left its group and
+cleared its environment. On Windows the job object closes with flot and
+stops the step and everything it started. Should the lifeline not start,
+commands run without one.
+
 Steps are not sandboxed. A step runs with your user's permissions and
 environment and can read or write anything you can, the `.flot` store included.
 flot records and judges what steps did; it does not confine them. Run flows

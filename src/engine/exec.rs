@@ -3,13 +3,16 @@
 //!
 //! Output is read on dedicated threads so a chatty step cannot deadlock on a
 //! full pipe buffer, and a step that outlives its budget is stopped together
-//! with the process group it leads rather than being left behind.
+//! with the process group it leads rather than being left behind. On Linux
+//! and macOS a lifeline stops it should flot be killed outright.
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod escape;
 mod interrupt;
 #[cfg(windows)]
 mod job;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod lifeline;
 mod output;
 mod run;
 

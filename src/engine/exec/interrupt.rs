@@ -50,8 +50,9 @@ impl StopSignal {
 
 /// Route SIGINT, SIGTERM and SIGHUP to the interrupt flag. Every step leads
 /// its own process group, so a terminal's Ctrl-C reaches only flot; without
-/// this, flot would die and leave the step running, unrecorded. A second
-/// signal exits at once, for a user who does not want to wait.
+/// this, flot would die at once and record nothing, leaving its lifeline to
+/// stop the step (on Windows, its job object). A second signal exits at
+/// once that way, for a user who does not want to wait.
 pub fn install_interrupt_handlers() {
     // Windows: Ctrl-C and closing the console. Steps start in their own
     // process group, which a console Ctrl-C does not reach.

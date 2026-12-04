@@ -16,22 +16,22 @@ use super::{command, test_args, watched, Binary, Fast, MUTANT, TRACE};
 
 /// The tests of a binary that reached a function: some by name, or any, when
 /// a thread or process no test is named for reached it.
-type Tests = Option<BTreeSet<String>>;
+pub(super) type Tests = Option<BTreeSet<String>>;
 
 /// Which tests reached each function, by binary, and how long each binary
 /// took unmutated.
 pub(super) struct Reached {
-    by: BTreeMap<u32, BTreeMap<usize, Tests>>,
-    took: Vec<Duration>,
+    pub(super) by: BTreeMap<u32, BTreeMap<usize, Tests>>,
+    pub(super) took: Vec<Duration>,
     /// The tests of each binary.
-    tests: Vec<Arc<BTreeSet<String>>>,
+    pub(super) tests: Vec<Arc<BTreeSet<String>>>,
 }
 
 /// The most tests named to a binary; past it, it runs them all.
 const NAMED: usize = 100;
 
 /// What cargo sets when it runs a test binary of `binary`'s package.
-fn env(binary: &Binary) -> BTreeMap<String, String> {
+pub(super) fn env(binary: &Binary) -> BTreeMap<String, String> {
     BTreeMap::from([
         (
             "CARGO_MANIFEST_DIR".into(),
@@ -113,25 +113,34 @@ pub(super) fn baseline(fast: &Fast, binaries: &[Binary]) -> Result<Reached> {
         }
         reached.took.push(Duration::from_millis(ran.duration_ms));
         reached.tests.push(Arc::new(listed_tests.clone()));
-        for entry in std::fs::read_dir(&dir)? {
-            for line in std::fs::read_to_string(entry?.path())?.lines() {
-                let (function, thread) = line.split_once(' ').unwrap_or((line, ""));
-                let Ok(function) = function.parse() else {
-                    continue;
-                };
-                let known = listed_tests.contains(thread);
-                let tests = reached.by.entry(function).or_default().entry(index);
-                let named = tests.or_insert_with(|| Some(BTreeSet::new()));
-                match named {
-                    Some(names) if known => {
-                        names.insert(thread.to_string());
-                    }
-                    _ => *named = None,
+        for (function, thread) in hits(&dir)? {
+            let known = listed_tests.contains(&thread);
+            let tests = reached.by.entry(function).or_default().entry(index);
+            let named = tests.or_insert_with(|| Some(BTreeSet::new()));
+            match named {
+                Some(names) if known => {
+                    names.insert(thread);
                 }
+                _ => *named = None,
             }
         }
     }
     Ok(reached)
+}
+
+/// Each function the processes tracing into `dir` reached, with the name
+/// of the thread that reached it.
+pub(super) fn hits(dir: &std::path::Path) -> Result<Vec<(u32, String)>> {
+    let mut hits = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        for line in std::fs::read_to_string(entry?.path())?.lines() {
+            let (function, thread) = line.split_once(' ').unwrap_or((line, ""));
+            if let Ok(function) = function.parse() {
+                hits.push((function, thread.to_string()));
+            }
+        }
+    }
+    Ok(hits)
 }
 
 /// The name of the file at `path`.

@@ -438,6 +438,15 @@ catching 171 and cargo-mutants testing the 28 left (27 that did not build,
 one in no function). The run that built the cache from nothing took 756 s.
 Both receipts list the same 199 mutants with the same results.
 
+Running a binary's tests alone first (see [Schemata](#schemata)), measured
+on the same change, machine and policy: 196 s from nothing (340 s before)
+and 177 s with the cache built (318 s before), the same 199 mutants with the
+same results. The 703 tests of the binaries a thread or process reached
+took 25 s alone, and no mutant ran a whole binary any more (23 did, 506 s of
+the mutants' test time), so the schemata tested their 171 mutants in 38 s
+instead of 207 s. Most of what is left is cargo-mutants: its own unmutated
+build and tests (38 s) and the 27 mutants that did not build as schemata.
+
 ## Schemata
 
 Before cargo-mutants, on Unix, the gate builds every mutant of the change at
@@ -446,9 +455,15 @@ function with mutants becomes a `match` on the mutant a process runs, read
 from `FLOT_SCHEMATA_MUTANT`, an arm for each and the body as it was for any
 other. The code is put back as it was before any test runs, so a test that reads
 it reads it as committed. The tests run once unmutated, noting which test
-reached which function, then each mutant runs on the tests that reached its function, the
-whole test binary when a thread or process no test is named for reached it,
-and stops at the first test libtest says failed.
+reached which function, then each mutant runs on the tests that reached its function,
+and stops at the first test libtest says failed. A function reached by a
+thread a test started, or by a process it ran (a CLI's tests running its
+binary), is reached by no test by name. When two mutants or more would run
+a test binary whole for it, each test of that binary first runs alone,
+unmutated, tracing into a directory of its own, so whatever it started is
+its own; the function is then the tests' that reached it alone, and the
+whole binary's still when none did, when one of the binary's tests fails
+alone, or when the budget runs out before they have all run.
 
 This only ever says a test caught a mutant: a test failed, in time, saying
 so, not for want of memory. Every other mutant goes to cargo-mutants, which

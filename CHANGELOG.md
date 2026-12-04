@@ -9,6 +9,16 @@ dropped its environment, which left their claims unverified. It is now taken
 as one that has ended. This is what made a test of flot's own fail now
 and then.
 
+The gate is about twice as fast on a change whose code tests reach through
+threads or processes they start, as a CLI's tests running its binary: such
+a function was reached by no test by name, so each of its mutants ran the
+whole test binary. Now, when two mutants or more would, each test of that
+binary first runs alone, unmutated, tracing what it started into a
+directory of its own, and a mutant runs on the tests that reached its
+function. On flot's own `d59a947` since `2e9c281` (199 mutants, 4 cores):
+340 s to 196 s from nothing, 318 s to 177 s with the cache built, the same
+results.
+
 The README says what flot is for and when to use each part before its
 examples: the two questions it answers, a table from what you want to do
 to the command, how to run the gate, read its verdicts, write its policy,

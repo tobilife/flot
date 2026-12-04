@@ -19,6 +19,7 @@ use crate::engine::exec::{self, Limits, StopSignal};
 
 use super::{past_budget, quoted, Step, Told, ITS_VARIABLES, PRINTED};
 
+mod alone;
 mod trace;
 mod work;
 
@@ -163,8 +164,13 @@ pub fn caught(
         .filter(|(mutant, _)| !built.left.contains(mutant))
         .collect();
     (fast.tell)(&Step::Unmutated);
-    let reached = trace::baseline(fast, &built.binaries)?;
+    let mut reached = trace::baseline(fast, &built.binaries)?;
     note("ran the tests unmutated".into());
+    let whole = alone::whole(&reached, &built.binaries, mutants, &functions);
+    if whole.values().any(|&mutants| mutants >= alone::WORTH) {
+        let ran = alone::attribute(fast, &built.binaries, &mut reached, &whole)?;
+        note(format!("ran {ran} tests alone, unmutated"));
+    }
     // Past the budget, what it caught stands, and the rest is untested.
     let (caught, each) = trace::run_mutants(fast, &built.binaries, &reached, mutants, &functions);
     note(format!(

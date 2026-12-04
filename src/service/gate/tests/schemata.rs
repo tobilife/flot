@@ -1,6 +1,6 @@
 //! The mutants found caught on the schemata, and those left to
-//! cargo-mutants: a function the schemata cannot hold, and one only a
-//! thread no test is named for reaches.
+//! cargo-mutants: a function the schemata cannot hold, and one only
+//! threads no test is named for reach.
 
 use crate::core::gate::Verdict;
 
@@ -90,17 +90,21 @@ pub fn options() -> Opts {
         "{log}"
     );
     assert!(log.contains("s  ran 6 mutants, 6 caught\n"), "{log}");
-    // A thread no test is named for reaches triple: its mutants run the
-    // whole binary, stopped at the first test that fails, not after the
-    // one that sleeps a minute.
+    // Threads no test is named for reach triple: the binary's tests run
+    // alone first, so its mutants run the three tests that reached it,
+    // not the whole binary, stopped at the first that fails, not after
+    // the one that sleeps a minute.
+    assert!(log.contains("s  ran 7 tests alone, unmutated\n"), "{log}");
     let each: Vec<&str> = log
         .lines()
         .filter(|line| line.contains("  mutant "))
         .collect();
-    let whole = each
-        .iter()
-        .filter(|line| line.ends_with(", 1 of whole binaries"));
-    assert_eq!(whole.count(), 4, "{log}");
+    assert_eq!(each.len(), 6, "{log}");
+    assert!(
+        each.iter()
+            .all(|line| line.ends_with(", 0 of whole binaries")),
+        "{log}"
+    );
     for line in &each {
         assert!(line.contains(" caught in 1 runs, "), "{log}");
         let secs: f64 = line

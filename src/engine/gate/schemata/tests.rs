@@ -125,23 +125,25 @@ fn the_cache_another_gate_holds_is_waited_for_until_the_budget_or_a_stop() {
     let held = open();
     held.lock().unwrap();
     let policy = parse_policy("").unwrap();
-    let stop = StopSignal::default();
-    let waited = |millis: u64| {
+    let (stop, going) = (StopSignal::default(), StopSignal::default());
+    let waited = |millis: u64, stop: &StopSignal| {
         let fast = Fast {
             policy: &policy,
             cache: outside.path(),
             jobs: 1,
             memory: 1 << 30,
             deadline: std::time::Instant::now() + std::time::Duration::from_millis(millis),
-            stop: &stop,
+            stop,
             tell: &|_| {},
         };
         locked(&open(), &fast).map_err(|error| error.to_string())
     };
     let ran_out = "the gate's budget ran out while another gate of this work tree held its cache";
-    assert_eq!(waited(300), Err(ran_out.into()));
+    assert_eq!(waited(300, &stop), Err(ran_out.into()));
     stop.stop();
-    assert_eq!(waited(60_000), Err("the gate was stopped".into()));
+    assert_eq!(waited(60_000, &stop), Err("the gate was stopped".into()));
+    // Let go, it is taken. A child another test forks in the meantime
+    // holds the lock until it execs, so this waits a little for that.
     drop(held);
-    assert_eq!(waited(0), Ok(()));
+    assert_eq!(waited(10_000, &going), Ok(()));
 }

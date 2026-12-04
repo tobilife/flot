@@ -59,7 +59,9 @@ fn refused(fixture: &Fixture, text: &str) -> (String, PathBuf, Duration) {
 
 /// cargo-mutants' log of the tests unmutated, in `out`.
 fn unmutated_log(out: &Path) -> String {
-    out.join("mutants.out/log/baseline.log")
+    out.join("mutants.out")
+        .join("log")
+        .join("baseline.log")
         .display()
         .to_string()
 }
@@ -141,7 +143,9 @@ fn code_that_does_not_build_or_a_test_that_fails_unmutated_is_named_with_the_log
     );
     fixture.commit("widen, which does not build");
     let (error, out, _) = refused(&fixture, "");
-    let said = "the code does not build unmutated, so no mutant was tested: error[E0308]: mismatched types, at src/lib.rs:2:5; cargo-mutants' log of them is ";
+    // Where, as the compiler wrote it: with the platform's separator.
+    let at = std::path::Path::new("src").join("lib.rs");
+    let said = format!("the code does not build unmutated, so no mutant was tested: error[E0308]: mismatched types, at {}:2:5; cargo-mutants' log of them is ", at.display());
     assert_eq!(error, format!("{said}{}", unmutated_log(&out)));
 
     let fixture = Fixture::new();

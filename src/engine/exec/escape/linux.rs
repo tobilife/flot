@@ -18,15 +18,14 @@ struct Process {
     pid: libc::pid_t,
     ppid: libc::pid_t,
     pgid: libc::pid_t,
+    /// It has exited, or is past the start of its exit: it runs nothing of
+    /// its own any more. A large one stays so a while, its environment no
+    /// longer readable, as its memory is given back (some 50 ms for 3 GB
+    /// measured), and is no more an escapee than one that has exited.
     zombie: bool,
-    /// Past the start of its exit: it runs nothing of its own any more.
-    /// A large one stays so a while, its environment no longer readable,
-    /// as its memory is given back (some 50 ms for 3 GB measured).
-    exiting: bool,
 }
 
-/// Every process, read from /proc: after the parenthesized command name
-/// of /proc/<pid>/stat come its state, parent and process group.
+/// Every process, read from /proc.
 fn processes() -> Vec<Process> {
     let Ok(entries) = std::fs::read_dir("/proc") else {
         return Vec::new();
@@ -47,7 +46,7 @@ fn processes() -> Vec<Process> {
 fn read_stat(pid: libc::pid_t, stat: &str) -> Option<Process> {
     let after = &stat[stat.rfind(')')? + 1..];
     let mut fields = after.split_whitespace();
-    let zombie = fields.next()? == "Z";
+    let exited = fields.next()? == "Z";
     let ppid = fields.next()?.parse().ok()?;
     let pgid = fields.next()?.parse().ok()?;
     let flags: u32 = fields.nth(3)?.parse().ok()?;
@@ -55,8 +54,7 @@ fn read_stat(pid: libc::pid_t, stat: &str) -> Option<Process> {
         pid,
         ppid,
         pgid,
-        zombie,
-        exiting: flags & libc::PF_EXITING as u32 != 0,
+        zombie: exited || flags & libc::PF_EXITING as u32 != 0,
     })
 }
 
@@ -129,18 +127,6 @@ pub(super) fn pass(
     let processes = processes();
     // Asked after the look, so a lifeline that started before it is known.
     let lifeline = super::super::lifeline::pid();
-    look(state, &processes, lifeline, me, own_group, group)
-}
-
-/// A pass over `processes`, as read once.
-fn look(
-    state: &mut State,
-    processes: &[Process],
-    lifeline: Option<libc::pid_t>,
-    me: libc::pid_t,
-    own_group: libc::pid_t,
-    group: libc::pid_t,
-) -> bool {
     state
         .stopped
         .retain(|stopped| processes.iter().any(|process| process.pgid == *stopped));
@@ -150,7 +136,7 @@ fn look(
             .any(|process| process.pid == *pid && process.ppid == me && !process.zombie)
     });
     let mut busy = false;
-    for process in processes {
+    for process in &processes {
         if Some(process.pid) == lifeline {
             continue;
         }
@@ -176,12 +162,6 @@ fn look(
         if process.zombie {
             // It ended on its own before anything could stop it.
             finish(process);
-            continue;
-        }
-        if process.exiting {
-            // It is ending, as one that ended: what it did is done. It is
-            // reaped once it has.
-            busy = true;
             continue;
         }
         let pid = process.pid as u32;

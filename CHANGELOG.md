@@ -5,8 +5,8 @@
 On Linux, a process that had left its process group and was already ending
 when flot looked, as a large process killed with its group stays for a while
 (some 50 ms for 3 GB), was charged to every step running as one that had
-dropped its environment, which left their claims unverified. It is now waited
-for like one that has ended. This is what made a test of flot's own fail now
+dropped its environment, which left their claims unverified. It is now taken
+as one that has ended. This is what made a test of flot's own fail now
 and then.
 
 The README says what flot is for and when to use each part before its

@@ -125,7 +125,8 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
     let nextest = fixture.gate(&nextest, None).unwrap();
     let out = nextest.path.parent().unwrap();
     let baseline = std::fs::read_to_string(out.join("mutants.out/log/baseline.log")).unwrap();
-    assert!(baseline.contains("cargo nextest run"), "{baseline}");
+    // `cargo nextest run`, or `cargo.exe nextest run` on Windows.
+    assert!(baseline.contains(" nextest run "), "{baseline}");
     let nextest = nextest.envelope.receipt;
     assert_eq!((nextest.verdict, nextest.mutants.len()), (Verdict::Pass, 3));
     assert!(

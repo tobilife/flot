@@ -36,52 +36,55 @@ fn waiting() -> Fixture {
     fixture
 }
 
-/// Before 0.4.0 the gate judged nothing past its budget: an ERROR, though
-/// it had seen the tests catch mutants. On the schemata and in
-/// cargo-mutants alike, what it tested stands, the rest is listed
-/// untested, and the verdict is UNPROVEN.
-#[test]
-fn a_gate_past_its_budget_judges_what_it_tested_and_lists_the_rest() {
+/// The budget these gates run out of: the tests unmutated end well before
+/// it on a slow, busy runner, and each test waits it out, mostly asleep.
+const BUDGET: u64 = 120;
+
+/// The gate on [`waiting`] by the policy of [`BUDGET`] with
+/// `way` in its `[rust]`, past its budget once it tested what `is_one`
+/// changed: what it tested stands, the rest is listed untested, and the
+/// verdict is UNPROVEN.
+fn judged_past_the_budget(way: &str) {
     let fixture = waiting();
-    // The schemata run only on Unix.
-    let ways: &[&str] = if cfg!(unix) {
-        &["", "schemata = false\n"]
-    } else {
-        &["schemata = false\n"]
+    let policy = format!("budget_secs = {BUDGET}\n[rust]\ntimeout_secs = 600\n{way}");
+    let receipt = match fixture.gate(&fixture.policy(&policy), None) {
+        Ok(gated) => gated.envelope.receipt,
+        Err(error) => panic!("{policy}: {error:#}"),
     };
-    for way in ways {
-        let policy = format!("budget_secs = 40\n[rust]\ntimeout_secs = 600\n{way}");
-        let gated = fixture.gate(&fixture.policy(&policy), None);
-        let receipt = match gated {
-            Ok(gated) => gated.envelope.receipt,
-            Err(error) => panic!("{policy}: {error:#}"),
-        };
-        assert_eq!(receipt.verdict, Verdict::Unproven, "{policy}: {receipt:#?}");
-        let caught: Vec<String> = receipt
-            .mutants
-            .iter()
-            .filter(|m| m.result == Tested::Caught)
-            .map(|m| format!("{}:{}: {}", m.file, m.line, m.mutation))
-            .collect();
-        assert_eq!(caught.len(), 3, "{policy}: {receipt:#?}");
-        assert!(caught
-            .iter()
-            .all(|m| m.contains("is_one") || m.contains("==")));
-        assert_eq!(
-            receipt.untested,
-            [
-                "src/lib.rs:10: replace seven -> u32 with 0",
-                "src/lib.rs:10: replace seven -> u32 with 1",
-            ],
-            "{policy}"
-        );
-        assert_eq!(receipt.budget_secs, 40);
-        assert_eq!(
-            receipt.reasons,
-            ["tested 3 of 5 mutants within the budget of 40 s, the policy's `budget_secs`; 2 untested"],
-            "{policy}"
-        );
-    }
+    assert_eq!(receipt.verdict, Verdict::Unproven, "{receipt:#?}");
+    let caught: Vec<String> = receipt
+        .mutants
+        .iter()
+        .filter(|m| m.result == Tested::Caught)
+        .map(|m| m.mutation.clone())
+        .collect();
+    assert_eq!(caught.len(), 3, "{receipt:#?}");
+    assert!(caught.iter().all(|m| m.contains("is_one")), "{caught:?}");
+    assert_eq!(
+        receipt.untested,
+        [
+            "src/lib.rs:10: replace seven -> u32 with 0",
+            "src/lib.rs:10: replace seven -> u32 with 1",
+        ]
+    );
+    assert_eq!(receipt.budget_secs, BUDGET);
+    assert_eq!(
+        receipt.reasons,
+        [format!("tested 3 of 5 mutants within the budget of {BUDGET} s, the policy's `budget_secs`; 2 untested")]
+    );
+}
+
+/// Before 0.4.0 the gate judged nothing past its budget: an ERROR, though
+/// it had seen the tests catch mutants.
+#[cfg(unix)]
+#[test]
+fn a_gate_past_its_budget_on_the_schemata_judges_what_it_tested() {
+    judged_past_the_budget("");
+}
+
+#[test]
+fn a_gate_past_its_budget_in_cargo_mutants_judges_what_it_tested() {
+    judged_past_the_budget("schemata = false\n");
 }
 
 /// Past the budget with the tests passed unmutated but no mutant tested,
@@ -107,11 +110,11 @@ fn a_gate_past_its_budget_before_any_mutant_is_tested_is_an_error() {
     }",
     );
     fixture.commit("seven, whose test waits");
-    let policy = "budget_secs = 30\n[rust]\ntimeout_secs = 600\nschemata = false\n";
-    let error = match fixture.gate(&fixture.policy(policy), None) {
+    let policy = format!("budget_secs = {BUDGET}\n[rust]\ntimeout_secs = 600\nschemata = false\n");
+    let error = match fixture.gate(&fixture.policy(&policy), None) {
         Ok(gated) => panic!("{:#?}", gated.envelope.receipt),
         Err(error) => format!("{error:#}"),
     };
-    let said = "the gate ran past its budget of 30 s, the policy's `budget_secs`, while cargo-mutants tested the mutants, 0 of 2 tested; cargo-mutants' log is ";
-    assert!(error.starts_with(said), "{error}");
+    let said = format!("the gate ran past its budget of {BUDGET} s, the policy's `budget_secs`, while cargo-mutants tested the mutants, 0 of 2 tested; cargo-mutants' log is ");
+    assert!(error.starts_with(&said), "{error}");
 }

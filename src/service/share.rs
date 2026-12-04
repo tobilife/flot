@@ -10,7 +10,8 @@
 //! A pulled bundle is imported like `flot import`: authenticated in full, and
 //! reusable only when a signer this host trusts signed it.
 
-use std::collections::BTreeMap;
+mod push;
+
 use std::path::Path;
 
 use anyhow::{bail, Context, Result};
@@ -25,9 +26,6 @@ use crate::store::Store;
 
 /// The ref runs are shared under, on every remote.
 pub const RUNS_REF: &str = "refs/flot/runs";
-
-/// How often a push starts over after another push won the race.
-const PUSH_TRIES: usize = 3;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct PushReport {
@@ -74,51 +72,16 @@ pub fn push(
     check_path(&path)?;
     let text = serde_json::to_string_pretty(bundle)?;
     let blob = git.run(&["hash-object", "-w", "--stdin"], Some(text.as_bytes()))?;
-    let mut tries = 0;
-    loop {
-        tries += 1;
-        let tip = fetch(&git, remote)?;
-        let mut tree = match &tip {
-            Some(tip) => git.tree(tip)?,
-            None => BTreeMap::new(),
-        };
-        if let Some(tip) = &tip {
-            if tree.get(&path) == Some(&blob) {
-                return Ok(PushReport {
-                    remote: remote.to_string(),
-                    run_id: manifest.run_id.clone(),
-                    path,
-                    commit: tip.clone(),
-                    unchanged: true,
-                    signed_by: signers(bundle),
-                });
-            }
-        }
-        tree.insert(path.clone(), blob.clone());
-        let tree = git.make_tree(&tree)?;
-        let message = format!("flot: {} {}", manifest.flow, manifest.run_id);
-        let mut args = vec!["commit-tree", tree.as_str(), "-m", message.as_str()];
-        if let Some(tip) = &tip {
-            args.extend(["-p", tip.as_str()]);
-        }
-        let commit = git.commit_tree(&args)?;
-        let refspec = format!("{commit}:{RUNS_REF}");
-        match git.network(&["push", "--quiet", remote, &refspec]) {
-            Ok(_) => {
-                return Ok(PushReport {
-                    remote: remote.to_string(),
-                    run_id: manifest.run_id.clone(),
-                    path,
-                    commit,
-                    unchanged: false,
-                    signed_by: signers(bundle),
-                })
-            }
-            // Someone else pushed first: build on theirs and try again.
-            Err(_) if tries < PUSH_TRIES && fetch(&git, remote)? != tip => continue,
-            Err(error) => return Err(error),
-        }
-    }
+    let message = format!("flot: {} {}", manifest.flow, manifest.run_id);
+    let landed = push::land(&git, remote, &path, &blob, &message, push::backoff())?;
+    Ok(PushReport {
+        remote: remote.to_string(),
+        run_id: manifest.run_id.clone(),
+        path,
+        commit: landed.commit,
+        unchanged: landed.unchanged,
+        signed_by: signers(bundle),
+    })
 }
 
 /// Import every run of `flow` on `remote` that this store does not hold.

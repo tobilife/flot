@@ -41,8 +41,12 @@ than prompt for a password). Runs are kept in a ref of their own,
 `refs/flot/runs`, one file per run under the flow's name
 (`<flow>/<run-id>.flotbundle.json`); it is never checked out and touches no
 branch, index or working tree. A push builds on what the remote holds, so two
-machines' runs both stay; when another push lands first, flot fetches it and
-tries again. A run the remote already holds byte for byte is not pushed again.
+machines' runs both stay; when another push lands first, or holds the ref,
+flot fetches what is there and tries again, up to 12 times in all, waiting
+longer each time (from 50 ms up to 4 s, at random so that pushes which
+collided spread apart). When it still loses, it says so and exits 4, and
+the run is not on the remote. A run the remote already holds byte for byte
+is not pushed again.
 A host with no git identity commits the ref as `flot <flot@localhost>`.
 
 `pull` imports each run of this flow the store does not hold, exactly as

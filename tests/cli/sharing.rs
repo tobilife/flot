@@ -224,6 +224,59 @@ fn runs_travel_through_a_git_remote_and_a_signed_one_stands_in() {
         .has(&format!("carries run {run_id}"));
 }
 
+/// A push that other pushes outrun again and again builds on theirs each
+/// time, until it lands.
+#[cfg(unix)]
+#[test]
+fn a_push_outrun_by_other_pushes_builds_on_theirs_until_it_lands() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let remote = tempfile::tempdir().unwrap();
+    git_in(remote.path(), &["init", "-q", "--bare"]);
+    let url = remote.path().to_str().unwrap().to_string();
+    let project = Project::new(PROVEN);
+    git_in(project.path(), &["init", "-q"]);
+    project.flot(&["run"]).ok();
+    project.flot(&["push", "--remote", &url]).ok();
+    let hooks = remote.path().join("hooks");
+    std::fs::write(hooks.join("pre-receive"), OUTRUN).unwrap();
+    std::fs::set_permissions(
+        hooks.join("pre-receive"),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    // Whatever hooks this host's git configuration names instead.
+    git_in(
+        remote.path(),
+        &["config", "core.hooksPath", hooks.to_str().unwrap()],
+    );
+
+    project.flot(&["run", "--force"]).ok();
+    project
+        .flot(&["push", "--remote", &url])
+        .ok()
+        .has("pushed run ");
+    let tries = std::fs::read_to_string(remote.path().join("outrun")).unwrap();
+    assert_eq!(tries.trim(), "5", "outrun four times, then landed");
+    let shared = git_in(
+        remote.path(),
+        &["ls-tree", "-r", "--name-only", "refs/flot/runs"],
+    );
+    assert_eq!(shared.lines().count(), 2, "{shared}");
+}
+
+/// A pre-receive hook that moves the runs ref the first four times, as a
+/// push landing first does.
+const OUTRUN: &str = r#"#!/bin/sh
+n=$(( $(cat outrun 2>/dev/null || echo 0) + 1 ))
+echo $n > outrun
+[ $n -gt 4 ] && exit 0
+unset GIT_QUARANTINE_PATH GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+export GIT_AUTHOR_NAME=o GIT_AUTHOR_EMAIL=o@o GIT_COMMITTER_NAME=o GIT_COMMITTER_EMAIL=o@o
+tip=$(git rev-parse refs/flot/runs)
+git update-ref refs/flot/runs $(git commit-tree "$tip^{tree}" -p "$tip" -m other)
+"#;
+
 #[test]
 fn sharing_needs_a_git_repository() {
     let project = Project::new(PROVEN);

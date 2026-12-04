@@ -20,6 +20,9 @@ mod scope;
 /// The base, the policy and the output directory, unnamed.
 mod defaults;
 
+/// A mutant the policy allows, by the code it replaces.
+mod allowed;
+
 /// What the schemata catch, and what they leave to cargo-mutants.
 #[cfg(unix)]
 mod schemata;

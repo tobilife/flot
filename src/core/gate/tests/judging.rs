@@ -28,6 +28,7 @@ pub(super) fn mutant(result: Tested) -> Mutant {
         code: "sha256:code".into(),
         result,
         diff: None,
+        allowed: None,
     }
 }
 
@@ -149,6 +150,32 @@ fn scope_of(
 fn a_change_whose_mutants_were_all_caught_passes() {
     let mutants = [mutant(Tested::Caught), mutant(Tested::Unviable)];
     assert_eq!(judge(&mutants, &judged(), false), (Verdict::Pass, vec![]));
+}
+
+#[test]
+fn a_mutant_the_policy_allows_neither_fails_the_change_nor_counts_as_caught() {
+    let allowed = |result| Mutant {
+        allowed: Some("equal either way".into()),
+        ..mutant(result)
+    };
+    for result in [Tested::Missed, Tested::Timeout, Tested::OutOfMemory] {
+        let mutants = [mutant(Tested::Caught), allowed(result)];
+        assert_eq!(judge(&mutants, &judged(), false), (Verdict::Pass, vec![]));
+    }
+    let missed = [allowed(Tested::Missed), mutant(Tested::Missed)];
+    let (verdict, reasons) = judge(&missed, &judged(), false);
+    assert_eq!(
+        (verdict, reasons),
+        (Verdict::Fail, vec!["1 of 2 mutants no test catches".into()])
+    );
+    let (verdict, reasons) = judge(&[allowed(Tested::Missed)], &judged(), false);
+    assert_eq!(
+        (verdict, reasons),
+        (
+            Verdict::Unproven,
+            vec!["the tests caught no mutant of the change".into()]
+        )
+    );
 }
 
 #[test]

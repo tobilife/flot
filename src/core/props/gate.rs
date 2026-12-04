@@ -15,11 +15,11 @@ fn tested() -> impl Strategy<Value = Tested> {
 }
 
 fn mutants() -> impl Strategy<Value = Vec<Mutant>> {
-    prop::collection::vec(tested(), 0..12).prop_map(|results| {
+    prop::collection::vec((tested(), any::<bool>()), 0..12).prop_map(|results| {
         results
             .into_iter()
             .enumerate()
-            .map(|(line, result)| Mutant {
+            .map(|(line, (result, allowed))| Mutant {
                 file: "src/lib.rs".into(),
                 line: u32::try_from(line).unwrap(),
                 mutation: format!("m{line}"),
@@ -27,6 +27,9 @@ fn mutants() -> impl Strategy<Value = Vec<Mutant>> {
                 code: format!("sha256:{line}"),
                 result,
                 diff: None,
+                // The policy allows only a mutant no test caught.
+                allowed: (allowed && !matches!(result, Tested::Caught | Tested::Unviable))
+                    .then(|| "equal either way".into()),
             })
             .collect()
     })
@@ -35,12 +38,13 @@ fn mutants() -> impl Strategy<Value = Vec<Mutant>> {
 proptest! {
     /// 0.2.14: a mutant whose tests timed out or ran out of memory was
     /// counted as caught. It fails the gate unless the policy allows it,
-    /// and a missed one fails it always; a pass needs one caught.
+    /// and a missed one fails it always, unless the policy allows that
+    /// mutant; a pass needs one caught.
     #[test]
     fn only_a_caught_mutant_counts_for_the_tests(mutants in mutants(), allow in any::<bool>()) {
         let scope = Scope { judged: vec!["src/lib.rs".into()], ..Scope::default() };
         let (verdict, reasons) = judge(&mutants, &scope, allow);
-        let has = |result| mutants.iter().any(|m| m.result == result);
+        let has = |result| mutants.iter().any(|m| m.result == result && m.allowed.is_none());
         let unfinished = has(Tested::Timeout) || has(Tested::OutOfMemory);
         let expected = if has(Tested::Missed) || (unfinished && !allow) {
             Verdict::Fail

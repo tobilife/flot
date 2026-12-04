@@ -163,6 +163,7 @@ test_args = ["--", "--test-threads=4"]
 | `memory_mb` | 3072 | the MiB each process may hold, on Linux |
 | `allow_timeouts` | `false` | whether a mutant whose tests timed out or ran out of memory may stand |
 | `budget_secs` | 3600 | the seconds the whole gate may take; past it, `ERROR` |
+| `allow` | `[]` | mutants no test caught that a person accepts, each with a reason ([Allowing a mutant](#allowing-a-mutant)) |
 | `rust.code` | `["**/*.rs"]` | the files that are Rust code |
 | `rust.exclude_re` | `[]` | mutants left untested, as `--exclude-re`: where a person accepts one no test can tell apart |
 | `rust.all_features` | `true` | build with every feature |
@@ -176,6 +177,34 @@ test_args = ["--", "--test-threads=4"]
 An empty file is a policy of the defaults, and so is no `--policy`: the
 receipt then holds the digest of no bytes, the same as an empty file's. A key the gate does not know is
 refused, so a misspelled `allow_timeout` does not pass silently.
+
+## Allowing a mutant
+
+A mutant no test can tell apart from the code, an equivalent one, fails the
+gate however good the tests are. A person who agrees adds an entry for it
+to the policy, which the change under judgment cannot change:
+
+```toml
+[[allow]]
+file = "src/lib.rs"
+mutation = "replace > with >= in larger"
+code = "sha256:…"
+reason = "a == b returns the same value either way"
+```
+
+`code` is the digest of the code the mutant replaces, as the receipt's
+mutant holds it; the line is not asked, so the entry holds as other code
+moves it, and stops holding when that code changes. `flot gate allow
+RECEIPT "src/lib.rs:7: replace > with >= in larger" --reason "…"` prints
+the entry for a mutant of a receipt; it does not write the policy. An entry
+with no reason is refused, and one no mutant of the change matches is
+fine: another change may need it.
+
+A mutant the policy allows, missed, timed out or out of memory, does not
+fail the gate and is not counted as caught: a change whose only mutants
+are allowed is `UNPROVEN`. The receipt's mutant holds the `allowed`
+reason, and the report and the comment show each one with it:
+`PASS  3 mutants, 2 caught, 1 allowed`.
 
 ## The receipt
 
@@ -215,7 +244,8 @@ cargo-mutants' output (`mutants.out/`) and its log. The receipt:
 ```
 
 A mutant's `result` is `caught`, `missed`, `timeout`, `out_of_memory` or
-`unviable`; one no test caught carries its `diff`. Its `code` is the digest
+`unviable`; one no test caught carries its `diff`, and `allowed`, why,
+where the policy allows it. Its `code` is the digest
 of the code it replaces, the same while other code moves. `engines` names
 each mutation tester that ran, sorted. A receipt of another `schema` is not
 read: `flot gate verify` and `flot gate report` say which, and the gate has
@@ -351,8 +381,8 @@ and policy, signed, that `flot gate verify` checks against the repository.
   nothing, and a change with none at all is `UNPROVEN`.
 - A mutant can be equivalent: a change no test could tell apart, as `>=`
   for `>` in a `larger(a, b)` that returns `a` or `b`, the same value when
-  they are equal. It fails the gate
-  until a person excludes it in the policy with `rust.exclude_re`.
+  they are equal. It fails the gate until a person allows it in the policy
+  ([Allowing a mutant](#allowing-a-mutant)).
 - Code for another platform than the one the gate runs on is not built
   there, so no test catches its mutants, as with a feature not built.
 - It judges Rust only; a change to code in another language is unproven.

@@ -217,7 +217,7 @@ M1  P1a 한 줄 실행 (기본 base/policy/out)                 ── 의존 �
 M2  P1b 게이트 Action + PR 코멘트/주석                       ── M1  [완료, PR #82 + #83 머지 2026-12-04]
 M3  P2  MCP flot_gate + 플러그인 skill                      ── M1  [완료, PR #85 + #86 main에 넣음 2026-12-04]
 M4  P3a 엔진 추상화 + 영수증/정책 v2 (cargo-mutants만)       ── M1  [완료, PR #87 + #88 + #89 머지 2026-12-04. Tester trait는 M7로]
-M5  P5  동등 뮤턴트 허용 목록                               ── M4 (Mutant.code 필요)
+M5  P5  동등 뮤턴트 허용 목록                               ── M4 (Mutant.code 필요)  [PR: 정책 [[allow]] + flot gate allow]
 M6  P4a 예산 안 부분 판정 + P4b shard/merge                  ── M4
 M7  P3b Stryker 엔진(TS/JS) + 스크래치 체크아웃              ── M4, M6
 M8  P1c npm/PyPI/Homebrew 배포                             ── M7 (비 Rust 사용자가 쓸 게 있어야 의미)

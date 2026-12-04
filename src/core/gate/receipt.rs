@@ -31,6 +31,10 @@ pub struct Mutant {
     /// The mutation as a diff, for a mutant no test caught.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diff: Option<String>,
+    /// Why the policy lets it stand, for a mutant no test caught that a
+    /// person accepts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed: Option<String>,
 }
 
 /// The revision the change is judged since.

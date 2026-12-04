@@ -40,9 +40,15 @@ impl Verdict {
 
 /// The verdict on `mutants`, tested of the files `scope` judges, with
 /// each reason it is not a pass. A mutant that timed out or ran out of
-/// memory fails it unless `allow_timeouts`.
+/// memory fails it unless `allow_timeouts`; one the policy allows fails it
+/// never, nor counts as caught.
 pub fn judge(mutants: &[Mutant], scope: &Scope, allow_timeouts: bool) -> (Verdict, Vec<String>) {
-    let count = |tested: Tested| mutants.iter().filter(|m| m.result == tested).count();
+    let count = |tested: Tested| {
+        mutants
+            .iter()
+            .filter(|m| m.result == tested && m.allowed.is_none())
+            .count()
+    };
     let (caught, missed, unviable) = (
         count(Tested::Caught),
         count(Tested::Missed),

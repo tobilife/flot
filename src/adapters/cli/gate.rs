@@ -1,4 +1,5 @@
-//! `flot gate`: a verdict on HEAD's change, a receipt checked, a key made.
+//! `flot gate`: a verdict on HEAD's change, a receipt checked, a key made,
+//! a mutant allowed.
 //! It needs no flow: it runs before one is looked for.
 
 use std::path::Path;
@@ -46,6 +47,16 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
             }
             0
         }),
+        Some(GateAction::Allow {
+            receipt,
+            mutant,
+            reason,
+        }) => read(receipt)
+            .and_then(|envelope| report::allow(&envelope, mutant, reason))
+            .map(|entry| {
+                print!("{entry}");
+                0
+            }),
         None => {
             let request = Request {
                 root: cwd,
@@ -108,9 +119,14 @@ fn word(verdict: Verdict) -> &'static str {
     }
 }
 
-/// How many mutants came to each result.
+/// How many mutants came to each result, and how many the policy allows.
 fn tally(mutants: &[Mutant]) -> String {
-    let count = |result| mutants.iter().filter(|m| m.result == result).count();
+    let count = |result| {
+        mutants
+            .iter()
+            .filter(|m| m.result == result && m.allowed.is_none())
+            .count()
+    };
     let mut said = format!("{} mutants", mutants.len());
     for (result, what) in [
         (Tested::Caught, "caught"),
@@ -123,7 +139,24 @@ fn tally(mutants: &[Mutant]) -> String {
             said.push_str(&format!(", {} {what}", count(result)));
         }
     }
+    let allowed = mutants.iter().filter(|m| m.allowed.is_some()).count();
+    if allowed > 0 {
+        said.push_str(&format!(", {allowed} allowed"));
+    }
     said
+}
+
+/// Why `mutant`, one no test caught, stands, as a reader is told.
+fn why(mutant: &Mutant) -> String {
+    if let Some(reason) = &mutant.allowed {
+        return format!("the policy allows it: {reason}");
+    }
+    match mutant.result {
+        Tested::Missed => "no test catches this mutation",
+        Tested::Timeout => "its tests timed out, which no test caught",
+        _ => "its tests ran out of memory, which no test caught",
+    }
+    .to_string()
 }
 
 /// What a reader is told of the receipt at `path`: the verdict, why, each
@@ -144,11 +177,6 @@ fn gated_text(envelope: &Envelope, path: &Path) -> String {
         text.push(format!("  - {reason}"));
     }
     for mutant in receipt.mutants.iter().filter(|m| m.diff.is_some()) {
-        let what = match mutant.result {
-            Tested::Missed => "no test catches this mutation",
-            Tested::Timeout => "its tests timed out, which no test caught",
-            _ => "its tests ran out of memory, which no test caught",
-        };
         text.push(String::new());
         text.push(format!(
             "{}:{}: {}",
@@ -158,7 +186,7 @@ fn gated_text(envelope: &Envelope, path: &Path) -> String {
         for line in mutant.diff.iter().flat_map(|diff| changed(diff)) {
             text.push(format!("    {line}"));
         }
-        text.push(format!("  {what}"));
+        text.push(format!("  {}", why(mutant)));
     }
     let scope = &receipt.scope;
     if !scope.unproven.is_empty() {

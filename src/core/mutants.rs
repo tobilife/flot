@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use cargo::cargo_mutants;
 use schema::schema;
 
-pub use allow::{judge, read_allow, Allowed};
+pub use allow::{judge, read_allow, reasoned, Allowed};
 pub use cargo::{outcomes, CargoMutant, Outcome, Place, Tested};
 pub use changes::{changes, files, Changed};
 

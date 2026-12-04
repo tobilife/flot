@@ -1,11 +1,14 @@
 //! `flot gate report`: a receipt as a pull request comment in Markdown, or
 //! as GitHub workflow commands that mark each mutant no test caught on its
-//! line of the diff.
+//! line of the diff; and `flot gate allow`, the policy's entry for one.
 
-use crate::core::gate::{Envelope, Mutant};
-use crate::core::mutants::Tested;
+use anyhow::{bail, Result};
+use serde::Serialize;
 
-use super::{changed, tally, word};
+use crate::core::gate::Envelope;
+use crate::core::mutants::{reasoned, Allowed, Tested};
+
+use super::{changed, tally, why, word};
 
 /// What a comment the gate wrote starts with, so a later run finds it.
 pub(super) const MARKER: &str = "<!-- flot-gate -->";
@@ -27,15 +30,6 @@ fn longest_run(text: &str, c: char) -> usize {
         .map(str::len)
         .max()
         .unwrap_or(0)
-}
-
-/// Why `mutant` stands, as a reader is told.
-fn why(mutant: &Mutant) -> &'static str {
-    match mutant.result {
-        Tested::Missed => "no test catches this mutation",
-        Tested::Timeout => "its tests timed out, which no test caught",
-        _ => "its tests ran out of memory, which no test caught",
-    }
 }
 
 /// The receipt as a pull request comment.
@@ -81,7 +75,7 @@ pub(super) fn markdown(envelope: &Envelope) -> String {
         text.push(format!("{fence}diff"));
         text.extend(lines.iter().map(|line| line.to_string()));
         text.push(fence);
-        text.push(why(mutant).to_string());
+        text.push(why(mutant));
     }
     let scope = &receipt.scope;
     if !scope.unproven.is_empty() {
@@ -117,13 +111,19 @@ fn property(text: &str) -> String {
 }
 
 /// The receipt as workflow commands: an error on the line of each mutant
-/// no test caught, a warning on each file no mutant can prove.
+/// no test caught, a notice where the policy allows it, and a warning on
+/// each file no mutant can prove.
 pub(super) fn annotations(envelope: &Envelope) -> String {
     let receipt = &envelope.receipt;
     let mut lines = Vec::new();
     for mutant in receipt.mutants.iter().filter(|m| m.diff.is_some()) {
         lines.push(format!(
-            "::error file={},line={},title={}::{}",
+            "::{} file={},line={},title={}::{}",
+            if mutant.allowed.is_some() {
+                "notice"
+            } else {
+                "error"
+            },
             property(&mutant.file),
             mutant.line,
             property(&format!("flot gate: {}", why(mutant))),
@@ -139,4 +139,32 @@ pub(super) fn annotations(envelope: &Envelope) -> String {
         ));
     }
     lines.join("\n")
+}
+
+/// The policy's `[[allow]]` entry that lets `named`, a mutant of the
+/// receipt no test caught, as `file:line: mutation`, stand for `reason`.
+pub(super) fn allow(envelope: &Envelope, named: &str, reason: &str) -> Result<String> {
+    let Some(mutant) = envelope
+        .receipt
+        .mutants
+        .iter()
+        .find(|m| format!("{}:{}: {}", m.file, m.line, m.mutation) == named)
+    else {
+        bail!("the receipt has no mutant `{named}`; name it as `file:line: mutation`");
+    };
+    if matches!(mutant.result, Tested::Caught | Tested::Unviable) {
+        bail!("a test caught `{named}`, or it did not build: there is nothing to allow");
+    }
+    #[derive(Serialize)]
+    struct Entries {
+        allow: Vec<Allowed>,
+    }
+    let allow = vec![Allowed {
+        file: mutant.file.clone(),
+        mutation: mutant.mutation.clone(),
+        code: mutant.code.clone(),
+        reason: reason.to_string(),
+    }];
+    reasoned(&allow)?;
+    Ok(toml::to_string(&Entries { allow })?)
 }

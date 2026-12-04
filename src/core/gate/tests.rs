@@ -105,6 +105,42 @@ fn a_policy_that_cannot_be_held_is_refused() {
 }
 
 #[test]
+fn a_policy_allows_a_mutant_by_its_file_mutation_and_code_not_its_line() {
+    let policy = parse_policy(
+        r#"
+[[allow]]
+file = "src/lib.rs"
+mutation = "replace > with >= in larger"
+code = "sha256:gt"
+reason = "a == b returns the same value either way"
+"#,
+    )
+    .unwrap();
+    let (file, mutation) = ("src/lib.rs", "replace > with >= in larger");
+    assert_eq!(
+        policy.allowed(file, mutation, "sha256:gt"),
+        Some("a == b returns the same value either way")
+    );
+    // The code it replaces changed, or it is another mutant.
+    assert_eq!(policy.allowed(file, mutation, "sha256:other"), None);
+    assert_eq!(policy.allowed("src/a.rs", mutation, "sha256:gt"), None);
+    assert_eq!(policy.allowed(file, "replace > with <", "sha256:gt"), None);
+    for (text, said) in [
+        (
+            "[[allow]]\nfile = \"a\"\nmutation = \"m\"\ncode = \"c\"\nreason = \" \"",
+            "gives no reason",
+        ),
+        (
+            "[[allow]]\nfile = \"a\"\nmutation = \"m\"\nreason = \"r\"",
+            "not a gate policy",
+        ),
+    ] {
+        let error = format!("{:#}", parse_policy(text).unwrap_err());
+        assert!(error.contains(said), "{text}: {error}");
+    }
+}
+
+#[test]
 fn a_file_s_language_is_told_by_its_extension() {
     use language::Language;
     for (path, language) in [

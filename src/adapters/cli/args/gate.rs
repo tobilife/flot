@@ -1,5 +1,5 @@
-//! `flot gate`'s grammar: judging a commit, checking a receipt, and making
-//! the key that signs one.
+//! `flot gate`'s grammar: judging a commit, checking a receipt, making the
+//! key that signs one, and printing what a policy allows.
 
 use std::path::PathBuf;
 
@@ -61,9 +61,19 @@ pub(in super::super) enum GateAction {
             required_unless_present = "annotations"
         )]
         markdown: bool,
-        /// `::error` on each mutant's line, `::warning` on each file
-        /// unproven.
+        /// `::error` on each mutant's line, `::notice` where the policy
+        /// allows it, `::warning` on each file unproven.
         #[arg(long)]
         annotations: bool,
+    },
+    /// Print the policy's `[[allow]]` entry that lets a mutant of a receipt
+    /// no test caught stand, for a person to add to the policy.
+    Allow {
+        receipt: PathBuf,
+        /// The mutant, as `file:line: mutation`, as the gate names it.
+        mutant: String,
+        /// Why no test can tell it apart from the code.
+        #[arg(long)]
+        reason: String,
     },
 }

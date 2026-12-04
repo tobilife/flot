@@ -165,6 +165,7 @@ fn a_reader_is_told_each_mutant_no_test_caught_and_each_file_unproven() {
         code: "sha256:code".into(),
         result,
         diff: diff.map(String::from),
+        allowed: None,
     };
     let diff = "--- src/lib.rs\n+++ replace one -> u32 with 0\n@@ -1,3 +1,3 @@\n pub fn one() -> u32 {\n-    1\n+    0\n }\n";
     let receipt_of = &mut envelope.receipt;
@@ -176,6 +177,10 @@ fn a_reader_is_told_each_mutant_no_test_caught_and_each_file_unproven() {
         mutant(Tested::Timeout, Some(diff)),
         mutant(Tested::OutOfMemory, Some(diff)),
         mutant(Tested::Unviable, None),
+        Mutant {
+            allowed: Some("equal".into()),
+            ..mutant(Tested::Missed, Some(diff))
+        },
     ];
     receipt_of.scope.unproven = vec![Unproven {
         path: "build.rs".into(),
@@ -188,7 +193,7 @@ fn a_reader_is_told_each_mutant_no_test_caught_and_each_file_unproven() {
     let lines: Vec<&str> = said.lines().collect();
     assert!(
         lines[0].starts_with(
-            "FAIL  5 mutants, 1 caught, 1 missed, 1 timed out, 1 out of memory, 1 unviable  (HEAD "
+            "FAIL  6 mutants, 1 caught, 1 missed, 1 timed out, 1 out of memory, 1 unviable, 1 allowed  (HEAD "
         ),
         "{said}"
     );
@@ -199,6 +204,7 @@ fn a_reader_is_told_each_mutant_no_test_caught_and_each_file_unproven() {
         "no test catches this mutation",
         "its tests timed out, which no test caught",
         "its tests ran out of memory, which no test caught",
+        "the policy allows it: equal",
     ] {
         assert!(said.contains(&shown(what)), "{said}");
     }

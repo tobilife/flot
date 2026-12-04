@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+The gate's policy allows a mutant no test can tell apart from the code:
+an `[[allow]]` entry names its `file`, `mutation` and `code`, the digest of
+the code it replaces, with a `reason`, and the line is not asked. A mutant
+it allows, missed or timed out, does not fail the gate, nor counts as
+caught; the receipt's mutant holds the reason as `allowed`, the summary
+counts it (`PASS  3 mutants, 2 caught, 1 allowed`), and `flot gate report`
+shows it with its reason, as a `::notice` among the annotations. `flot gate
+allow RECEIPT "FILE:LINE: MUTATION" --reason TEXT` prints the entry for a
+mutant of a receipt, for a person to add to the policy.
+
 The gate's receipt is `flot-gate-receipt-v2`, its signature over that name
 too. `engine` is `engines`, each mutation tester that ran, sorted
 (`["cargo-mutants 27.1.0", "flot schemata"]`), and each mutant holds its

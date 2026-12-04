@@ -30,7 +30,8 @@
 | `flot gate [--base REV] [--policy PATH] [--out DIR] [--key PATH] [--json]` | judge HEAD's change since `REV` by whether its tests catch the mutants cargo-mutants makes of it, by a policy outside the work tree, writing a receipt to `DIR`, outside it too; without them, the first of `origin/HEAD`'s branch, `origin/main`, `origin/master`, `main`, `master` that is not HEAD's commit, the default policy, and a new directory under `$XDG_STATE_HOME/flot/gate` (`~/.local/state`; `%LOCALAPPDATA%` on Windows); needs no `flot.toml`; exits `0` PASS, `1` FAIL, `2` UNPROVEN, `3` ERROR ([gate](gate.md)) |
 | `flot gate verify RECEIPT [--policy PATH] [--trust KEY] [--json]` | check a gate receipt against HEAD here and the policy, the default one without `--policy`: exits as its verdict when it holds, `4` when it does not |
 | `flot gate key PATH` | make a key to sign gate receipts with, and print its public key |
-| `flot gate report RECEIPT (--markdown \| --annotations)` | print a gate receipt, unchecked, as a pull request comment led by `<!-- flot-gate -->`, or as GitHub workflow commands: `::error` on the line of each mutant no test caught, `::warning` on each file unproven |
+| `flot gate report RECEIPT (--markdown \| --annotations)` | print a gate receipt, unchecked, as a pull request comment led by `<!-- flot-gate -->`, or as GitHub workflow commands: `::error` on the line of each mutant no test caught, `::notice` where the policy allows it, `::warning` on each file unproven |
+| `flot gate allow RECEIPT "FILE:LINE: MUTATION" --reason TEXT` | print the policy's `[[allow]]` entry that lets a mutant of the receipt no test caught stand, for a person to add to the policy; an `ERROR` for a mutant the receipt does not have, or one caught or unviable |
 | `flot mcp` | serve the same contract over MCP on stdio |
 
 ## Selecting a run

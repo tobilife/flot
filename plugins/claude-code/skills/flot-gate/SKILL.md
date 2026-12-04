@@ -20,8 +20,8 @@ only for now, and can take minutes.
 3. Act on `verdict`, and follow `next`:
    - `PASS`: a test caught every mutant of the change. Say exactly that,
      not that the code is correct.
-   - `FAIL`: each entry of `receipt.mutants` with a `diff` is a change no
-     test caught, at that file and line. Write or tighten a test that fails
+   - `FAIL`: each entry of `receipt.mutants` with a `diff` and no
+     `allowed` is a change no test caught, at that file and line. Write or tighten a test that fails
      on that change and passes on your code, commit it, and call
      `flot_gate` again. Repeat until it passes.
    - `UNPROVEN`: nothing shows the tests catch the change. Report each of
@@ -40,14 +40,16 @@ only for now, and can take minutes.
 
 The gate reads none of these as a pass: code hidden from the mutants is
 `UNPROVEN`, and the repository's cargo-mutants config is not read. A person
-decides what the policy excludes.
+decides what the policy excludes and allows.
 
 ## A mutant no test could catch
 
 A mutant can be equivalent: a change no test could tell apart from the code,
 as `>=` for `>` in a `larger(a, b)` that returns `a` or `b`. Do not force a
-test for it. Show the user the mutant and why, and leave excluding it to
-them.
+test for it. Show the user the mutant and why, and leave allowing it to
+them: `flot gate allow RECEIPT "FILE:LINE: MUTATION" --reason TEXT` prints
+the policy entry for them to add. A mutant the policy allows carries
+`allowed`, its reason; report it with that reason.
 
 ## Checking a receipt
 

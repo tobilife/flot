@@ -186,17 +186,22 @@ pub fn gate(request: &Request) -> Result<Gated> {
             .code(&texts[file])
             .with_context(|| format!("{} is placed outside {file}", outcome.mutant.name))?;
         let unproved = !matches!(outcome.tested, Tested::Caught | Tested::Unviable);
+        let mutation = outcome.mutant.mutation();
         found.push(Mutant {
             file: file.clone(),
             line: outcome.mutant.line(),
-            mutation: outcome.mutant.mutation().to_string(),
+            mutation: mutation.to_string(),
             language: Language::Rust,
-            code,
             result: outcome.tested,
             diff: unproved
                 .then(|| listed.iter().find(|l| l.mutant.name == outcome.mutant.name))
                 .flatten()
                 .map(|listed| listed.diff.clone()),
+            allowed: unproved
+                .then(|| policy.allowed(file, mutation, &code))
+                .flatten()
+                .map(String::from),
+            code,
         });
     }
     found.sort();

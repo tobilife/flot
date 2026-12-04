@@ -9,6 +9,8 @@
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::core::mutants::{reasoned, Allowed};
+
 mod rust;
 
 pub use rust::Rust;
@@ -41,6 +43,10 @@ pub struct Policy {
     /// The seconds the whole gate may take.
     #[serde(default = "budget")]
     pub budget_secs: u64,
+    /// Mutants no test caught that a person accepts, each with why: one
+    /// no test could tell apart from the code.
+    #[serde(default)]
+    pub allow: Vec<Allowed>,
     /// Rust, and how cargo-mutants runs.
     #[serde(default)]
     pub rust: Rust,
@@ -68,6 +74,7 @@ pub fn parse(text: &str) -> Result<Policy> {
             .with_context(|| format!("the policy's `{pattern}` is not a glob"))?;
     }
     policy.rust.check()?;
+    reasoned(&policy.allow).context("the policy's `allow`")?;
     if policy.jobs == Some(0) || policy.memory_mb == Some(0) || policy.budget_secs == 0 {
         bail!("the policy's `jobs`, `memory_mb` and `budget_secs` are each more than 0");
     }
@@ -84,6 +91,15 @@ impl Policy {
         patterns.iter().any(|pattern| {
             glob::Pattern::new(pattern).is_ok_and(|pattern| pattern.matches_with(path, options))
         })
+    }
+
+    /// Why the policy allows the mutation `mutation` of `file` that
+    /// replaces the code whose digest is `code` to stand, when it does.
+    pub fn allowed(&self, file: &str, mutation: &str, code: &str) -> Option<&str> {
+        self.allow
+            .iter()
+            .find(|entry| entry.allows(file, mutation, code))
+            .map(|entry| entry.reason.as_str())
     }
 
     /// cargo-mutants' arguments for what the policy says, its own config

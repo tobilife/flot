@@ -1,6 +1,6 @@
 # 설계: `flot gate`를 누구나 쓰고 싶은 머지 게이트로
 
-상태: 설계 초안 (2026-11-29, flot 0.2.15 기준). 구현 전 사용자 승인 필요 항목은 §10.
+상태: 설계 초안 (2026-11-29, flot 0.2.15 기준). M1–M5는 0.3.0으로 나갔다(§3). 사용자 승인 필요 항목은 §10.
 이 문서만 읽고 새 세션에서 작업을 시작할 수 있도록 썼다. 코드 위치는 0.2.15
 (`2b0cde7`) 기준이며, 작업 전 `git log`로 그 뒤 바뀐 것을 확인한다.
 
@@ -234,6 +234,11 @@ M14 P6  실측 보고서                                        ── M2, M7 (P
 각 마일스톤은 PR 1–3개로 나눈다. 한 PR은 한 가지 행동 변화와 그 테스트, 문서, CHANGELOG를
 담는다. 릴리스는 사용자가 정한다. 추천: M1+M2+M3을 묶어 0.3.0, M4–M6을 0.4.0, M7–M8을
 0.5.0("TS 지원"), M9–M10을 0.6.0, M11–M12를 0.7.0, M13은 언어마다 마이너 릴리스.
+
+**실제 릴리스 (2026-12-04, 사용자 승인)**: M1–M5와 두 차례 QA 수정(PR #91–#93)을 0.3.0으로 냈다.
+0.2.x 사용자에게 바로 닿아야 할 수정(trust 동시 편집, 동시 run의 id, push 경합, SIGKILL 뒤 남는
+자식, MCP stdin EOF)이 며칠짜리 M6에 묶이지 않게 하려는 것이다. M6은 0.4.0으로 내고, 영수증은
+그때 v3로 올린다(D5 수정).
 
 ---
 
@@ -1207,10 +1212,41 @@ steps:
 | D11 | Kotlin: PIT 또는 자체 엔진 | M11 첫 PR에서 확인 뒤 결정 | 판정 품질 |
 | D12 | 마크업, 스타일, SQL, IaC의 기본 분류(§6.4.6) | `other`. 엄격 모드는 정책으로 | UNPROVEN 빈도 |
 | 결정됨 | 자체 엔진 언어 순서 | Python → Go (2026-11-29) | — |
-| 결정됨 | D5 | 영수증은 M4에서 v2로 한 번 올리고, M5·M6의 필드는 그 마일스톤에서 v2에 더한다. 0.4.0 릴리스 전이므로 v2를 읽는 쪽이 아직 없다 (2026-12-04, 사용자가 에이전트에 위임) | — |
+| 결정됨 | D5 | 영수증은 M4에서 v2로 올리고 M5의 필드(`allowed`)를 v2에 더했다. 0.3.0이 v2를 읽으므로 M6의 필드는 v2에 더하지 않고 `flot-gate-receipt-v3`로 올린다: 필드만 더하면 0.3.0의 `verify`가 새 영수증을 digest 불일치로, 이유를 틀리게 거부한다. 영수증은 PR마다 새로 만드는 산출물이라 다시 돌리면 된다 (2026-12-04 위임, 같은 날 0.3.0 결정으로 수정) | — |
+| 결정됨 | D1 | M1–M5와 QA 수정을 0.3.0으로, M6을 0.4.0으로 낸다 (2026-12-04, 사용자 승인) | — |
 | 결정됨 | D2 | `--worktree`는 M6 뒤로 미룬다. 커밋 안 된 diff를 판정하려면 인덱스 복사와 intent-to-add가 필요하고 영수증도 없다. M3 skill은 "먼저 커밋, fixup 커밋도 됨"으로 충분하다 (2026-12-04, 위임) | — |
 | 결정됨 | Tester trait | 구현이 하나뿐인 M4에서는 만들지 않고 M7(Stryker)에서 두 번째 구현과 함께 만든다. 스키마타 빠른 길은 cargo-mutants의 span/함수 정보에 기대어 엔진 중립 모양에 맞지 않는다. M4는 정책 v2 → 언어 감지(테스터 없는 언어 파일은 이름과 함께 UNPROVEN) → 영수증 v2 순서의 PR 셋 (2026-12-04, 위임) | — |
 | 결정됨 | 매니페스트 감지 | 두 번째 언어가 생기는 M7로 미룬다 (2026-12-04, 위임) | — |
+
+---
+
+### 10.1 QA 기록 (PR #91–#93, 2026-12-04)
+
+릴리스 바이너리(main)를 사용자와 관리자 두 관점에서 열두 가지 성질(coyote time, hitstop, impact
+frame, 체감 지연, optimistic UI, graceful degradation, progressive disclosure, information scent,
+liveness, deadlock freedom, linearizability, vacuous truth)로 검은 상자 시험했다. CLI에 그대로
+맞지 않는 것(coyote time, hitstop, impact frame)은 가장 가까운 것(유예 시간, verdict 순간의 출력,
+진행 표시)으로 시험했다. 고친 것:
+
+- PR #91: mutant가 없는 변경이 `ERROR`(cargo-mutants가 빈 stdout)였다 → `UNPROVEN`. 워크스페이스
+  멤버 `a/`, `b/`를 cargo-mutants가 git 접두사로 잘라 mutate하지 않았다(거짓 PASS 가능) → diff
+  접두사를 두 겹으로. `budget_secs`가 스키마타와 캐시 lock 대기에 안 걸렸다. 서명 없는 영수증을
+  PASS로 고치고 digest를 다시 만들면 `verify`가 통과시켰다 → verdict와 allowed를 다시 계산해 대조.
+  `--out` 경합, trust 동시 편집 유실, 동시 run의 id 충돌과 `latest` 불일치, 동시 `key init`.
+- PR #92: claim이 하나도 없는 run의 `PASSED`에 "the run's success proves nothing" 한계.
+- PR #93: 여섯 lane을 병렬로 고쳐 합쳤다. lifeline(flot이 SIGKILL로 죽어도 step과 mutant
+  테스트를 멈춤, `PR_SET_PDEATHSIG`는 스레드 단위라 쓰지 않음), MCP stdin EOF가 실행 중 호출 취소,
+  gate 진행 표시(stderr, 60초 heartbeat), baseline을 `rust.timeout_secs`로 묶고 원인별 ERROR(빌드
+  실패, 실패한 테스트 이름, git/cargo 없음, shallow clone), `--json`의 `verdict` 위치 통일과
+  `REFUSED`, 묶은 도움말, `flot run`이 verdict를 마지막 줄에, push 재시도, run 겹침과 시계 되감기
+  구분, `guard --replay`가 판정한 것이 없으면 2.
+- 합친 뒤 CI에서 나온 것: CI의 `CARGO_TERM_COLOR=always`로 빌드 로그의 첫 오류를 못 읽었다. 이미
+  sweep된 명령이 남긴 프로세스(cargo-mutants의 테스트 그룹)가 실행 중인 다른 step에 청구됐다.
+- 하지 않은 것: 예산이 다 됐을 때 찾은 survivor 남기기(M6), MCP 진행 알림(서버→클라이언트
+  스트리밍이 없음), 기록되는 limitation 안의 문서 링크를 전체 URL로(해시되는 영수증에 URL이 박힘).
+
+교훈: 병렬 lane이 `CARGO_TARGET_DIR`를 나눠 쓰면 cargo가 다른 worktree의 빌드를 최신으로 보고
+그 바이너리로 테스트한다. 바꾼 파일을 `touch`하거나 "Compiling flot" 줄을 확인한다.
 
 ---
 

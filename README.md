@@ -16,7 +16,7 @@
 [![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-4493F8?style=flat-square)](docs/architecture.md#current-scope)
 [![MCP](https://img.shields.io/badge/MCP-stdio-8A2BE2?style=flat-square)](docs/mcp.md)
 
-[What it is for](#what-flot-is-for) · [The gate](#the-gate-do-the-tests-catch-the-change) · [Using the gate](#using-the-gate) · [Flows](#flows-is-every-claim-proven) · [Quick start](#quick-start) · [Every command](#every-command) · [How flows work](#how-flows-work) · [What flot guarantees](#what-flot-guarantees) · [Example flows](#example-flows) · [FAQ](#faq) · [Documentation](#documentation)
+[What it is for](#what-flot-is-for) · [The gate](#the-gate-do-the-tests-catch-the-change) · [Using the gate](#using-the-gate) · [Case study](#case-study-flot-on-flot) · [Flows](#flows-is-every-claim-proven) · [Quick start](#quick-start) · [Every command](#every-command) · [How flows work](#how-flows-work) · [What flot guarantees](#what-flot-guarantees) · [Example flows](#example-flows) · [FAQ](#faq) · [Documentation](#documentation)
 
 <code>cargo install flot-cli</code>
 
@@ -229,6 +229,42 @@ with `merge: "true"` ([in CI](docs/ci.md#the-gate-action)).
 **From an agent**, `flot mcp` serves the tools `flot_gate` and
 `flot_gate_verify`, which reply with the receipt and what to do next
 ([For agents](docs/gate.md#for-agents)).
+
+### Case study: flot on flot
+
+flot is built with its own gate: each change runs `flot gate` on itself
+before it merges. Two things that came out of that:
+
+**It finds what green CI does not.** The change that added Python ([#106](https://github.com/tobilife/flot/pull/106))
+passed clippy and every one of flot's tests. The gate's first run on it:
+
+```text
+FAIL  141 mutants, 114 caught, 8 missed, 19 unviable  (HEAD 4490de48e1ff since it left js-projects at 05c9b192cb4d)
+```
+
+No test failed if the list of Python build files sent to review were
+emptied, if the policy's check of `python.install` and `python.mutmut` did
+nothing, if a mutmut that fails when asked its version counted as
+installed, if a `.meta` file that cannot be read counted as a file mutmut
+did not mutate, or if a change to a Python project below the top of a work
+tree with nothing at its top were refused. Eight tests later, all 122 viable mutants are
+caught. The verdict stays `UNPROVEN` only because one changed file names
+`mutants::skip` in its text, which the gate does not trust.
+
+**It is faster than cargo-mutants alone, with the same results.** One of
+flot's own changes (`d59a947` since `2e9c281`: 47 files, 3,371 lines added,
+199 mutants), on the same machine (an Intel Core Ultra 7 265K under WSL2,
+held to 4 CPUs), 3 jobs, with the gate's arguments:
+
+| Run | Time | Caught | Unviable |
+|---|---|---|---|
+| `cargo mutants --in-diff` | 1175 s | 172 | 27 |
+| `flot gate`, first run | 197 s | 172 | 27 |
+| `flot gate`, cache built | 176 s | 172 | 27 |
+
+About six times faster. cargo-mutants alone builds each mutant and runs
+every test on it. The gate builds all the mutants once, as schemata, and
+runs each on only the tests that reach its function.
 
 ## Flows: is every claim proven?
 

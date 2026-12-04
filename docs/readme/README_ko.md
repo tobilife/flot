@@ -16,7 +16,7 @@
 [![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-4493F8?style=flat-square)](../architecture.md#current-scope)
 [![MCP](https://img.shields.io/badge/MCP-stdio-8A2BE2?style=flat-square)](../mcp.md)
 
-[무엇에 쓰나](#flot은-무엇에-쓰나) · [게이트](#게이트-테스트가-변경을-잡아내는가) · [게이트 사용법](#게이트-사용법) · [플로우](#플로우-모든-주장이-증명되었는가) · [빠른 시작](#빠른-시작) · [모든 명령](#모든-명령) · [플로우의 동작 방식](#플로우의-동작-방식) · [flot이 보장하는 것](#flot이-보장하는-것) · [예제 플로우](#예제-플로우) · [FAQ](#faq) · [문서](#문서)
+[무엇에 쓰나](#flot은-무엇에-쓰나) · [게이트](#게이트-테스트가-변경을-잡아내는가) · [게이트 사용법](#게이트-사용법) · [사례](#사례-flot으로-flot을-검사하기) · [플로우](#플로우-모든-주장이-증명되었는가) · [빠른 시작](#빠른-시작) · [모든 명령](#모든-명령) · [플로우의 동작 방식](#플로우의-동작-방식) · [flot이 보장하는 것](#flot이-보장하는-것) · [예제 플로우](#예제-플로우) · [FAQ](#faq) · [문서](#문서)
 
 <code>cargo install flot-cli</code>
 
@@ -217,6 +217,41 @@ action에서는 `shard: ${{ matrix.shard }}/4`와 `merge: "true"`인 job으로 �
 
 **에이전트에서는** `flot mcp`가 `flot_gate`와 `flot_gate_verify` 도구를 제공하며, 답에는
 영수증과 다음에 할 일이 들어 있습니다([에이전트용](../gate.md#for-agents)).
+
+### 사례: flot으로 flot을 검사하기
+
+flot은 자기 게이트로 만듭니다. 모든 변경은 병합 전에 자기 자신에 `flot gate`를
+돌립니다. 그 과정에서 나온 두 가지:
+
+**초록색 CI가 놓치는 것을 찾습니다.** Python을 추가한 변경([#106](https://github.com/tobilife/flot/pull/106))은
+clippy와 flot의 모든 테스트를 통과했습니다. 게이트의 첫 실행 결과:
+
+```text
+FAIL  141 mutants, 114 caught, 8 missed, 19 unviable  (HEAD 4490de48e1ff since it left js-projects at 05c9b192cb4d)
+```
+
+다음 경우에도 실패하는 테스트가 없었습니다: 리뷰로 보내는 Python 빌드 파일 목록을
+비워도, 정책의 `python.install`과 `python.mutmut` 검사가 아무것도 하지 않아도,
+버전을 물으면 실패하는 mutmut을 설치된 것으로 쳐도, 읽을 수 없는 `.meta` 파일을
+mutmut이 변형하지 않은 파일로 쳐도, 최상위에 아무것도 없는 작업 트리의 하위 Python
+프로젝트 변경을 거부해도. 테스트 여덟 개를 더하자 살아 있을 수 있는 뮤턴트 122개가
+모두 잡혔습니다. 판정이 `UNPROVEN`으로 남은 것은 바뀐 파일 하나가 본문에
+`mutants::skip`을 담고 있어서이고, 게이트는 그것을 믿지 않습니다.
+
+**cargo-mutants만 쓸 때보다 빠르고, 결과는 같습니다.** flot 자신의 변경 하나
+(`d59a947`, `2e9c281` 이후: 파일 47개, 3,371줄 추가, 뮤턴트 199개)를 같은 머신
+(WSL2의 Intel Core Ultra 7 265K, CPU 4개로 제한)에서 작업 3개로, 게이트와 같은
+인자로 돌렸습니다:
+
+| 실행 | 시간 | 잡힘 | 빌드 불가 |
+|---|---|---|---|
+| `cargo mutants --in-diff` | 1175 s | 172 | 27 |
+| `flot gate`, 첫 실행 | 197 s | 172 | 27 |
+| `flot gate`, 캐시가 있을 때 | 176 s | 172 | 27 |
+
+약 여섯 배 빠릅니다. cargo-mutants만 쓰면 뮤턴트마다 빌드하고 모든 테스트를
+돌립니다. 게이트는 모든 뮤턴트를 스키마타로 한 번에 빌드하고, 각 뮤턴트를 그
+함수에 닿는 테스트에만 돌립니다.
 
 ## 플로우: 모든 주장이 증명되었는가?
 

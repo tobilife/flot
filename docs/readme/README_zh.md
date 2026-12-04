@@ -16,7 +16,7 @@
 [![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-4493F8?style=flat-square)](../architecture.md#current-scope)
 [![MCP](https://img.shields.io/badge/MCP-stdio-8A2BE2?style=flat-square)](../mcp.md)
 
-[用途](#flot-用来做什么) · [门禁](#门禁测试能发现这次改动吗) · [门禁用法](#门禁用法) · [流程](#流程每项声明都得到证明了吗) · [快速开始](#快速开始) · [全部命令](#全部命令) · [流程的工作原理](#流程的工作原理) · [flot 的保证](#flot-的保证) · [示例流程](#示例流程) · [常见问题](#常见问题) · [文档](#文档)
+[用途](#flot-用来做什么) · [门禁](#门禁测试能发现这次改动吗) · [门禁用法](#门禁用法) · [案例](#案例用-flot-检查-flot) · [流程](#流程每项声明都得到证明了吗) · [快速开始](#快速开始) · [全部命令](#全部命令) · [流程的工作原理](#流程的工作原理) · [flot 的保证](#flot-的保证) · [示例流程](#示例流程) · [常见问题](#常见问题) · [文档](#文档)
 
 <code>cargo install flot-cli</code>
 
@@ -202,6 +202,38 @@ action 中用 `shard: ${{ matrix.shard }}/4` 和一个 `merge: "true"` 的 job �
 
 **对智能体而言**，`flot mcp` 提供工具 `flot_gate` 和 `flot_gate_verify`，回复中包含收据和下一步
 该做什么（[面向智能体](../gate.md#for-agents)）。
+
+### 案例：用 flot 检查 flot
+
+flot 用它自己的门禁开发：每次改动合并前都对自身运行 `flot gate`。由此得到两点：
+
+**它能发现绿色 CI 发现不了的问题。** 加入 Python 的改动（[#106](https://github.com/tobilife/flot/pull/106)）
+通过了 clippy 和 flot 的全部测试。门禁对它的第一次运行：
+
+```text
+FAIL  141 mutants, 114 caught, 8 missed, 19 unviable  (HEAD 4490de48e1ff since it left js-projects at 05c9b192cb4d)
+```
+
+以下情况下都没有测试失败：把送去审查的 Python 构建文件列表清空；让策略对
+`python.install` 和 `python.mutmut` 的检查什么也不做；把被问版本时失败的 mutmut
+当作已安装；把无法读取的 `.meta` 文件当作 mutmut 没有变异的文件；拒绝一个顶层
+什么都没有的工作树中下层 Python 项目的改动。补上八个测试后，122 个可构建的变异体
+全部被发现。判定仍为 `UNPROVEN`，只是因为一个改动的文件在正文中写有
+`mutants::skip`，门禁不信任它。
+
+**它比单独使用 cargo-mutants 更快，结果相同。** flot 自己的一次改动
+（`d59a947` 自 `2e9c281` 起：47 个文件，新增 3,371 行，199 个变异体），在同一台机器
+（WSL2 上的 Intel Core Ultra 7 265K，限制为 4 个 CPU）上以 3 个作业、与门禁相同的
+参数运行：
+
+| 运行 | 时间 | 发现 | 无法构建 |
+|---|---|---|---|
+| `cargo mutants --in-diff` | 1175 s | 172 | 27 |
+| `flot gate`，首次运行 | 197 s | 172 | 27 |
+| `flot gate`，已有缓存 | 176 s | 172 | 27 |
+
+约快六倍。单独使用 cargo-mutants 时，每个变异体各自构建并运行全部测试；门禁把所有
+变异体作为 schemata 一次构建，并且每个变异体只运行触及其函数的测试。
 
 ## 流程：每项声明都得到证明了吗？
 

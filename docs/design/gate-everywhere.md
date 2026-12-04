@@ -217,7 +217,7 @@ M1  P1a 한 줄 실행 (기본 base/policy/out)                 ── 의존 �
 M2  P1b 게이트 Action + PR 코멘트/주석                       ── M1  [완료, PR #82 + #83 머지 2026-12-04]
 M3  P2  MCP flot_gate + 플러그인 skill                      ── M1  [완료, PR #85 + #86 main에 넣음 2026-12-04]
 M4  P3a 엔진 추상화 + 영수증/정책 v2 (cargo-mutants만)       ── M1  [완료, PR #87 + #88 + #89 머지 2026-12-04. Tester trait는 M7로]
-M5  P5  동등 뮤턴트 허용 목록                               ── M4 (Mutant.code 필요)  [PR: 정책 [[allow]] + flot gate allow]
+M5  P5  동등 뮤턴트 허용 목록                               ── M4 (Mutant.code 필요)  [완료, PR #90 머지 2026-12-04]
 M6  P4a 예산 안 부분 판정 + P4b shard/merge                  ── M4
 M7  P3b Stryker 엔진(TS/JS) + 스크래치 체크아웃              ── M4, M6
 M8  P1c npm/PyPI/Homebrew 배포                             ── M7 (비 Rust 사용자가 쓸 게 있어야 의미)
@@ -1128,6 +1128,16 @@ steps:
   허용 항목을 정책에 넣으면 PASS가 되며 영수증에 `allowed: true`가 기록된다. 함수 본문을 바꾸면 다시
   FAIL이 된다.
 - adapters: `flot gate allow`가 붙여 넣을 수 있는 TOML을 출력하고, 그 출력을 정책으로 파싱할 수 있다.
+
+**구현 기록 (PR #90, 2026-12-04)**: 위 설계와 다른 점.
+
+- 영수증의 `Mutant.allowed`는 `bool`이 아니라 `Option<String>`(허용 reason)이다. `flot gate report`가
+  정책 없이 영수증만으로 reason을 보여야 하기 때문이다.
+- 주석(annotations)에서 허용된 뮤턴트는 `::error` 대신 `::notice`다.
+- 동등 뮤턴트 fixture에서 이항 연산자 뮤턴트의 `code`는 연산자 원문(`>`)의 digest다. 그래서 "함수 본문을
+  바꾸면 다시 FAIL"은 연산자 자체가 바뀔 때만 맞다(`a > b` → `b < a`는 다른 뮤턴트가 되어 FAIL).
+  같은 함수 안 다른 줄을 바꿔도 허용은 유지된다. cargo-mutants가 주는 span이 그 범위라서다.
+- `flot gate allow`는 영수증을 검증하지 않고 읽는다(`report`와 같다). 정책 파일은 쓰지 않는다.
 
 ---
 

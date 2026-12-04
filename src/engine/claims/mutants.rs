@@ -56,7 +56,8 @@ pub struct Judged {
 /// tests did not end or ran out of memory unless `allow_timeouts`, and one
 /// of whose mutants the proof caught none: no mutant made, or none that
 /// built, shows nothing of the tests. With no change to judge, a claim
-/// stands, its record saying so. Other claims are left as they are.
+/// stands, its record and a limitation saying no mutant was made. Other
+/// claims are left as they are.
 pub fn hold_mutants(
     step_id: &str,
     claims: Vec<ClaimRecord>,
@@ -77,23 +78,29 @@ pub fn hold_mutants(
             command,
             commit,
             output_digest,
-        } => (
-            Some(Mutated {
-                command,
-                commit: Some(commit),
-                exit_code: None,
-                output_digest,
-                report_digest: None,
-                caught: 0,
-                untested: 0,
-                survived: Vec::new(),
-                allowed: Vec::new(),
-                timed_out: Vec::new(),
-                out_of_memory: Vec::new(),
-                unchanged: true,
-            }),
-            None,
-        ),
+        } => {
+            limitations.push(format!(
+                "no mutant was made: no file the step reads changed since {}, so its claims stand on the proof alone",
+                &commit[..commit.len().min(12)]
+            ));
+            (
+                Some(Mutated {
+                    command,
+                    commit: Some(commit),
+                    exit_code: None,
+                    output_digest,
+                    report_digest: None,
+                    caught: 0,
+                    untested: 0,
+                    survived: Vec::new(),
+                    allowed: Vec::new(),
+                    timed_out: Vec::new(),
+                    out_of_memory: Vec::new(),
+                    unchanged: true,
+                }),
+                None,
+            )
+        }
         Mutation::Ran {
             command,
             commit,

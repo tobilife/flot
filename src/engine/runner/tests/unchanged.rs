@@ -1,6 +1,7 @@
 //! A mutants step held to a revision: with no file it reads changed since,
 //! its tester is not run and its claim stands, its record saying there was
-//! nothing to judge; a change to what it reads runs it again.
+//! nothing to judge and the run that no mutant was made; a change to what it
+//! reads runs it again.
 
 use crate::core::receipt::ClaimStatus;
 use crate::engine::baseline::Baseline;
@@ -67,13 +68,19 @@ fn a_mutants_step_with_nothing_it_reads_changed_is_not_run_and_stands() {
             .unwrap();
         let claim = workspace.receipt(&report, "unit").identity.claims[0].clone();
         let ran = std::fs::read_to_string(workspace.root().join("ran.txt")).unwrap_or_default();
-        (claim, ran.lines().count())
+        let unmutated = report
+            .manifest
+            .limitations
+            .iter()
+            .any(|limitation| limitation.starts_with("unit: no mutant was made: "));
+        (claim, ran.lines().count(), unmutated)
     };
 
     // Only a file the step does not read changed.
     workspace.write("README.md", "b\n");
-    let (claim, ran) = run(&workspace);
+    let (claim, ran, unmutated) = run(&workspace);
     assert_eq!(ran, 0);
+    assert!(unmutated, "the run says no mutant was made");
     assert_eq!(claim.status, ClaimStatus::Verified, "{claim:?}");
     let mutants = claim.mutants.unwrap();
     assert!(mutants.unchanged, "{mutants:?}");
@@ -82,8 +89,9 @@ fn a_mutants_step_with_nothing_it_reads_changed_is_not_run_and_stands() {
 
     // A file it reads changed, not yet added: the tester runs.
     workspace.write("src/b.rs", "fn b() {}\n");
-    let (claim, ran) = run(&workspace);
+    let (claim, ran, unmutated) = run(&workspace);
     assert_eq!(ran, 1);
+    assert!(!unmutated);
     assert_eq!(claim.status, ClaimStatus::Verified, "{claim:?}");
     let mutants = claim.mutants.unwrap();
     assert!(!mutants.unchanged, "{mutants:?}");

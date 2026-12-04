@@ -929,8 +929,12 @@ built. Nothing to judge is another thing: when a step held to a revision
 reads no file that changed since it (its `inputs`, or every file when it
 declares none, and its proof inputs), the tester is not run, and the
 claims stand on the proof alone, `flot show` saying `mutants: nothing to
-judge`. So a change only to the docs does not mutate the code, nor leave
-its run unverified.
+judge` and the run listing the limitation `no mutant was made: no file the
+step reads changed since <commit>`. So a change only to the docs does not
+mutate the code, nor leave its run unverified, and no reader takes its
+claims as tested against mutants. `flot gate`, which has no proof of its own
+to stand on, calls a change with no mutant at all `UNPROVEN`
+([limits](gate.md#limits)).
 
 Real output on open-design, after a test of a new `sidecarStampArgs` was
 loosened to `expect(sidecarStampArgs(validStamp)).toHaveLength(5)`:

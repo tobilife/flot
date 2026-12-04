@@ -242,7 +242,8 @@ fn a_proof_that_caught_none_or_did_not_end_holds_nothing() {
     );
     assert_eq!(statuses(&held), vec![ClaimStatus::Verified]);
 
-    // No change to judge: the claim stands, its record saying so.
+    // No change to judge: the claim stands, its record and a limitation
+    // saying no mutant was made.
     let mut limitations = Vec::new();
     let unchanged = Mutation::Unchanged {
         command: "m".into(),
@@ -251,7 +252,10 @@ fn a_proof_that_caught_none_or_did_not_end_holds_nothing() {
     };
     let held = hold_mutants("s", verified(), unchanged, false, &mut limitations);
     assert_eq!(statuses(&held), vec![ClaimStatus::Verified]);
-    assert!(limitations.is_empty(), "{limitations:?}");
+    assert_eq!(
+        limitations,
+        ["no mutant was made: no file the step reads changed since abc, so its claims stand on the proof alone"]
+    );
     let record = held[0].mutants.as_ref().unwrap();
     assert!(record.unchanged && record.caught == 0 && record.exit_code.is_none());
     assert_eq!(record.commit.as_deref(), Some("abc"));

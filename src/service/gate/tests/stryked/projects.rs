@@ -10,6 +10,10 @@ use super::{fixture, installing, FAKE};
 #[test]
 fn what_stryker_tested_before_the_budget_stopped_it_is_judged() {
     let fixture = fixture();
+    // A package alone: cargo-mutants listing the crate's mutants would
+    // spend the 8 s, on a busy runner all of them.
+    std::fs::remove_file(fixture.root().join("Cargo.toml")).unwrap();
+    fixture.commit("no crate");
     let gated = fixture.gate(&fixture.policy(&installing("partial")), None);
     let receipt = gated.unwrap().envelope.receipt;
     assert_eq!(receipt.verdict, Verdict::Unproven, "{receipt:#?}");

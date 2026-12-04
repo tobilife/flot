@@ -93,8 +93,10 @@ fn project(dir: &str) -> Vec<(String, String)> {
     ]
 }
 
-/// A crate with Python projects at `dirs`, whose commit adds `is_adult` to
-/// each and `tools/gen.py`, which their mutmut does not mutate.
+/// Python projects at `dirs`, whose commit adds `is_adult` to each and
+/// `tools/gen.py`, which their mutmut does not mutate, and removes the
+/// crate: cargo-mutants listing its mutants would spend the budgets of a
+/// few seconds these gates run out of, on a busy runner all of one.
 fn fixture(dirs: &[&str]) -> Fixture {
     let files: Vec<(String, String)> = dirs.iter().flat_map(|dir| project(dir)).collect();
     let files: Vec<(&str, &str)> = files
@@ -111,6 +113,7 @@ fn fixture(dirs: &[&str]) -> Fixture {
         fixture.write(&at("src/age.py"), age);
         fixture.write(&at("tools/gen.py"), "print(1)\n");
     }
+    std::fs::remove_file(fixture.root().join("Cargo.toml")).unwrap();
     fixture.commit("is_adult");
     fixture
 }
@@ -261,8 +264,6 @@ fn what_mutmut_tested_before_the_budget_stopped_it_is_judged_and_a_project_it_ne
 #[test]
 fn only_a_change_to_python_with_a_project_above_it_needs_nothing_at_the_top() {
     let fixture = fixture(&["api"]);
-    std::fs::remove_file(fixture.root().join("Cargo.toml")).unwrap();
-    fixture.commit("no crate");
     let receipt = fixture
         .gate(&fixture.policy(&policy("report", 60)), None)
         .unwrap()

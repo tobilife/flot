@@ -42,6 +42,8 @@ mod budget;
 mod scripts;
 /// A change judged in shards, and their receipts merged.
 mod sharded;
+/// The gate's run of StrykerJS, and each way it fails.
+mod stryked;
 
 /// Each step a gate tells as it comes to it. Its gate runs the schemata,
 /// which run only on Unix.

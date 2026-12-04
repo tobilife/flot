@@ -57,7 +57,8 @@ fn run(
         ("NO_COLOR".to_string(), "1".to_string()),
         ("FORCE_COLOR".to_string(), "0".to_string()),
     ]);
-    let script = format!("{script} > {} 2>&1", quoted(&log.to_string_lossy()));
+    // A subshell, so all of a script of several commands is logged.
+    let script = format!("(\n{script}\n) > {} 2>&1", quoted(&log.to_string_lossy()));
     let ran = exec::run_confined(&script, dir, &env, limits, stop, None, None)?;
     if ran.interrupted {
         bail!("the gate was stopped");

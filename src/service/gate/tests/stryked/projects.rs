@@ -72,7 +72,7 @@ fn a_file_is_judged_in_the_nearest_project_above_it_that_names_stryker() {
 
 /// A fake StrykerJS that does as `fakemode`, committed in its project,
 /// says: an install of each project.
-const EACH: &str = "budget_secs = 10\n[js]\ninstall = \"mkdir -p node_modules/.bin && cp ../fake.cjs node_modules/.bin/stryker && chmod +x node_modules/.bin/stryker && cp fakemode mode\"\n";
+const EACH: &str = "budget_secs = 6\n[js]\ninstall = \"mkdir -p node_modules/.bin && cp ../fake.cjs node_modules/.bin/stryker && chmod +x node_modules/.bin/stryker && cp fakemode mode\"\n";
 
 /// A work tree with no Cargo.toml and no package.json at its top, and the
 /// projects `api` and `web`, whose StrykerJS does as `modes` say; its

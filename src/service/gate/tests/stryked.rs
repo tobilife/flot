@@ -57,7 +57,7 @@ fs.writeFileSync(config.jsonReporter.fileName, JSON.stringify({ schemaVersion: "
 /// The policy's install: the fake StrykerJS, then `mode` written.
 fn installing(mode: &str) -> String {
     format!(
-        "budget_secs = 20\n[js]\ninstall = \"mkdir -p node_modules/.bin && cp fake.cjs node_modules/.bin/stryker && chmod +x node_modules/.bin/stryker && echo {mode} > mode\"\n"
+        "budget_secs = 8\n[js]\ninstall = \"mkdir -p node_modules/.bin && cp fake.cjs node_modules/.bin/stryker && chmod +x node_modules/.bin/stryker && echo {mode} > mode\"\n"
     )
 }
 
@@ -205,7 +205,7 @@ fn stryker_not_installed_failing_or_past_the_budget_is_an_error() {
     );
     let said = error(&installing("sleep"));
     assert!(
-        said.contains("the gate ran past its budget of 20 s, the policy's `budget_secs`, while StrykerJS tested the mutants, before it had tested any; its log is "),
+        said.contains("the gate ran past its budget of 8 s, the policy's `budget_secs`, while StrykerJS tested the mutants, before it had tested any; its log is "),
         "{said}"
     );
 }

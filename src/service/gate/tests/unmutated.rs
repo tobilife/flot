@@ -92,9 +92,17 @@ fn a_test_that_does_not_end_unmutated_ends_the_gate_at_the_policy_s_time_for_the
 #[cfg(unix)]
 #[test]
 fn a_gate_past_its_budget_while_the_schemata_run_the_tests_unmutated_names_the_test() {
-    let (error, _, _) = refused(&hanging(), "budget_secs = 30");
-    let said = "the gate ran past its budget of 30 s, the policy's `budget_secs`, while the tests ran unmutated on the schemata (tests::hangs had not ended); the policy's `rust.timeout_secs` bounds them; what each step took is in ";
-    assert!(error.starts_with(said), "{error}");
+    // The shorter budget first: on a busy runner it may run out while the
+    // schemata are built, and then the gate runs again on the longer.
+    let built = "the gate ran past its budget of 10 s, the policy's `budget_secs`, while the schemata were built";
+    let (mut error, _, _) = refused(&hanging(), "budget_secs = 10");
+    let mut budget = 10;
+    if error.starts_with(built) {
+        (error, _, _) = refused(&hanging(), "budget_secs = 30");
+        budget = 30;
+    }
+    let said = format!("the gate ran past its budget of {budget} s, the policy's `budget_secs`, while the tests ran unmutated on the schemata (tests::hangs had not ended); the policy's `rust.timeout_secs` bounds them; what each step took is in ");
+    assert!(error.starts_with(&said), "{error}");
     assert!(error.ends_with("schemata.log"), "{error}");
 }
 
@@ -125,10 +133,10 @@ fn copies(root: &Path, dir: &Path) -> Vec<PathBuf> {
 fn a_gate_past_its_budget_while_cargo_mutants_runs_the_tests_unmutated_leaves_no_copy_of_the_tree()
 {
     let fixture = hanging();
-    let (error, out, _) = refused(&fixture, "budget_secs = 20\n[rust]\nschemata = false");
+    let (error, out, _) = refused(&fixture, "budget_secs = 8\n[rust]\nschemata = false");
     assert_eq!(
         error,
-        format!("the gate ran past its budget of 20 s, the policy's `budget_secs`, while cargo-mutants built and ran the tests unmutated, which the policy's `rust.timeout_secs` bounds; cargo-mutants' log is {}", out.join("cargo-mutants.log").display())
+        format!("the gate ran past its budget of 8 s, the policy's `budget_secs`, while cargo-mutants built and ran the tests unmutated, which the policy's `rust.timeout_secs` bounds; cargo-mutants' log is {}", out.join("cargo-mutants.log").display())
     );
     // cargo-mutants, stopped, could not remove the copy it built in.
     let left = copies(fixture.root(), &std::env::temp_dir());

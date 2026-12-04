@@ -1,7 +1,7 @@
 //! The gate's run of StrykerJS, with a StrykerJS of the test's own that
-//! `npx` finds in the checkout's `node_modules/.bin`: what it is given,
+//! the gate finds in the checkout's `node_modules/.bin`: what it is given,
 //! what its report comes to, and each way it fails. Unix only, where a
-//! script is a command `npx` runs.
+//! script is a command.
 #![cfg(unix)]
 
 use crate::core::gate::Verdict;

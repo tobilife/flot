@@ -7,7 +7,7 @@ use serde_json::json;
 
 use crate::core::gate::parse_policy;
 
-use super::{config, named, runner, Stryker};
+use super::{command, config, named, runner, Scratch, Stryker};
 
 #[test]
 fn the_runner_is_the_policys_or_the_one_whose_plugin_the_package_names() {
@@ -106,4 +106,29 @@ fn a_project_below_the_top_has_files_of_its_own_in_the_output() {
         assert_eq!(named(out, "", name), out.join(top));
         assert_eq!(named(out, "packages/web", name), out.join(web));
     }
+}
+
+/// npm 10's `npx`, in a package of a workspace, found no StrykerJS but in
+/// the workspace's `node_modules`; Node finds the nearest.
+#[test]
+fn stryker_is_the_nearest_from_the_project_up_to_the_top() {
+    let dir = tempfile::tempdir().unwrap();
+    let scratch = Scratch(dir.path().to_path_buf());
+    let said = command(&scratch, "packages/age").unwrap_err().to_string();
+    assert!(
+        said.starts_with("StrykerJS is not installed in the project in packages/age: "),
+        "{said}"
+    );
+    let bin = |at: &Path| {
+        let bin = at.join("node_modules/.bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join("stryker"), "").unwrap();
+        bin.join("stryker").to_string_lossy().into_owned()
+    };
+    let top = bin(dir.path());
+    assert!(command(&scratch, "packages/age").unwrap().contains(&top));
+    assert!(command(&scratch, "").unwrap().contains(&top));
+    let age = bin(&dir.path().join("packages/age"));
+    assert!(command(&scratch, "packages/age").unwrap().contains(&age));
+    assert!(command(&scratch, "packages/other").unwrap().contains(&top));
 }

@@ -743,7 +743,9 @@ install = "uv sync --frozen"
        - `disableTypeChecks`: 기본값 그대로
        - `checkers: ["typescript"]`: TS이고 `@stryker-mutator/typescript-checker`가 설치돼
          있을 때. 타입 오류 뮤턴트를 CompileError(unviable)로 거르기 위해서다.
-  4. Stryker 자체는 `npx --no-install stryker`로 프로젝트에 설치된 것을 쓴다. 없으면 ERROR다. 안내:
+  4. Stryker 자체는 프로젝트에 설치된 것을 쓴다(구현 기록 (PR #108, 2026-12-05): `npx --no-install stryker`가 아니라
+     프로젝트에서 위로 가장 가까운 `node_modules/.bin/stryker`. npm 10의 `npx`는 워크스페이스의 패키지에서 루트의
+     `node_modules`만 본다). 없으면 ERROR다. 안내:
      "add @stryker-mutator/core and the runner plugin to devDependencies". 게이트가 몰래 설치하지
      않는다(버전이 영수증 `engines`에 들어가야 하므로).
 - 스크래치 비용(설치 시간)은 측정해서 문서에 적는다. 캐시(같은 lockfile digest면 `node_modules`를

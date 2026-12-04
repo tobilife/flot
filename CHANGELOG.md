@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+In a package of a workspace, StrykerJS installed at the top was not found
+by npm 10's `npx`, which Node 22 has: the gate said it was not installed.
+The gate runs the `stryker` of the nearest `node_modules/.bin` from the
+package up, as Node finds a package.
+
 On Linux, a process that had left its process group and was already ending
 when flot looked, as a large process killed with its group stays for a while
 (some 50 ms for 3 GB), was charged to every step running as one that had

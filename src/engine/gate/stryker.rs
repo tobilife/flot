@@ -168,6 +168,30 @@ pub fn install(
     Ok(())
 }
 
+/// StrykerJS's command in the project at `project` of the checkout: the
+/// `stryker` of the nearest `node_modules/.bin` from it up to the top, as
+/// Node finds a package. Not `npx`: npm 10's, in a package of a workspace,
+/// looks in the workspace's `node_modules` alone.
+fn command(scratch: &Scratch, project: &str) -> Result<String> {
+    let found = crate::core::gate::ancestors(project)
+        .iter()
+        .map(|dir| scratch.at(dir).join("node_modules/.bin/stryker"))
+        .find(|bin| bin.is_file());
+    match found {
+        Some(bin) => Ok(quoted(&bin.to_string_lossy())),
+        None => bail!(not_installed(project)),
+    }
+}
+
+/// That StrykerJS is not installed in the project at `project`.
+fn not_installed(project: &str) -> String {
+    let project = match project {
+        "" => "the project".to_string(),
+        project => format!("the project in {project}"),
+    };
+    format!("StrykerJS is not installed in {project}: add @stryker-mutator/core and its test runner's plugin, as @stryker-mutator/vitest-runner, to devDependencies")
+}
+
 /// StrykerJS's name and version in the project at `project` of the
 /// checkout, as `StrykerJS 10.1.1`.
 pub fn version(
@@ -178,16 +202,12 @@ pub fn version(
     stop: &StopSignal,
 ) -> Result<String> {
     let log = named(out, project, "stryker-version.log");
-    let script = "npx --no-install stryker --version";
-    let ran = run(script, &scratch.at(project), &log, timeout, stop)?;
+    let script = format!("{} --version", command(scratch, project)?);
+    let ran = run(&script, &scratch.at(project), &log, timeout, stop)?;
     let version = std::fs::read_to_string(&log).unwrap_or_default();
     let version = version.lines().last().unwrap_or_default().trim();
     if !ran.succeeded() || version.is_empty() {
-        let project = match project {
-            "" => "the project".to_string(),
-            project => format!("the project in {project}"),
-        };
-        bail!("StrykerJS is not installed in {project}: add @stryker-mutator/core and its test runner's plugin, as @stryker-mutator/vitest-runner, to devDependencies");
+        bail!(not_installed(project));
     }
     Ok(format!("StrykerJS {version}"))
 }
@@ -219,7 +239,8 @@ pub fn test(stryker: &Stryker, scratch: &Scratch, root: &Path) -> Result<Tested>
     });
     let log = named(out, project, "stryker.log");
     let script = format!(
-        "npx --no-install stryker run {}",
+        "{} run {}",
+        command(scratch, project)?,
         quoted(&path.to_string_lossy())
     );
     let dir = scratch.at(project);

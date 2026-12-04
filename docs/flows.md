@@ -213,7 +213,9 @@ and back, or where a failure made the step run again.
 
 `failed` if any step did not reach `ok` or any claim was refuted;
 `unverified` if any claim lacks proof; `passed` only when every step succeeded
-and every claim is proven.
+and every claim is proven. A run none of whose steps declares a claim passes
+when its steps succeed, but lists `no step declares a claim; the run's success
+proves nothing`, wherever the run is shown.
 
 A run of only some of the flow's steps (`flot run --only`, MCP `only`) says
 nothing of the steps it left out, so it is not a pass of the flow: when the

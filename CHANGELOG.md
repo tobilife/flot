@@ -2,14 +2,19 @@
 
 ## Unreleased
 
+A run none of whose steps declares a claim lists the limitation `no step
+declares a claim; the run's success proves nothing` in its manifest, so
+`flot run`, `show`, `verify` and `--markdown` say what `flot plan` already
+said of each step, instead of a bare `PASSED`.
+
 Fixed, from testing the gate and the stores under load and interruption:
 
 - `flot gate` on a change of which cargo-mutants makes no mutant, such as
   one to a constant or a test module, is `UNPROVEN` ("the changed lines hold
   no code cargo-mutants mutates"), not an `ERROR` about its listing.
 - In a workspace with a member named `a` or `b`, the gate and a flow's
-  `$FLOT_CHANGES` mutated that member's changes: cargo-mutants took its
-  name for git's `a/`/`b/` prefix and judged nothing there.
+  `$FLOT_CHANGES` made no mutant of that member's changes: cargo-mutants
+  took its name for git's `a/`/`b/` prefix. They are mutated now.
 - `budget_secs` bounds the whole gate: the schemata step and the wait for
   another gate of the same work tree stop at it too.
 - `flot gate verify` refuses a receipt whose verdict its mutants and scope do

@@ -202,7 +202,7 @@ fn limitations_of_the_whole_run_that_end_alike_are_not_grouped_as_a_steps() {
     let run = project.flot(&["run"]);
     assert!(
         run.ok().stdout.ends_with(
-            "\nlimitations:\n  - steps a and b both produce x: out and neither needs the other; which content survives depends on scheduling\n  - steps a and b both produce y: out and neither needs the other; which content survives depends on scheduling\n"
+            "\nlimitations:\n  - no step declares a claim; the run's success proves nothing\n  - steps a and b both produce x: out and neither needs the other; which content survives depends on scheduling\n  - steps a and b both produce y: out and neither needs the other; which content survives depends on scheduling\n"
         ),
         "{}",
         run.stdout

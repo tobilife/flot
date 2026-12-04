@@ -67,6 +67,12 @@ impl Runner<'_> {
         }
 
         assembly.limitations.extend(self.proof_limitations(order));
+        // Passed, but over no claim at all: said so wherever the run is read.
+        if assembly.totals.total() == 0 {
+            assembly
+                .limitations
+                .push("no step declares a claim; the run's success proves nothing".into());
+        }
         if let Some(partial) = partial {
             assembly.limitations.push(format!(
                 "partial run: {} of {} steps selected",

@@ -99,8 +99,11 @@ impl Runner<'_> {
         started_at_ms: u64,
         started: Instant,
     ) -> Result<RunReport> {
-        let (started_at_ms, note) =
-            after_the_run_before(started_at_ms, self.store.newest_local_start_ms()?);
+        let (started_at_ms, note) = after_the_run_before(
+            started_at_ms,
+            exec::now_ms(),
+            self.store.newest_local_start_ms()?,
+        );
         assembly.limitations.extend(note);
         let pairs: Vec<(String, String)> = assembly
             .steps
@@ -148,19 +151,28 @@ impl Runner<'_> {
 
 /// When a run starts, kept after the newest run this host recorded. Run ids
 /// begin with the start, and `latest~N` and the run list count back in that
-/// order, so a clock set back since then would otherwise put this run behind
-/// one recorded before it while `latest` still names this one. The start is
-/// then recorded 1 ms after that run's, and the run says so.
-fn after_the_run_before(now_ms: u64, previous_start_ms: Option<u64>) -> (u64, Option<String>) {
+/// order, so a run that started after this one but was recorded first, or a
+/// clock set back since that run, would otherwise put this run behind one
+/// recorded before it while `latest` still names this one. The start is then
+/// recorded 1 ms after that run's, and the run says which happened: the
+/// clock at `recorded_ms`, when this run is recorded, reads past that run's
+/// start unless it was set back.
+fn after_the_run_before(
+    started_ms: u64,
+    recorded_ms: u64,
+    previous_start_ms: Option<u64>,
+) -> (u64, Option<String>) {
     match previous_start_ms {
-        Some(previous) if now_ms <= previous => (
-            previous + 1,
-            Some(format!(
-                "this host's clock read no later than the start of the newest run recorded here ({} ms earlier); the start is recorded 1 ms after it, so runs stay in the order they were recorded",
-                previous - now_ms
-            )),
-        ),
-        _ => (now_ms, None),
+        Some(previous) if started_ms <= previous => {
+            let earlier = previous - started_ms;
+            let note = if recorded_ms > previous {
+                format!("a run started {earlier} ms after this one and was recorded before it; the start is recorded 1 ms after that run's, so runs stay in the order they were recorded")
+            } else {
+                format!("this host's clock read no later than the start of the newest run recorded here ({earlier} ms earlier); the start is recorded 1 ms after it, so runs stay in the order they were recorded")
+            };
+            (previous + 1, Some(note))
+        }
+        _ => (started_ms, None),
     }
 }
 

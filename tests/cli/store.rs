@@ -222,6 +222,42 @@ fn a_clock_set_back_does_not_put_a_run_behind_the_one_before_it() {
         .lacks("this host's clock");
 }
 
+/// Of two runs that overlap, the one recorded second moves its start after
+/// the other's, and says why without blaming the clock.
+#[cfg(unix)]
+#[test]
+fn a_run_overtaken_by_a_later_one_is_ordered_after_it_without_blaming_the_clock() {
+    let sync = tempfile::tempdir().unwrap();
+    let at = sync.path().display();
+    let project = Project::new(&format!(
+        "[flow]\nname = \"overlap\"\n\n[[step]]\nid = \"slow\"\nrun = \"touch {at}/started; i=0; while [ ! -f {at}/go ] && [ $i -lt 600 ]; do sleep 0.05; i=$((i+1)); done\"\n\n[[step]]\nid = \"fast\"\nrun = \"true\"\n"
+    ));
+    let slow = Command::new(flot_bin())
+        .args(["run", "--only", "slow", "--progress", "off"])
+        .current_dir(project.path())
+        .env("FLOT_SIGNING_KEY", project.key_path())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let begun = std::time::Instant::now();
+    while !sync.path().join("started").exists() {
+        assert!(begun.elapsed().as_secs() < 30, "the slow run never started");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    project.flot(&["run", "--only", "fast"]).partial();
+    let fast: u64 = run_id(&project)[..13].parse().unwrap();
+    std::fs::write(sync.path().join("go"), "").unwrap();
+
+    let slow = slow.wait_with_output().unwrap();
+    let said = String::from_utf8_lossy(&slow.stdout);
+    assert!(
+        said.contains("and was recorded before it; the start is recorded 1 ms after that run's"),
+        "{said}"
+    );
+    assert!(!said.contains("this host's clock"), "{said}");
+    assert_eq!(run_id(&project)[..13], format!("{:013}", fast + 1));
+}
+
 #[test]
 fn a_new_store_keeps_itself_out_of_git() {
     let project = Project::new(TWO_STEPS);

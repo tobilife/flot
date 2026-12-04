@@ -134,6 +134,40 @@ fn the_workflows_build_with_the_pinned_toolchain() {
     }
 }
 
+/// A plain YAML value that ends in `:` or holds `: `, as a test filter
+/// `tests::scripts::` does, is a key, and GitHub runs no job of a workflow
+/// that does not parse: such a value is quoted.
+#[test]
+fn the_workflows_quote_a_value_yaml_would_read_as_a_key() {
+    for workflow in [".github/workflows/ci.yml", ".github/workflows/release.yml"] {
+        // The indent of the key of the block scalar the line may be in.
+        let mut block: Option<usize> = None;
+        for (at, line) in read(workflow).lines().enumerate() {
+            let indent = line.len() - line.trim_start().len();
+            match block {
+                Some(key) if indent > key || line.trim().is_empty() => continue,
+                _ => block = None,
+            }
+            let entry = line.trim_start().trim_start_matches("- ");
+            if entry.starts_with('#') {
+                continue;
+            }
+            let Some((_, value)) = entry.split_once(": ") else {
+                continue;
+            };
+            if value.starts_with(['|', '>']) {
+                block = Some(indent);
+            }
+            let plain = !value.starts_with(['"', '\'', '|', '>', '{', '[']);
+            assert!(
+                !(plain && (value.ends_with(':') || value.contains(": "))),
+                "{workflow}:{}: quote `{value}`",
+                at + 1
+            );
+        }
+    }
+}
+
 /// flot.toml proves each claim with its own `cargo test` selection, so a test
 /// target that no step selects would never be run by the self-check.
 #[test]

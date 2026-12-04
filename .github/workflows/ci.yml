@@ -193,7 +193,7 @@ jobs:
           npm init -y > /dev/null
           npm install --no-audit --no-fund @stryker-mutator/core@10 @stryker-mutator/vitest-runner@10 vitest@5
           echo "modules=$dir/node_modules" >> "$GITHUB_OUTPUT"
-      - run: cargo test --locked --lib -- --ignored service::gate::tests::scripts::
+      - run: "cargo test --locked --lib -- --ignored service::gate::tests::scripts::"
         env:
           FLOT_GATE_JS_MODULES: ${{ steps.modules.outputs.modules }}
 

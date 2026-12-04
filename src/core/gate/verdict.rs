@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::mutants::Tested;
 
-use super::{Language, Mutant, Scope};
+use super::{Language, Mutant, Policy, Scope};
 
 /// The gate's verdict. It shows how well the tests catch a change to the
 /// changed code, not that the code is right.
@@ -38,11 +38,18 @@ impl Verdict {
     }
 }
 
-/// The verdict on `mutants`, tested of the files `scope` judges, with
-/// each reason it is not a pass. A mutant that timed out or ran out of
-/// memory fails it unless `allow_timeouts`; one the policy allows fails it
-/// never, nor counts as caught.
-pub fn judge(mutants: &[Mutant], scope: &Scope, allow_timeouts: bool) -> (Verdict, Vec<String>) {
+/// The verdict on `mutants`, tested of the files `scope` judges, and on
+/// `untested` more made of them that the policy's budget left untested,
+/// with each reason it is not a pass. A mutant that timed out or ran out of
+/// memory fails it unless the policy allows timeouts; one the policy
+/// allows fails it never, nor counts as caught. A mutant no test caught
+/// fails it however many are untested: it is a change the tests miss.
+pub fn judge(
+    mutants: &[Mutant],
+    untested: usize,
+    scope: &Scope,
+    policy: &Policy,
+) -> (Verdict, Vec<String>) {
     let count = |tested: Tested| {
         mutants
             .iter()
@@ -62,12 +69,22 @@ pub fn judge(mutants: &[Mutant], scope: &Scope, allow_timeouts: bool) -> (Verdic
             mutants.len()
         ));
     }
-    if unfinished > 0 && !allow_timeouts {
+    if unfinished > 0 && !policy.allow_timeouts {
         failed.push(format!(
             "{unfinished} mutants whose tests timed out or ran out of memory, which no test caught; the policy does not allow them"
         ));
     }
+    // How many the budget left untested, which a FAIL says as well.
+    let budget = (untested > 0).then(|| {
+        format!(
+            "tested {} of {} mutants within the budget of {} s, the policy's `budget_secs`; {untested} untested",
+            mutants.len(),
+            mutants.len() + untested,
+            policy.budget_secs
+        )
+    });
     if !failed.is_empty() {
+        failed.extend(budget);
         return (Verdict::Fail, failed);
     }
     let mut unproven = Vec::new();
@@ -79,7 +96,9 @@ pub fn judge(mutants: &[Mutant], scope: &Scope, allow_timeouts: bool) -> (Verdic
             paths.join(", ")
         ));
     }
-    if caught == 0 {
+    if let Some(budget) = budget {
+        unproven.push(budget);
+    } else if caught == 0 {
         unproven.extend(if !mutants.is_empty() && unviable == mutants.len() {
             Some(format!(
                 "none of the {unviable} mutants made of the change built, so none was tested"

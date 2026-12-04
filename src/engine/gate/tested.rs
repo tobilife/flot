@@ -11,7 +11,7 @@ use crate::core::gate::Policy;
 use crate::core::mutants::{self, Outcome};
 use crate::engine::exec::{self, Limits, StopSignal};
 
-use super::{command, environment, past_budget, quoted, Step, Told, PRINTED};
+use super::{command, environment, past_budget, quoted, OutOfTime, Step, Told, PRINTED};
 
 mod unmutated;
 
@@ -31,6 +31,13 @@ pub struct Run<'a> {
     pub stop: &'a StopSignal,
     /// Told how many mutants it has tested, as it tests them.
     pub tell: &'a Told<'a>,
+}
+
+/// What cargo-mutants' testing came to: each mutant it tested, and, when
+/// the budget ran out before it tested them all, that it did.
+pub struct Ran {
+    pub outcomes: Vec<Outcome>,
+    pub cut: Option<OutOfTime>,
 }
 
 /// `name` as a regular expression that matches it alone.
@@ -107,10 +114,12 @@ fn watch(dir: &Path, tell: &Told, done: &AtomicBool) {
     }
 }
 
-/// What testing each mutant came to.
-pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
+/// What testing each mutant came to, in the order they are in the source,
+/// so a budget cuts the same ones short each time.
+pub fn test(root: &Path, run: &Run) -> Result<Ran> {
     let mut args = run.policy.args();
     args.extend([
+        "--no-shuffle".into(),
         "--in-diff".into(),
         run.changes.to_string_lossy().into_owned(),
         "--jobs".into(),
@@ -167,23 +176,6 @@ pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
     if ran.interrupted {
         bail!("the gate was stopped");
     }
-    if ran.timed_out {
-        let while_ = match outcomes(&dir).map(|value| unmutated::tested(&value)) {
-            Some((true, tested)) => format!(
-                "cargo-mutants tested the mutants, {tested} of {} tested",
-                planned(&dir).unwrap_or(tested)
-            ),
-            _ => "cargo-mutants built and ran the tests unmutated, which the policy's `rust.timeout_secs` bounds".into(),
-        };
-        let past = past_budget(run.policy, &while_);
-        bail!("{past}; cargo-mutants' log is {}", log.display());
-    }
-    let report = std::fs::read(dir.join("outcomes.json"))
-        .with_context(|| format!("cargo-mutants wrote no outcomes{}", said()))?;
-    let planned = std::fs::read(dir.join("mutants.json"))
-        .with_context(|| format!("cargo-mutants wrote no list of mutants{}", said()))?;
-    let value = serde_json::from_slice(&report).context("cargo-mutants' outcomes are not JSON")?;
-    unmutated::passed(&value, &dir, run.policy)?;
     // Only a log inside the output is read.
     let read_log = |path: &str| {
         let inside = Path::new(path)
@@ -191,5 +183,37 @@ pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
             .all(|part| matches!(part, std::path::Component::Normal(_)));
         inside.then(|| std::fs::read(dir.join(path)).ok()).flatten()
     };
-    mutants::outcomes(value, &planned, &read_log)
+    if ran.timed_out {
+        let value = outcomes(&dir);
+        let while_ = match value.as_ref().map(unmutated::tested) {
+            Some((true, tested)) => format!(
+                "cargo-mutants tested the mutants, {tested} of {} tested",
+                planned(&dir).unwrap_or(tested)
+            ),
+            _ => "cargo-mutants built and ran the tests unmutated, which the policy's `rust.timeout_secs` bounds".into(),
+        };
+        let past = past_budget(run.policy, &while_);
+        let cut = OutOfTime(format!("{past}; cargo-mutants' log is {}", log.display()));
+        // Once the tests passed unmutated, each mutant tested stands.
+        return match value.filter(|value| unmutated::tested(value).0) {
+            Some(value) => {
+                unmutated::passed(&value, &dir, run.policy)?;
+                Ok(Ran {
+                    outcomes: mutants::outcomes_so_far(value, &read_log)?,
+                    cut: Some(cut),
+                })
+            }
+            None => Err(cut.into()),
+        };
+    }
+    let report = std::fs::read(dir.join("outcomes.json"))
+        .with_context(|| format!("cargo-mutants wrote no outcomes{}", said()))?;
+    let planned = std::fs::read(dir.join("mutants.json"))
+        .with_context(|| format!("cargo-mutants wrote no list of mutants{}", said()))?;
+    let value = serde_json::from_slice(&report).context("cargo-mutants' outcomes are not JSON")?;
+    unmutated::passed(&value, &dir, run.policy)?;
+    Ok(Ran {
+        outcomes: mutants::outcomes(value, &planned, &read_log)?,
+        cut: None,
+    })
 }

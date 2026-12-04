@@ -138,11 +138,41 @@ pub fn outcomes(
     planned: &[u8],
     log: &dyn Fn(&str) -> Option<Vec<u8>>,
 ) -> Result<Vec<Outcome>> {
-    let outcomes: CargoOutcomes =
-        serde_json::from_value(value).context("cargo-mutants' outcomes.json is malformed")?;
+    let found = outcomes_so_far(value, log)?;
     let planned: Vec<CargoMutant> =
         serde_json::from_slice(planned).context("cargo-mutants' mutants.json is malformed")?;
-    let mut tested = BTreeSet::new();
+    let tested: BTreeSet<&str> = found.iter().map(|o| o.mutant.name.as_str()).collect();
+    if let Some(untested) = planned
+        .iter()
+        .find(|mutant| !tested.contains(mutant.name.as_str()))
+    {
+        let more = planned
+            .iter()
+            .filter(|mutant| !tested.contains(mutant.name.as_str()))
+            .count()
+            - 1;
+        bail!(
+            "{} was never tested{}",
+            untested.name,
+            if more == 0 {
+                String::new()
+            } else {
+                format!(", nor {more} more")
+            }
+        );
+    }
+    Ok(found)
+}
+
+/// What cargo-mutants' `outcomes.json`, `value`, says of each mutant it
+/// has tested so far: refused when the tests failed unmutated. `log` reads
+/// a log the outcomes name, relative to their directory.
+pub fn outcomes_so_far(
+    value: serde_json::Value,
+    log: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> Result<Vec<Outcome>> {
+    let outcomes: CargoOutcomes =
+        serde_json::from_value(value).context("cargo-mutants' outcomes.json is malformed")?;
     let mut found = Vec::new();
     for outcome in outcomes.outcomes {
         let mutant = match outcome.scenario {
@@ -170,28 +200,11 @@ pub fn outcomes(
             "MissedMutant" => Tested::Missed,
             other => bail!("{} has the unknown outcome `{other}`", mutant.name),
         };
-        tested.insert(mutant.name.clone());
         found.push(Outcome {
             mutant,
             tested: result,
             diff_path: outcome.diff_path,
         });
-    }
-    if let Some(untested) = planned.iter().find(|mutant| !tested.contains(&mutant.name)) {
-        let more = planned
-            .iter()
-            .filter(|mutant| !tested.contains(&mutant.name))
-            .count()
-            - 1;
-        bail!(
-            "{} was never tested{}",
-            untested.name,
-            if more == 0 {
-                String::new()
-            } else {
-                format!(", nor {more} more")
-            }
-        );
     }
     Ok(found)
 }

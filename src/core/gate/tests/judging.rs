@@ -149,7 +149,10 @@ fn scope_of(
 #[test]
 fn a_change_whose_mutants_were_all_caught_passes() {
     let mutants = [mutant(Tested::Caught), mutant(Tested::Unviable)];
-    assert_eq!(judge(&mutants, &judged(), false), (Verdict::Pass, vec![]));
+    assert_eq!(
+        judge(&mutants, 0, &judged(), &timeouts(false)),
+        (Verdict::Pass, vec![])
+    );
 }
 
 #[test]
@@ -160,15 +163,18 @@ fn a_mutant_the_policy_allows_neither_fails_the_change_nor_counts_as_caught() {
     };
     for result in [Tested::Missed, Tested::Timeout, Tested::OutOfMemory] {
         let mutants = [mutant(Tested::Caught), allowed(result)];
-        assert_eq!(judge(&mutants, &judged(), false), (Verdict::Pass, vec![]));
+        assert_eq!(
+            judge(&mutants, 0, &judged(), &timeouts(false)),
+            (Verdict::Pass, vec![])
+        );
     }
     let missed = [allowed(Tested::Missed), mutant(Tested::Missed)];
-    let (verdict, reasons) = judge(&missed, &judged(), false);
+    let (verdict, reasons) = judge(&missed, 0, &judged(), &timeouts(false));
     assert_eq!(
         (verdict, reasons),
         (Verdict::Fail, vec!["1 of 2 mutants no test catches".into()])
     );
-    let (verdict, reasons) = judge(&[allowed(Tested::Missed)], &judged(), false);
+    let (verdict, reasons) = judge(&[allowed(Tested::Missed)], 0, &judged(), &timeouts(false));
     assert_eq!(
         (verdict, reasons),
         (
@@ -188,7 +194,7 @@ fn a_mutant_no_test_catches_fails_before_anything_unproven() {
         ..judged()
     };
     let mutants = [mutant(Tested::Caught), mutant(Tested::Missed)];
-    let (verdict, reasons) = judge(&mutants, &scope, false);
+    let (verdict, reasons) = judge(&mutants, 0, &scope, &timeouts(false));
     assert_eq!(verdict, Verdict::Fail);
     assert_eq!(reasons, ["1 of 2 mutants no test catches"]);
 }
@@ -197,20 +203,23 @@ fn a_mutant_no_test_catches_fails_before_anything_unproven() {
 fn a_mutant_that_did_not_end_fails_unless_the_policy_allows_it() {
     for unfinished in [Tested::Timeout, Tested::OutOfMemory] {
         let mutants = [mutant(Tested::Caught), mutant(unfinished)];
-        let (verdict, reasons) = judge(&mutants, &judged(), false);
+        let (verdict, reasons) = judge(&mutants, 0, &judged(), &timeouts(false));
         assert_eq!(verdict, Verdict::Fail);
         assert!(
             reasons[0].starts_with("1 mutants whose tests timed out"),
             "{reasons:?}"
         );
-        assert_eq!(judge(&mutants, &judged(), true).0, Verdict::Pass);
+        assert_eq!(
+            judge(&mutants, 0, &judged(), &timeouts(true)).0,
+            Verdict::Pass
+        );
     }
 }
 
 #[test]
 fn a_change_nothing_shows_the_tests_catch_is_unproven() {
     let unproven = |mutants: &[Mutant], scope: Scope| {
-        let (verdict, reasons) = judge(mutants, &scope, true);
+        let (verdict, reasons) = judge(mutants, 0, &scope, &timeouts(true));
         assert_eq!(verdict, Verdict::Unproven, "{reasons:?}");
         reasons
     };

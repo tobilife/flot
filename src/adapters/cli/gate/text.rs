@@ -151,8 +151,16 @@ pub(super) fn out(path: &Path) -> &Path {
 }
 
 /// What to do on a FAIL: catch each mutant no test caught, or, for one no
-/// test can tell apart, have a person allow it.
+/// test can tell apart, have a person allow it; on an UNPROVEN the budget
+/// cut short, give the gate more of it.
 fn next(envelope: &Envelope, path: &Path) -> Option<String> {
+    let receipt = &envelope.receipt;
+    if receipt.verdict == Verdict::Unproven && !receipt.untested.is_empty() {
+        return Some(format!(
+            "next  the receipt lists the {} mutants untested; raise the policy's `budget_secs` so the gate can test them all",
+            receipt.untested.len()
+        ));
+    }
     let first = envelope
         .receipt
         .mutants

@@ -142,7 +142,18 @@ pub fn verify(
             ));
         }
     }
-    let (verdict, reasons) = gate::judge(&receipt.mutants, &receipt.scope, policy.allow_timeouts);
+    if receipt.budget_secs != policy.budget_secs {
+        refusals.push(format!(
+            "its budget is {} s, but the policy's `budget_secs` is {}",
+            receipt.budget_secs, policy.budget_secs
+        ));
+    }
+    let (verdict, reasons) = gate::judge(
+        &receipt.mutants,
+        receipt.untested.len(),
+        &receipt.scope,
+        &policy,
+    );
     if verdict != receipt.verdict {
         refusals.push(format!(
             "its verdict is {}, but its mutants and scope come to {}",

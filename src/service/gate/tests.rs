@@ -35,6 +35,9 @@ mod schemata;
 /// does not end, in the policy's time for them or in the budget.
 mod unmutated;
 
+/// A gate past its budget once it tested a mutant: what it tested stands.
+mod budget;
+
 /// Each step a gate tells as it comes to it. Its gate runs the schemata,
 /// which run only on Unix.
 #[cfg(unix)]

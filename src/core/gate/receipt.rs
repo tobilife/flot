@@ -12,10 +12,10 @@ use crate::core::mutants::Tested;
 use super::{Language, Scope, Verdict};
 
 /// The receipt's format.
-pub const SCHEMA: &str = "flot-gate-receipt-v2";
+pub const SCHEMA: &str = "flot-gate-receipt-v3";
 
 /// Separates a gate receipt's signature from every other use of the key.
-const DOMAIN: &str = "flot-gate-receipt-v2";
+const DOMAIN: &str = "flot-gate-receipt-v3";
 
 /// One mutant tested, and what that came to.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -76,6 +76,11 @@ pub struct Receipt {
     pub timed_out: Vec<String>,
     /// The mutants that did not build, as `file:line: mutation`.
     pub unviable: Vec<String>,
+    /// The mutants made of the change that the budget left untested, as
+    /// `file:line: mutation`; none of them is in `mutants`.
+    pub untested: Vec<String>,
+    /// The seconds the policy gave the gate.
+    pub budget_secs: u64,
     pub scope: Scope,
     /// How many mutants were tested at once.
     pub jobs: usize,

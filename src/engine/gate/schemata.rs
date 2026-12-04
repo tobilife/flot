@@ -99,8 +99,9 @@ struct Binary {
 /// at `root`, that a test caught, and what each step took, for `notes`.
 /// Only on Unix, and only when the policy passes nothing to cargo itself,
 /// which the tests run here would not see. An [`super::OutOfTime`] when
-/// the budget runs out, or the tests run past the policy's time unmutated:
-/// the gate cannot go on.
+/// the budget runs out before a mutant is tested, or the tests run past the
+/// policy's time unmutated: the gate cannot go on. Once mutants are tested,
+/// the budget ends the testing, and what was caught stands.
 pub fn caught(
     root: &Path,
     fast: &Fast,
@@ -164,13 +165,19 @@ pub fn caught(
     (fast.tell)(&Step::Unmutated);
     let reached = trace::baseline(fast, &built.binaries)?;
     note("ran the tests unmutated".into());
+    // Past the budget, what it caught stands, and the rest is untested.
     let (caught, each) = trace::run_mutants(fast, &built.binaries, &reached, mutants, &functions);
-    in_time(fast, "the schemata tested the mutants", || Ok(()))?;
     note(format!(
         "ran {} mutants, {} caught",
         functions.len(),
         caught.len()
     ));
+    if fast.left().is_zero() {
+        note(format!(
+            "the budget ran out with {} of them tested",
+            each.len()
+        ));
+    }
     notes.extend(each);
     Ok(caught)
 }

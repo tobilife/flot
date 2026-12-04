@@ -1,6 +1,7 @@
 //! Testing the mutants listed: each a test catches found first on the
 //! schemata, the rest by cargo-mutants as they always were.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -29,8 +30,19 @@ pub(super) struct Testing<'a> {
     pub(super) tell: &'a run::Told<'a>,
 }
 
-/// What testing each mutant came to, and how many the schemata caught.
-pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
+/// What testing the mutants came to.
+pub(super) struct Found {
+    pub(super) outcomes: Vec<Outcome>,
+    /// How many the schemata caught.
+    pub(super) fast: usize,
+    /// The indexes of the mutants listed that the budget left untested.
+    pub(super) untested: Vec<usize>,
+}
+
+/// What testing each mutant came to, and how many the schemata caught:
+/// once one is tested, the budget leaves the rest untested rather than
+/// ending the gate.
+pub(super) fn tested(testing: &Testing) -> Result<Found> {
     let left = || testing.deadline.saturating_duration_since(Instant::now());
     let caught = match (&testing.cache, testing.policy.rust.schemata) {
         (Ok(cache), true) if !testing.listed.is_empty() => {
@@ -69,7 +81,7 @@ pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
     if testing.stop.is_set() {
         bail!("the gate was stopped");
     }
-    if left().is_zero() {
+    if left().is_zero() && caught.is_empty() {
         bail!(
             "the gate ran past its budget of {} s, the policy's `budget_secs`, before cargo-mutants tested the mutants",
             testing.policy.budget_secs,
@@ -90,7 +102,10 @@ pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
         .filter(|(index, _)| !caught.contains(index))
         .map(|(_, listed)| listed.mutant.name.clone())
         .collect();
-    if !rest.is_empty() {
+    let mut untested = Vec::new();
+    if left().is_zero() {
+        untested = rest_of(testing.listed, &caught, &[]);
+    } else if !rest.is_empty() {
         let only = if caught.is_empty() {
             &[][..]
         } else {
@@ -113,17 +128,42 @@ pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
         });
         // cargo-mutants' `--re` does not leave out every kind of mutant:
         // one it tests again stays as the schemata found it.
-        let again: Vec<Outcome> = run::test(testing.root, &tested)?
+        let ran = run::test(testing.root, &tested)?;
+        let again: Vec<Outcome> = ran
+            .outcomes
             .into_iter()
             .filter(|outcome| rest.contains(&outcome.mutant.name))
             .collect();
-        if let Some(lost) = rest
-            .iter()
-            .find(|name| !again.iter().any(|outcome| outcome.mutant.name == **name))
-        {
-            bail!("cargo-mutants did not test {lost}");
+        match ran.cut {
+            // Nothing tested shows nothing: the gate could not judge.
+            Some(cut) if caught.is_empty() && again.is_empty() => return Err(cut.into()),
+            Some(_) => untested = rest_of(testing.listed, &caught, &again),
+            None => {
+                if let Some(lost) = rest
+                    .iter()
+                    .find(|name| !again.iter().any(|outcome| outcome.mutant.name == **name))
+                {
+                    bail!("cargo-mutants did not test {lost}");
+                }
+            }
         }
         outcomes.extend(again);
     }
-    Ok((outcomes, caught.len()))
+    Ok(Found {
+        outcomes,
+        fast: caught.len(),
+        untested,
+    })
+}
+
+/// The indexes of the mutants `listed` that are neither `caught` by the
+/// schemata nor `tested` by cargo-mutants.
+fn rest_of(listed: &[run::Listed], caught: &BTreeSet<usize>, tested: &[Outcome]) -> Vec<usize> {
+    (0..listed.len())
+        .filter(|index| !caught.contains(index))
+        .filter(|&index| {
+            let name = &listed[index].mutant.name;
+            !tested.iter().any(|outcome| outcome.mutant.name == *name)
+        })
+        .collect()
 }

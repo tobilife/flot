@@ -121,8 +121,8 @@ but refuses one that changed since it was written.
 |---|---|---|
 | `PASS` | 0 | the tests caught every mutant of the change, and no changed file is one no mutant can prove |
 | `FAIL` | 1 | a mutant survived the tests, or its tests timed out or ran out of memory and the policy does not allow it |
-| `UNPROVEN` | 2 | nothing shows the tests catch the change: no code changed, no changed file is code the policy judges (Rust outside `rust.code`, or code it excludes, each named in the reason), the change only moves code or changes comments, layout or tests, it only deletes code, none of its mutants built, the tests caught none, or a changed file is one no mutant can prove |
-| `ERROR` | 3 | the gate could not judge: the work tree holds what HEAD does not, the base names no commit or, unnamed, none is found, a shallow clone lacks the base or where HEAD left it, git or cargo is not on `PATH`, the work tree has no `Cargo.toml` at its top, cargo-mutants is missing or failed, the code does not build unmutated, the tests fail unmutated or run past `rust.timeout_secs` there, the run passed its budget, or a path the gate keeps outside the work tree is inside it |
+| `UNPROVEN` | 2 | nothing shows the tests catch the change: no code changed, no changed file is code the policy judges (Rust outside `rust.code`, or code it excludes, each named in the reason), the change only moves code or changes comments, layout or tests, it only deletes code, none of its mutants built, the tests caught none, a changed file is one no mutant can prove, or the budget ran out with mutants untested |
+| `ERROR` | 3 | the gate could not judge: the work tree holds what HEAD does not, the base names no commit or, unnamed, none is found, a shallow clone lacks the base or where HEAD left it, git or cargo is not on `PATH`, the work tree has no `Cargo.toml` at its top, cargo-mutants is missing or failed, the code does not build unmutated, the tests fail unmutated or run past `rust.timeout_secs` there, the run passed its budget before it tested a mutant, or a path the gate keeps outside the work tree is inside it |
 
 `FAIL` comes before `UNPROVEN`: a mutant that survived is something to fix
 whatever else the change holds. A timeout is not a catch: the tests did not
@@ -202,7 +202,7 @@ test_args = ["--", "--test-threads=4"]
 | `jobs` | one a core, as many as fit in memory, at most 8 | mutants tested at once, never more than 8 |
 | `memory_mb` | 3072 | the MiB each process may hold, on Linux |
 | `allow_timeouts` | `false` | whether a mutant whose tests timed out or ran out of memory may stand |
-| `budget_secs` | 3600 | the seconds the whole gate may take, waiting for another gate of the work tree included; past it, `ERROR` |
+| `budget_secs` | 3600 | the seconds the whole gate may take, waiting for another gate of the work tree included; past it, the mutants left are untested ([Budget](#budget)) |
 | `allow` | `[]` | mutants no test caught that a person accepts, each with a reason ([Allowing a mutant](#allowing-a-mutant)) |
 | `rust.code` | `["**/*.rs"]` | the files that are Rust code |
 | `rust.exclude_re` | `[]` | mutants left untested, as `--exclude-re`: where a person accepts one no test can tell apart |
@@ -249,6 +249,19 @@ are allowed is `UNPROVEN`. The receipt's mutant holds the `allowed`
 reason, and the report and the comment show each one with it:
 `PASS  3 mutants, 2 caught, 1 allowed`.
 
+## Budget
+
+`budget_secs` bounds the whole gate. Once it has tested a mutant, a gate
+whose budget runs out stops testing and judges what it tested: a mutant no
+test caught is a `FAIL` all the same, and otherwise the verdict is
+`UNPROVEN`, saying ``tested 120 of 199 mutants within the budget of 1800
+s, the policy's `budget_secs`; 79 untested``. The receipt lists each mutant left
+in `untested`, as `file:line: mutation`, and none of them in `mutants`.
+cargo-mutants tests them in the order they are in the source, so the same
+budget leaves the same ones untested. A budget that runs out before a
+mutant is tested, as while the code builds or the tests run unmutated, is
+an `ERROR` that says which step it ran out in.
+
 ## The receipt
 
 `--out` is a directory outside the work tree, empty or not there yet, that
@@ -268,7 +281,7 @@ unmutated, `mutants.out/log/baseline.log`. The receipt:
 ```json
 {
   "receipt": {
-    "schema": "flot-gate-receipt-v2",
+    "schema": "flot-gate-receipt-v3",
     "tool": "flot 0.2.14",
     "engines": ["cargo-mutants 27.1.0"],
     "base": { "rev": "main", "commit": "76ef5fe8b2c8cee35afc1e96c2a155f7eb56f82b", "merge_base": "76ef5fe8b2c8cee35afc1e96c2a155f7eb56f82b" },
@@ -284,6 +297,8 @@ unmutated, `mutants.out/log/baseline.log`. The receipt:
     ],
     "timed_out": [],
     "unviable": [],
+    "untested": [],
+    "budget_secs": 3600,
     "scope": { "judged": ["src/lib.rs"], "unproven": [], "deleted": [], "left_out": [], "excluded": [], "other": [] },
     "jobs": 1,
     "duration_ms": 919
@@ -313,7 +328,7 @@ anyone who can write the file could have written it.
 `--policy`, the default policy) refuses, exiting 4,
 a receipt that changed since it was written, a signature that does not
 verify, one by a key other than `--trust` (or none where `--trust` names
-one), a policy whose digest differs, a verdict or reasons its mutants and
+one), a policy whose digest differs, a `budget_secs` other than the policy's, a verdict or reasons its mutants and
 scope do not come to (as from a gate of another version: run it again), a mutant marked allowed that the policy does not allow or the
 reverse, and a repository where HEAD, its tree,
 where HEAD left the base, or the change differs, or where the work tree

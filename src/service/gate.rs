@@ -237,7 +237,7 @@ fn judged(
             .map_err(anyhow::Error::from)
             .and_then(|top| out::cache(|name| std::env::var_os(name), cfg!(windows), &top)),
     };
-    let (outcomes, fast) = tested::tested(&tested::Testing {
+    let found = tested::tested(&tested::Testing {
         root,
         policy: &policy,
         listed: &listed,
@@ -257,8 +257,7 @@ fn judged(
         key: key.as_ref(),
         change,
         engine,
-        fast,
-        outcomes,
+        found,
         listed: &listed,
         scope,
         jobs,

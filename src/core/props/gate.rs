@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use crate::core::gate::schemata::{plan, rewrite, Function};
-use crate::core::gate::{judge, Language, Mutant, Scope, Verdict};
+use crate::core::gate::{judge, parse_policy, Language, Mutant, Scope, Verdict};
 use crate::core::mutants::Tested;
 
 fn tested() -> impl Strategy<Value = Tested> {
@@ -39,16 +39,23 @@ proptest! {
     /// 0.2.14: a mutant whose tests timed out or ran out of memory was
     /// counted as caught. It fails the gate unless the policy allows it,
     /// and a missed one fails it always, unless the policy allows that
-    /// mutant; a pass needs one caught.
+    /// mutant; a pass needs one caught. 0.3.0: a gate past its budget
+    /// judged nothing. One tested missed fails it still, and any left
+    /// untested keeps it from a pass.
     #[test]
-    fn only_a_caught_mutant_counts_for_the_tests(mutants in mutants(), allow in any::<bool>()) {
+    fn only_a_caught_mutant_counts_for_the_tests(
+        mutants in mutants(),
+        allow in any::<bool>(),
+        untested in 0usize..3,
+    ) {
         let scope = Scope { judged: vec!["src/lib.rs".into()], ..Scope::default() };
-        let (verdict, reasons) = judge(&mutants, &scope, allow);
+        let policy = parse_policy(if allow { "allow_timeouts = true" } else { "" }).unwrap();
+        let (verdict, reasons) = judge(&mutants, untested, &scope, &policy);
         let has = |result| mutants.iter().any(|m| m.result == result && m.allowed.is_none());
         let unfinished = has(Tested::Timeout) || has(Tested::OutOfMemory);
         let expected = if has(Tested::Missed) || (unfinished && !allow) {
             Verdict::Fail
-        } else if has(Tested::Caught) {
+        } else if has(Tested::Caught) && untested == 0 {
             Verdict::Pass
         } else {
             Verdict::Unproven

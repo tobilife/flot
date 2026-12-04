@@ -20,7 +20,7 @@ use cargo::cargo_mutants;
 use schema::schema;
 
 pub use allow::{judge, read_allow, reasoned, Allowed};
-pub use cargo::{outcomes, CargoMutant, Outcome, Place, Tested};
+pub use cargo::{outcomes, outcomes_so_far, CargoMutant, Outcome, Place, Tested};
 pub use changes::{changes, files, in_diff, Changed};
 
 /// A mutant the proof did not catch, as a person names it in the allow list:

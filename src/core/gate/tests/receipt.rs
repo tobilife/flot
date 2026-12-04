@@ -26,6 +26,8 @@ pub(crate) fn receipt() -> Receipt {
         mutants: vec![mutant(Tested::Caught)],
         timed_out: vec![],
         unviable: vec![],
+        untested: Vec::new(),
+        budget_secs: 3600,
         scope: Scope::default(),
         jobs: 1,
         duration_ms: 5,
@@ -95,11 +97,11 @@ fn a_receipt_of_another_format_is_not_read() {
     let written = serde_json::to_vec(&receipt().unsigned()).unwrap();
     assert_eq!(Envelope::parse(&written).unwrap(), receipt().unsigned());
     let mut value: serde_json::Value = serde_json::from_slice(&written).unwrap();
-    value["receipt"]["schema"] = "flot-gate-receipt-v1".into();
+    value["receipt"]["schema"] = "flot-gate-receipt-v2".into();
     let error = Envelope::parse(&serde_json::to_vec(&value).unwrap()).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "its schema flot-gate-receipt-v1 is not read by this flot, which reads flot-gate-receipt-v2; run the gate again"
+        "its schema flot-gate-receipt-v2 is not read by this flot, which reads flot-gate-receipt-v3; run the gate again"
     );
     // One that says it is of this format still has to be.
     value["receipt"]["schema"] = SCHEMA.into();

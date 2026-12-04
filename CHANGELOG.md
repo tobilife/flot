@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+`flot gate` judges what it tested when its budget runs out: a mutant no
+test caught fails the change as before, and otherwise the verdict is
+UNPROVEN, ``tested 3 of 5 mutants within the budget of 40 s, the policy's
+`budget_secs`; 2 untested``, where it was an ERROR that kept the mutants
+the tests had caught to itself. The receipt, now `flot-gate-receipt-v3`,
+lists each mutant left in `untested` and holds `budget_secs`; `flot gate
+verify` refuses one whose budget is not the policy's. cargo-mutants tests
+the mutants in the order they are in the source (`--no-shuffle`), so a
+budget leaves the same ones untested each time. A budget that runs out
+before any mutant is tested is still an ERROR.
+
 The Claude Code hook keeps an agent from passing the gate other than by
 testing. It denies an edit or a command line that adds `#[mutants::skip]`
 to Rust code, and protects `.cargo/mutants.toml`, which a flow's mutants

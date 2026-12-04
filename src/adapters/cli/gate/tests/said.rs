@@ -31,6 +31,8 @@ pub(super) fn envelope(verdict: Verdict, mutants: Vec<Mutant>) -> Envelope {
         mutants,
         timed_out: Vec::new(),
         unviable: Vec::new(),
+        untested: Vec::new(),
+        budget_secs: 3600,
         scope: Scope::default(),
         jobs: 1,
         duration_ms: 1,
@@ -103,4 +105,19 @@ fn a_fail_says_what_to_do_next_and_how_a_person_allows_a_mutant() {
         );
         assert!(!said.contains("next  "), "{said}");
     }
+}
+
+#[test]
+fn an_unproven_the_budget_cut_short_says_to_give_it_more() {
+    let mut cut = envelope(Verdict::Unproven, Vec::new());
+    cut.receipt.untested = vec!["src/lib.rs:3: replace a with b".into(); 2];
+    let said = text::gated(&cut, Path::new("/out/receipt.json"));
+    assert_eq!(
+        said.lines().last().unwrap(),
+        "next  the receipt lists the 2 mutants untested; raise the policy's `budget_secs` so the gate can test them all"
+    );
+    // A FAIL is still to be caught first.
+    cut.receipt.verdict = Verdict::Fail;
+    let said = text::gated(&cut, Path::new("/out/receipt.json"));
+    assert!(!said.contains("budget_secs"), "{said}");
 }

@@ -224,7 +224,7 @@ mod tested;
 
 pub use schemata::{caught, Fast};
 pub use step::{Step, Told};
-pub use tested::{test, Run};
+pub use tested::{test, Ran, Run};
 
 #[cfg(test)]
 mod tests;

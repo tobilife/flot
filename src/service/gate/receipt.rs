@@ -9,9 +9,10 @@ use anyhow::{Context, Result};
 
 use crate::core::digest;
 use crate::core::gate::{self, Base, Head, Language, Mutant, Policy, Receipt, Scope, SCHEMA};
-use crate::core::mutants::{Outcome, Tested};
+use crate::core::mutants::Tested;
 use crate::engine::gate as run;
 
+use super::tested::Found;
 use super::{keys, Gated};
 
 /// What the gate judged, and what testing its mutants came to.
@@ -23,9 +24,7 @@ pub(super) struct Judged<'a> {
     pub(super) change: run::Change,
     /// cargo-mutants' name and version.
     pub(super) engine: String,
-    /// How many mutants the schemata caught.
-    pub(super) fast: usize,
-    pub(super) outcomes: Vec<Outcome>,
+    pub(super) found: Found,
     pub(super) listed: &'a [run::Listed],
     pub(super) scope: Scope,
     pub(super) jobs: usize,
@@ -42,14 +41,18 @@ pub(super) fn written(judged: Judged) -> Result<Gated> {
         key,
         change,
         engine,
-        fast,
-        outcomes,
+        found,
         listed,
         scope,
         jobs,
         started,
         out,
     } = judged;
+    let Found {
+        outcomes,
+        fast,
+        untested,
+    } = found;
     let mut texts = BTreeMap::new();
     let mut found = Vec::new();
     for outcome in outcomes {
@@ -83,7 +86,7 @@ pub(super) fn written(judged: Judged) -> Result<Gated> {
         });
     }
     found.sort();
-    let (verdict, reasons) = gate::judge(&found, &scope, policy.allow_timeouts);
+    let (verdict, reasons) = gate::judge(&found, untested.len(), &scope, policy);
     let named = |results: &[Tested]| -> Vec<String> {
         found
             .iter()
@@ -113,6 +116,14 @@ pub(super) fn written(judged: Judged) -> Result<Gated> {
         reasons,
         timed_out: named(&[Tested::Timeout, Tested::OutOfMemory]),
         unviable: named(&[Tested::Unviable]),
+        untested: untested
+            .iter()
+            .map(|&index| {
+                let mutant = &listed[index].mutant;
+                format!("{}:{}: {}", mutant.file, mutant.line(), mutant.mutation())
+            })
+            .collect(),
+        budget_secs: policy.budget_secs,
         mutants: found,
         scope,
         jobs,

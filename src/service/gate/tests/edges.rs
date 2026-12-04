@@ -171,6 +171,18 @@ fn a_receipt_whose_mutants_do_not_bear_out_its_verdict_is_refused() {
         refused,
         ["its verdict is PASS, but its mutants and scope come to UNPROVEN"]
     );
+    // One that says it had another budget than the policy gave it.
+    let mut budget = gated.envelope.receipt.clone();
+    budget.budget_secs = 60;
+    let text = serde_json::to_string(&budget.unsigned()).unwrap();
+    std::fs::write(&path, text).unwrap();
+    let refused = verify(fixture.root(), &path, Some(&policy), None)
+        .unwrap()
+        .refusals;
+    assert_eq!(
+        refused,
+        ["its budget is 60 s, but the policy's `budget_secs` is 3600"]
+    );
     let held = verify(fixture.root(), &gated.path, Some(&policy), None).unwrap();
     assert!(held.refusals.is_empty(), "{:?}", held.refusals);
     let unnamed = verify(fixture.root(), &gated.path, None, None)

@@ -3,12 +3,20 @@
 
 use super::*;
 
+/// The policy an empty file is, allowing timeouts or not.
+fn timeouts(allowed: bool) -> Policy {
+    let text = if allowed { "allow_timeouts = true" } else { "" };
+    parse_policy(text).unwrap()
+}
+
 /// What a change judges.
 mod judging;
 /// The receipt, signed or not.
 mod receipt;
 /// A change none of whose code the policy judges.
 mod unjudged;
+/// Mutants the budget left untested.
+mod untested;
 
 #[test]
 fn a_policy_left_empty_judges_rust_with_every_feature_and_reviews_build_files() {

@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn code_the_policy_does_not_judge_is_named_not_said_unchanged() {
-    let reasons = |scope: Scope| judge(&[], &scope, false);
+    let reasons = |scope: Scope| judge(&[], 0, &scope, &timeouts(false));
     let paths = |paths: &[&str]| paths.iter().map(|path| path.to_string()).collect();
     let outside = Scope {
         other: paths(&["README.md", "src/lib.rs"]),

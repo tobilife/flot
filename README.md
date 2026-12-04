@@ -16,7 +16,7 @@
 [![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-4493F8?style=flat-square)](docs/architecture.md#current-scope)
 [![MCP](https://img.shields.io/badge/MCP-stdio-8A2BE2?style=flat-square)](docs/mcp.md)
 
-[The gate](#the-gate-do-the-tests-catch-the-change) · [Flows](#flows-is-every-claim-proven) · [Quick start](#quick-start) · [How flows work](#how-flows-work) · [What flot guarantees](#what-flot-guarantees) · [Example flows](#example-flows) · [FAQ](#faq) · [Documentation](#documentation)
+[What it is for](#what-flot-is-for) · [The gate](#the-gate-do-the-tests-catch-the-change) · [Using the gate](#using-the-gate) · [Flows](#flows-is-every-claim-proven) · [Quick start](#quick-start) · [Every command](#every-command) · [How flows work](#how-flows-work) · [What flot guarantees](#what-flot-guarantees) · [Example flows](#example-flows) · [FAQ](#faq) · [Documentation](#documentation)
 
 <code>cargo install flot-cli</code>
 
@@ -25,6 +25,35 @@ Latest release **0.4.0**: `flot gate` judges TypeScript and JavaScript with the 
 </div>
 
 ---
+
+## What flot is for
+
+Coding agents write code and tests, then say they are done. flot is for
+whoever has to decide whether to believe that: a developer reviewing an
+agent's branch, a team lead setting the rule for what merges, a CI
+pipeline, an orchestrator running many agents. It answers two questions
+with evidence in place of the agent's word, and needs nothing from the
+agent but its commits.
+
+| Question | Command | What it needs | What you get |
+|---|---|---|---|
+| Do the tests catch the change? | `flot gate` | a git repository of Rust (with cargo-mutants installed) or of JavaScript and TypeScript (with StrykerJS in the project's `devDependencies`); no configuration | `PASS`, `FAIL`, `UNPROVEN` or `ERROR` with the reason, every line no test catches a change to, and a receipt that can be signed and is checked before a merge |
+| Did every step of the work run, and is every claim proven? | `flot run` | a `flot.toml` listing the steps, each claim with a command that proves it | a recorded run that is `passed` only when every claim was proven, its steps reused while their inputs stay the same, signable and shareable with a reviewer |
+
+The two stand alone: the gate needs no flow, and a flow needs no gate,
+though a flow's step can run a mutation tester as well.
+
+| To | Run |
+|---|---|
+| check an agent's commit on your machine | `flot gate` in the repository: HEAD since where it left `main` |
+| fail a pull request whose tests do not catch its change | the action `tobilife/flot/gate@v0.4.0` in a workflow ([in CI](docs/ci.md#the-gate-action)) |
+| let the agent check itself before it says "tested" | `claude mcp add flot -- flot mcp`, or the Claude Code plugin ([Connect your agent](#connect-your-agent-mcp)) |
+| accept a mutant no test could tell apart from the code | `flot gate allow RECEIPT 'FILE:LINE: MUTATION' --reason '…'`, and add what it prints to the policy |
+| show a receipt came from your gate, not the agent | `flot gate key`, `flot gate --key`, `flot gate verify --trust` |
+| judge a change too large for one runner | `flot gate --shard k/n` on each runner, then `flot gate merge` |
+| run an agent's work as steps whose claims are proven | `flot init`, the steps in `flot.toml`, `flot run` |
+| find why a run did not pass | `flot explain`, then `flot log STEP --proof` |
+| hand a run to a reviewer on another machine | `flot bundle --sign`, then `flot import` and `flot verify` there |
 
 ## The gate: do the tests catch the change?
 
@@ -105,6 +134,93 @@ policy, `.cargo/mutants.toml`, `#[mutants::skip]`. A mutant no test can tell
 apart from the code is a person's to allow, in the policy, with a reason.
 [The gate](docs/gate.md) has the policy, the receipt, the text to paste into
 an orchestrator's prompt, and what flot adds to cargo-mutants.
+
+### Using the gate
+
+**What it runs.** For Rust, cargo-mutants: `cargo install --locked
+cargo-mutants`. For JavaScript and TypeScript, the project's own StrykerJS:
+the project names `@stryker-mutator/core` and its test runner's plugin, as
+`@stryker-mutator/vitest-runner`, in its `devDependencies`. The gate
+installs the project (`npm ci` unless the policy says otherwise) in a
+checkout of HEAD outside the work tree, and never installs a tester by
+itself. A repository with both is judged by both, in one receipt.
+
+**Running it.** The gate judges a commit: commit first, since a work tree
+with changes HEAD does not hold is an `ERROR`.
+
+```bash
+flot gate                               # HEAD since the base git has: origin/HEAD's branch, origin/main, main, …
+flot gate --base origin/develop         # since another branch or commit
+flot gate --policy ~/gate/policy.toml   # by a policy kept outside the repository
+flot gate --out /tmp/gate-42            # the receipt and the testers' logs there, empty or new
+flot gate --json                        # the receipt and verdict as JSON, for a script
+```
+
+**Reading the verdict.**
+
+| Exit | Verdict | It means | Then |
+|---|---|---|---|
+| `0` | `PASS` | a test failed on every mutant of the changed code that built | merge |
+| `1` | `FAIL` | a mutant no test caught; each is printed with its diff | write a test that fails on it and commit, or, if no test could tell it apart from the code, have a person allow it |
+| `2` | `UNPROVEN` | nothing shows the tests catch the change: no mutant, only deletions, a changed build file, a language it has no tester for, or the budget ran out with mutants untested | the reason line says which; review that by hand, or raise `budget_secs` |
+| `3` | `ERROR` | it could not judge: the tests fail unmutated, uncommitted changes, no tester installed, no base | do what the message names |
+
+**The policy** is a TOML file outside the work tree, so the change under
+judgment cannot change it. Every key has a default, and an empty file, or
+no `--policy`, is the default policy ([every key](docs/gate.md#the-policy)):
+
+```toml
+budget_secs = 1800                 # the whole gate; past it, what was tested is judged
+jobs = 4                           # mutants tested at once
+exclude = ["src/generated/**"]     # code left unjudged
+
+[rust]
+exclude_re = ["tests::"]           # mutants cargo-mutants leaves untested
+timeout_secs = 120                 # each mutant's tests
+
+[js]
+install = "pnpm install --frozen-lockfile"
+runner = "vitest"
+```
+
+**Allowing a mutant** no test could tell apart from the code, as `>=` for
+`>` where both give the same answer: `flot gate allow RECEIPT
+'src/lib.rs:3: replace > with >= in larger' --reason '…'` prints the
+policy's `[[allow]]` entry, bound to the file, the mutation and the code it
+replaces rather than the line, for a person to add to the policy
+([Allowing a mutant](docs/gate.md#allowing-a-mutant)).
+
+**Signing and checking receipts**, so a receipt shows your gate judged the
+commit and not an agent that wrote one itself:
+
+```bash
+flot gate key ~/gate/gate.key                         # once; prints its public key, ed25519:…
+flot gate --key ~/gate/gate.key --out /tmp/gate-42    # sign the receipt
+flot gate verify /tmp/gate-42/receipt.json --policy ~/gate/policy.toml --trust ed25519:…
+```
+
+`flot gate verify` exits as the receipt's verdict when it holds of HEAD,
+its tree, the change, the policy and the key, and `4` when it does not.
+
+**Reporting on a pull request.** `flot gate report RECEIPT --markdown`
+prints the comment the action posts, and `--annotations` the GitHub
+workflow commands that mark each line no test caught a mutant of.
+
+**A change too large for one runner** is judged in shards, each on its
+own runner, and merged into the verdict one gate of it all comes to
+(Rust only, for now; [Shards](docs/gate.md#shards)):
+
+```bash
+flot gate --shard 0/4 --out shard-0     # on each of four runners, 0/4 to 3/4; exits 0 once written
+flot gate merge --out merged shard-0/receipt.json shard-1/receipt.json shard-2/receipt.json shard-3/receipt.json
+```
+
+The action does the same with `shard: ${{ matrix.shard }}/4` and a job
+with `merge: "true"` ([in CI](docs/ci.md#the-gate-action)).
+
+**From an agent**, `flot mcp` serves the tools `flot_gate` and
+`flot_gate_verify`, which reply with the receipt and what to do next
+([For agents](docs/gate.md#for-agents)).
 
 ## Flows: is every claim proven?
 
@@ -310,6 +426,46 @@ change.
 `1v/0u/0r` counts verified, unverified and refuted claims. See the
 [CLI reference](docs/cli.md) for every command, run selectors, `--json` and
 exit codes.
+
+### Every command
+
+Each takes `--help`, and `--json` for a machine to read. A `RUN` is
+`latest` unless named: `latest~1`, a run id or a prefix of one.
+
+| Command | What it is for |
+|---|---|
+| **Judging a change, with no flow** | |
+| `flot gate [--base REV] [--policy PATH] [--out DIR] [--key PATH] [--shard K/N]` | judge HEAD's change by whether its tests catch its mutants, and write the receipt |
+| `flot gate verify RECEIPT [--policy PATH] [--trust KEY]` | check a receipt against HEAD here, the policy and the key: exits as its verdict, `4` when it does not hold |
+| `flot gate merge --out DIR RECEIPT...` | merge the receipts of every shard into one verdict |
+| `flot gate allow RECEIPT 'FILE:LINE: MUTATION' --reason TEXT` | print the policy entry that lets a mutant no test can catch stand |
+| `flot gate report RECEIPT (--markdown \| --annotations)` | a receipt as a pull request comment, or as annotations on the lines |
+| `flot gate key PATH` | make a key to sign gate receipts, and print its public key |
+| **Getting started with a flow** | |
+| `flot init` | write a starter `flot.toml` |
+| `flot plan` | what would run, what would be reused, which claims have no proof; runs nothing |
+| `flot run [--only STEP] [--force] [--sign]` | run the flow and record a receipt for every step |
+| `flot doctor` | check the setup: the flow, `proofs_from`, the store, the key, what this host can sandbox, the agent's hook |
+| **Reading runs** | |
+| `flot show [RUN]` | steps, claims and limitations of a run |
+| `flot explain [STEP] [RUN]` | why a run did not pass, with the command to read next |
+| `flot log STEP [RUN] [--proof \| --stderr \| --mutants]` | everything a step, its proof or its mutation tester printed |
+| `flot verify [RUN] [--proofs-from REV] [--markdown]` | re-authenticate a run from the store, and hold its proofs to a revision |
+| `flot diff [LEFT] [RIGHT]` | which steps changed between two runs, and why |
+| `flot runs`, `flot search QUERY`, `flot flaky` | list runs; find text in what they printed and claimed; name steps whose result changed on the same inputs |
+| `flot receipt ID`, `flot cat DIGEST` | one receipt as JSON; one stored object, byte for byte |
+| **Sharing runs** | |
+| `flot key init`, `flot sign [RUN]` | make this host's signing key; sign a run with it |
+| `flot bundle [RUN] [--sign]`, `flot import FILE` | one file holding a run and its evidence; take one in, authenticated |
+| `flot push`, `flot pull` | share runs through a git remote you already use |
+| `flot trust add NAME KEY` | decide whose signed runs count here |
+| **Agents** | |
+| `flot mcp` | serve flows and the gate as tools over MCP, for an agent: `flot_plan`, `flot_run`, `flot_show`, `flot_explain`, `flot_verify`, `flot_diff`, `flot_search`, `flot_gate`, `flot_gate_verify` and those that read runs |
+| `flot guard [PATH...] [--command CMD]` | say whether an edit or a command would touch the proofs; the Claude Code hook runs it |
+| **Keeping the store** | |
+| `flot gc [--dry-run]` | drop receipts and objects no recorded run references |
+
+[CLI reference](docs/cli.md) has every option of each.
 
 ## How flows work
 

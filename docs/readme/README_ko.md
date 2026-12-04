@@ -16,7 +16,7 @@
 [![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-4493F8?style=flat-square)](../architecture.md#current-scope)
 [![MCP](https://img.shields.io/badge/MCP-stdio-8A2BE2?style=flat-square)](../mcp.md)
 
-[게이트](#게이트-테스트가-변경을-잡아내는가) · [플로우](#플로우-모든-주장이-증명되었는가) · [빠른 시작](#빠른-시작) · [플로우의 동작 방식](#플로우의-동작-방식) · [flot이 보장하는 것](#flot이-보장하는-것) · [예제 플로우](#예제-플로우) · [FAQ](#faq) · [문서](#문서)
+[무엇에 쓰나](#flot은-무엇에-쓰나) · [게이트](#게이트-테스트가-변경을-잡아내는가) · [게이트 사용법](#게이트-사용법) · [플로우](#플로우-모든-주장이-증명되었는가) · [빠른 시작](#빠른-시작) · [모든 명령](#모든-명령) · [플로우의 동작 방식](#플로우의-동작-방식) · [flot이 보장하는 것](#flot이-보장하는-것) · [예제 플로우](#예제-플로우) · [FAQ](#faq) · [문서](#문서)
 
 <code>cargo install flot-cli</code>
 
@@ -25,6 +25,33 @@
 </div>
 
 ---
+
+## flot은 무엇에 쓰나
+
+코딩 에이전트는 코드와 테스트를 쓰고 끝났다고 말합니다. flot은 그 말을 믿을지 정해야 하는
+사람을 위한 도구입니다. 에이전트의 브랜치를 리뷰하는 개발자, 무엇을 머지할지 규칙을 정하는 팀
+리드, CI 파이프라인, 여러 에이전트를 돌리는 오케스트레이터가 그렇습니다. flot은 두 가지 질문에
+에이전트의 말 대신 증거로 답하며, 에이전트에게서 커밋 말고는 아무것도 받지 않습니다.
+
+| 질문 | 명령 | 필요한 것 | 얻는 것 |
+|---|---|---|---|
+| 테스트가 변경을 잡아내는가? | `flot gate` | Rust(cargo-mutants 설치) 또는 JavaScript·TypeScript(프로젝트 `devDependencies`에 StrykerJS)인 git 저장소. 설정은 필요 없음 | 이유와 함께 `PASS`, `FAIL`, `UNPROVEN`, `ERROR` 중 하나, 테스트가 변경을 잡지 못하는 모든 줄, 서명할 수 있고 머지 전에 검사하는 영수증 |
+| 작업의 모든 단계가 실행됐고 모든 주장이 증명됐는가? | `flot run` | 단계를 적은 `flot.toml`. 주장마다 그것을 증명하는 명령 | 모든 주장이 증명됐을 때만 `passed`인 기록된 실행. 입력이 그대로인 단계는 재사용되고, 서명해 리뷰어에게 넘길 수 있음 |
+
+둘은 따로 씁니다. 게이트는 플로우가 필요 없고, 플로우도 게이트가 필요 없습니다. 다만 플로우의
+단계에서 뮤테이션 테스트 도구를 돌릴 수도 있습니다.
+
+| 하려는 일 | 실행할 것 |
+|---|---|
+| 내 컴퓨터에서 에이전트의 커밋 검사 | 저장소에서 `flot gate`: HEAD가 `main`에서 갈라진 이후의 변경 |
+| 테스트가 변경을 잡지 못하는 pull request 실패시키기 | 워크플로에 action `tobilife/flot/gate@v0.4.0` ([CI에서](../ci.md#the-gate-action)) |
+| 에이전트가 "테스트했다"고 말하기 전에 스스로 검사하게 하기 | `claude mcp add flot -- flot mcp`, 또는 Claude Code 플러그인 ([MCP 서버](../mcp.md)) |
+| 어떤 테스트로도 코드와 구별할 수 없는 뮤턴트 받아들이기 | `flot gate allow RECEIPT 'FILE:LINE: MUTATION' --reason '…'`가 출력한 것을 정책에 추가 |
+| 영수증을 에이전트가 아니라 내 게이트가 썼음을 보이기 | `flot gate key`, `flot gate --key`, `flot gate verify --trust` |
+| 러너 하나로는 버거운 큰 변경 판정 | 러너마다 `flot gate --shard k/n`, 그다음 `flot gate merge` |
+| 에이전트의 작업을 주장이 증명되는 단계로 실행 | `flot init`, `flot.toml`에 단계 작성, `flot run` |
+| 실행이 통과하지 못한 이유 찾기 | `flot explain`, 그다음 `flot log STEP --proof` |
+| 다른 컴퓨터의 리뷰어에게 실행 넘기기 | `flot bundle --sign`, 받는 쪽에서 `flot import`와 `flot verify` |
 
 ## 게이트: 테스트가 변경을 잡아내는가?
 
@@ -102,6 +129,89 @@ StrykerJS가 만듦)를 판정합니다.
 `#[mutants::skip]`을 거부합니다. 어떤 테스트로도 코드와 구별할 수 없는 뮤턴트를 허용하는
 것은 사람의 몫이며, 정책에 사유와 함께 적습니다. 정책, 영수증, 오케스트레이터 프롬프트에
 붙여 넣을 안내문, flot이 cargo-mutants에 더하는 것은 [게이트](../gate.md) 문서에 있습니다.
+
+### 게이트 사용법
+
+**게이트가 돌리는 것.** Rust는 cargo-mutants입니다: `cargo install --locked cargo-mutants`.
+JavaScript와 TypeScript는 프로젝트의 StrykerJS입니다. 프로젝트가 `@stryker-mutator/core`와
+테스트 러너 플러그인(예: `@stryker-mutator/vitest-runner`)을 `devDependencies`에 적어 둡니다.
+게이트는 워크트리 밖에 체크아웃한 HEAD에서 프로젝트를 설치하고(정책이 따로 정하지 않으면
+`npm ci`), 테스트 도구를 스스로 설치하지는 않습니다. 둘 다 있는 저장소는 둘 다로 판정하며
+영수증은 하나입니다.
+
+**실행.** 게이트는 커밋을 판정합니다. 먼저 커밋하세요. HEAD에 없는 변경이 워크트리에 있으면
+`ERROR`입니다.
+
+```bash
+flot gate                               # git이 아는 base 이후의 HEAD: origin/HEAD의 브랜치, origin/main, main, …
+flot gate --base origin/develop         # 다른 브랜치나 커밋 이후
+flot gate --policy ~/gate/policy.toml   # 저장소 밖에 둔 정책으로
+flot gate --out /tmp/gate-42            # 영수증과 테스트 도구의 로그를 비어 있거나 새 디렉터리에
+flot gate --json                        # 스크립트용으로 영수증과 판정을 JSON으로
+```
+
+**판정 읽기.**
+
+| 종료 코드 | 판정 | 뜻 | 할 일 |
+|---|---|---|---|
+| `0` | `PASS` | 빌드된 모든 뮤턴트에서 테스트가 실패함 | 머지 |
+| `1` | `FAIL` | 어떤 테스트도 잡지 못한 뮤턴트가 있음. 각각 diff와 함께 출력됨 | 그 뮤턴트에서 실패하는 테스트를 써서 커밋. 어떤 테스트로도 코드와 구별할 수 없다면 사람이 허용 |
+| `2` | `UNPROVEN` | 테스트가 변경을 잡는다고 보여 주는 것이 없음: 뮤턴트가 없음, 삭제만 있음, 빌드 파일 변경, 테스트 도구가 없는 언어, 예산이 다해 테스트하지 못한 뮤턴트가 남음 | 이유 줄이 어느 것인지 알려 줌. 그 부분은 직접 리뷰하거나 `budget_secs`를 늘림 |
+| `3` | `ERROR` | 판정할 수 없었음: 변이 전에 테스트가 실패, 커밋되지 않은 변경, 테스트 도구 없음, base 없음 | 메시지가 말하는 것을 해결 |
+
+**정책**은 워크트리 밖의 TOML 파일이라, 판정받는 변경이 정책을 바꿀 수 없습니다. 모든 키에
+기본값이 있고, 빈 파일이나 `--policy`를 주지 않은 것은 기본 정책입니다
+([모든 키](../gate.md#the-policy)):
+
+```toml
+budget_secs = 1800                 # 게이트 전체. 넘으면 테스트한 것으로 판정
+jobs = 4                           # 동시에 테스트할 뮤턴트 수
+exclude = ["src/generated/**"]     # 판정하지 않는 코드
+
+[rust]
+exclude_re = ["tests::"]           # cargo-mutants가 테스트하지 않을 뮤턴트
+timeout_secs = 120                 # 뮤턴트 하나의 테스트 시간
+
+[js]
+install = "pnpm install --frozen-lockfile"
+runner = "vitest"
+```
+
+**뮤턴트 허용.** 어떤 테스트로도 코드와 구별할 수 없는 뮤턴트도 있습니다. 예를 들어 두 값이
+같을 때 같은 답을 내는 곳의 `>`를 `>=`로 바꾼 것입니다. `flot gate allow RECEIPT
+'src/lib.rs:3: replace > with >= in larger' --reason '…'`는 정책의 `[[allow]]` 항목을
+출력합니다. 이 항목은 줄 번호가 아니라 파일, 변이, 바뀌는 코드에 묶이며, 사람이 정책에
+추가합니다([뮤턴트 허용](../gate.md#allowing-a-mutant)).
+
+**영수증 서명과 검사.** 영수증이 에이전트가 직접 쓴 것이 아니라 내 게이트가 판정한 것임을
+보여 줍니다.
+
+```bash
+flot gate key ~/gate/gate.key                         # 한 번. 공개 키 ed25519:…를 출력
+flot gate --key ~/gate/gate.key --out /tmp/gate-42    # 영수증에 서명
+flot gate verify /tmp/gate-42/receipt.json --policy ~/gate/policy.toml --trust ed25519:…
+```
+
+`flot gate verify`는 영수증이 HEAD, 그 트리, 변경, 정책, 키와 맞으면 영수증의 판정대로, 맞지
+않으면 `4`로 끝납니다.
+
+**pull request에 보고.** `flot gate report RECEIPT --markdown`은 action이 다는 댓글을,
+`--annotations`는 테스트가 뮤턴트를 잡지 못한 줄마다 표시하는 GitHub 워크플로 명령을
+출력합니다.
+
+**러너 하나로는 버거운 변경**은 샤드로 나눠 러너마다 돌리고, 전체를 게이트 하나로 돌렸을 때와
+같은 판정으로 합칩니다(지금은 Rust만, [샤드](../gate.md#shards)):
+
+```bash
+flot gate --shard 0/4 --out shard-0     # 러너 넷에서 각각 0/4부터 3/4까지. 영수증을 쓰면 0으로 끝남
+flot gate merge --out merged shard-0/receipt.json shard-1/receipt.json shard-2/receipt.json shard-3/receipt.json
+```
+
+action에서는 `shard: ${{ matrix.shard }}/4`와 `merge: "true"`인 job으로 같은 일을 합니다
+([CI에서](../ci.md#the-gate-action)).
+
+**에이전트에서는** `flot mcp`가 `flot_gate`와 `flot_gate_verify` 도구를 제공하며, 답에는
+영수증과 다음에 할 일이 들어 있습니다([에이전트용](../gate.md#for-agents)).
 
 ## 플로우: 모든 주장이 증명되었는가?
 
@@ -291,6 +401,46 @@ PASSED 1796369255094-d65da8b02f7d  root d65da8b02f7d  204ms
 
 `1v/0u/0r`은 검증됨(verified), 미검증(unverified), 반박됨(refuted) 주장의 개수입니다.
 모든 명령, 실행 지정 방법, `--json`, 종료 코드는 [CLI 레퍼런스](../cli.md)에 있습니다.
+
+### 모든 명령
+
+모든 명령은 `--help`를 받고, 기계가 읽도록 `--json`을 받습니다. `RUN`은 따로 지정하지 않으면
+`latest`이며, `latest~1`, 실행 id 또는 그 접두사로 지정합니다.
+
+| 명령 | 용도 |
+|---|---|
+| **플로우 없이 변경 판정** | |
+| `flot gate [--base REV] [--policy PATH] [--out DIR] [--key PATH] [--shard K/N]` | HEAD의 변경을 테스트가 그 뮤턴트를 잡는지로 판정하고 영수증을 씀 |
+| `flot gate verify RECEIPT [--policy PATH] [--trust KEY]` | 영수증을 여기 HEAD, 정책, 키와 대조. 맞으면 영수증의 판정대로, 아니면 `4`로 끝남 |
+| `flot gate merge --out DIR RECEIPT...` | 모든 샤드의 영수증을 판정 하나로 합침 |
+| `flot gate allow RECEIPT 'FILE:LINE: MUTATION' --reason TEXT` | 어떤 테스트로도 잡을 수 없는 뮤턴트를 허용하는 정책 항목을 출력 |
+| `flot gate report RECEIPT (--markdown \| --annotations)` | 영수증을 pull request 댓글로, 또는 줄마다 다는 annotation으로 |
+| `flot gate key PATH` | 게이트 영수증을 서명할 키를 만들고 공개 키를 출력 |
+| **플로우 시작하기** | |
+| `flot init` | 시작용 `flot.toml`을 씀 |
+| `flot plan` | 무엇이 실행되고 무엇이 재사용되며 어떤 주장에 증명이 없는지. 아무것도 실행하지 않음 |
+| `flot run [--only STEP] [--force] [--sign]` | 플로우를 실행하고 단계마다 영수증을 기록 |
+| `flot doctor` | 설정 점검: 플로우, `proofs_from`, 저장소, 키, 이 호스트가 할 수 있는 샌드박스, 에이전트의 hook |
+| **실행 읽기** | |
+| `flot show [RUN]` | 실행의 단계, 주장, 한계 |
+| `flot explain [STEP] [RUN]` | 실행이 통과하지 못한 이유와 다음에 읽을 명령 |
+| `flot log STEP [RUN] [--proof \| --stderr \| --mutants]` | 단계, 그 증명, 그 뮤테이션 테스트 도구가 출력한 전부 |
+| `flot verify [RUN] [--proofs-from REV] [--markdown]` | 저장소에서 실행을 다시 인증하고, 증명을 어떤 리비전에 고정해 검사 |
+| `flot diff [LEFT] [RIGHT]` | 두 실행 사이에 바뀐 단계와 이유 |
+| `flot runs`, `flot search QUERY`, `flot flaky` | 실행 목록, 출력과 주장에서 텍스트 찾기, 같은 입력에서 결과가 달라진 단계 |
+| `flot receipt ID`, `flot cat DIGEST` | 영수증 하나를 JSON으로, 저장된 객체 하나를 바이트 그대로 |
+| **실행 공유** | |
+| `flot key init`, `flot sign [RUN]` | 이 호스트의 서명 키를 만들고, 그 키로 실행에 서명 |
+| `flot bundle [RUN] [--sign]`, `flot import FILE` | 실행과 그 증거를 담은 파일 하나, 그것을 인증해 받아들이기 |
+| `flot push`, `flot pull` | 이미 쓰는 git remote로 실행 공유 |
+| `flot trust add NAME KEY` | 누구의 서명된 실행을 여기서 인정할지 |
+| **에이전트** | |
+| `flot mcp` | 플로우와 게이트를 MCP 도구로 제공: `flot_plan`, `flot_run`, `flot_show`, `flot_explain`, `flot_verify`, `flot_diff`, `flot_search`, `flot_gate`, `flot_gate_verify`와 실행을 읽는 도구들 |
+| `flot guard [PATH...] [--command CMD]` | 편집이나 명령이 증명을 건드리는지 판단. Claude Code hook이 이것을 실행 |
+| **저장소 관리** | |
+| `flot gc [--dry-run]` | 기록된 어느 실행도 참조하지 않는 영수증과 객체 삭제 |
+
+각 명령의 모든 옵션은 [CLI 레퍼런스](../cli.md)에 있습니다.
 
 ## 플로우의 동작 방식
 

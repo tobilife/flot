@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+The README says what flot is for and when to use each part before its
+examples: the two questions it answers, a table from what you want to do
+to the command, how to run the gate, read its verdicts, write its policy,
+allow a mutant, sign and check receipts, report on a pull request and
+shard a large change, and every command with what it is for; all three
+languages.
+
 ## 0.4.0
 
 `flot gate` judges more than Rust and holds to its budget: JavaScript and

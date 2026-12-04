@@ -16,7 +16,7 @@
 [![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-4493F8?style=flat-square)](../architecture.md#current-scope)
 [![MCP](https://img.shields.io/badge/MCP-stdio-8A2BE2?style=flat-square)](../mcp.md)
 
-[门禁](#门禁测试能发现这次改动吗) · [流程](#流程每项声明都得到证明了吗) · [快速开始](#快速开始) · [流程的工作原理](#流程的工作原理) · [flot 的保证](#flot-的保证) · [示例流程](#示例流程) · [常见问题](#常见问题) · [文档](#文档)
+[用途](#flot-用来做什么) · [门禁](#门禁测试能发现这次改动吗) · [门禁用法](#门禁用法) · [流程](#流程每项声明都得到证明了吗) · [快速开始](#快速开始) · [全部命令](#全部命令) · [流程的工作原理](#流程的工作原理) · [flot 的保证](#flot-的保证) · [示例流程](#示例流程) · [常见问题](#常见问题) · [文档](#文档)
 
 <code>cargo install flot-cli</code>
 
@@ -25,6 +25,31 @@
 </div>
 
 ---
+
+## flot 用来做什么
+
+编码智能体写完代码和测试后会说自己完成了。flot 是给需要决定是否相信这句话的人用的：评审智能体
+分支的开发者、制定合并规则的团队负责人、CI 流水线、调度多个智能体的编排者。它用证据而不是智能体
+的话回答两个问题，除了智能体的提交之外不需要它提供任何东西。
+
+| 问题 | 命令 | 需要什么 | 得到什么 |
+|---|---|---|---|
+| 测试能发现这次改动吗？ | `flot gate` | Rust（已安装 cargo-mutants）或 JavaScript、TypeScript（项目 `devDependencies` 中有 StrykerJS）的 git 仓库；无需配置 | 带理由的 `PASS`、`FAIL`、`UNPROVEN` 或 `ERROR`，测试发现不了改动的每一行，以及可签名、合并前会被检查的收据 |
+| 工作的每一步都执行了吗，每项声明都得到证明了吗？ | `flot run` | 列出各步骤的 `flot.toml`，每项声明配一条证明它的命令 | 只有在每项声明都被证明时才是 `passed` 的运行记录；输入未变的步骤会被复用，可签名并交给评审者 |
+
+两者各自独立：门禁不需要流程，流程也不需要门禁，不过流程的步骤也可以运行变异测试工具。
+
+| 想要 | 运行 |
+|---|---|
+| 在本机检查智能体的提交 | 在仓库中运行 `flot gate`：HEAD 自离开 `main` 以来的改动 |
+| 让测试发现不了改动的 pull request 失败 | 在工作流中使用 action `tobilife/flot/gate@v0.4.0`（[在 CI 中](../ci.md#the-gate-action)） |
+| 让智能体在说"已测试"之前先自查 | `claude mcp add flot -- flot mcp`，或 Claude Code 插件（[MCP 服务器](../mcp.md)） |
+| 接受任何测试都无法与代码区分的 mutant | `flot gate allow RECEIPT 'FILE:LINE: MUTATION' --reason '…'`，把它的输出加入策略 |
+| 证明收据来自你的门禁而不是智能体 | `flot gate key`、`flot gate --key`、`flot gate verify --trust` |
+| 评判一个 runner 跑不完的大改动 | 每个 runner 上运行 `flot gate --shard k/n`，再运行 `flot gate merge` |
+| 把智能体的工作作为声明可被证明的步骤来运行 | `flot init`，在 `flot.toml` 中写步骤，`flot run` |
+| 找出运行未通过的原因 | `flot explain`，再 `flot log STEP --proof` |
+| 把运行交给另一台机器上的评审者 | `flot bundle --sign`，对方运行 `flot import` 和 `flot verify` |
 
 ## 门禁：测试能发现这次改动吗？
 
@@ -96,6 +121,83 @@ mutant 编写测试，直到通过；插件的钩子会拒绝这些捷径：策�
 `#[mutants::skip]`。任何测试都无法与原代码区分的 mutant，只能由人在策略中连同理由一起放行。
 策略、收据、可粘贴进编排者提示词的说明，以及 flot 在 cargo-mutants 之上增加了什么，见
 [门禁文档](../gate.md)。
+
+### 门禁用法
+
+**它运行什么。** Rust 用 cargo-mutants：`cargo install --locked cargo-mutants`。JavaScript 和
+TypeScript 用项目自己的 StrykerJS：项目在 `devDependencies` 中写上 `@stryker-mutator/core`
+和测试运行器的插件（如 `@stryker-mutator/vitest-runner`）。门禁在工作树之外检出的 HEAD 中安装
+项目（策略未另行指定时为 `npm ci`），从不自行安装测试工具。两种语言都有的仓库由两者共同评判，
+只有一份收据。
+
+**运行。** 门禁评判的是提交，所以先提交：工作树中有 HEAD 没有的改动时结果是 `ERROR`。
+
+```bash
+flot gate                               # 自 git 已知的基准以来的 HEAD：origin/HEAD 指向的分支、origin/main、main、…
+flot gate --base origin/develop         # 自另一个分支或提交以来
+flot gate --policy ~/gate/policy.toml   # 使用放在仓库之外的策略
+flot gate --out /tmp/gate-42            # 收据和测试工具日志写到这里，须为空或新目录
+flot gate --json                        # 以 JSON 输出收据和判定，供脚本使用
+```
+
+**读懂判定。**
+
+| 退出码 | 判定 | 含义 | 接下来 |
+|---|---|---|---|
+| `0` | `PASS` | 每个能构建的 mutant 都让某个测试失败 | 合并 |
+| `1` | `FAIL` | 有测试没发现的 mutant，每个都附 diff 打印出来 | 写一个在它上面失败的测试并提交；若任何测试都无法与代码区分，由人放行 |
+| `2` | `UNPROVEN` | 没有任何东西表明测试能发现这次改动：没有 mutant、只有删除、改了构建文件、语言没有测试工具，或预算用尽仍有未测试的 mutant | 理由行会说明是哪一种；人工评审该部分，或调高 `budget_secs` |
+| `3` | `ERROR` | 无法评判：未变异时测试就失败、有未提交的改动、未安装测试工具、没有基准 | 按消息处理 |
+
+**策略**是工作树之外的 TOML 文件，因此被评判的改动无法修改它。每个键都有默认值，空文件或不加
+`--policy` 即为默认策略（[全部键](../gate.md#the-policy)）：
+
+```toml
+budget_secs = 1800                 # 整个门禁；超过后按已测试的部分评判
+jobs = 4                           # 同时测试的 mutant 数
+exclude = ["src/generated/**"]     # 不评判的代码
+
+[rust]
+exclude_re = ["tests::"]           # cargo-mutants 不测试的 mutant
+timeout_secs = 120                 # 每个 mutant 的测试时间
+
+[js]
+install = "pnpm install --frozen-lockfile"
+runner = "vitest"
+```
+
+**放行 mutant。** 有些 mutant 任何测试都无法与代码区分，例如在两值相等时结果相同的地方把 `>`
+换成 `>=`。`flot gate allow RECEIPT 'src/lib.rs:3: replace > with >= in larger' --reason '…'`
+会打印策略的 `[[allow]]` 条目，它绑定文件、变异和被替换的代码，而不是行号，由人加入策略
+（[放行 mutant](../gate.md#allowing-a-mutant)）。
+
+**签名并检查收据**，证明收据是你的门禁评判的，而不是智能体自己写的：
+
+```bash
+flot gate key ~/gate/gate.key                         # 只需一次；打印公钥 ed25519:…
+flot gate --key ~/gate/gate.key --out /tmp/gate-42    # 为收据签名
+flot gate verify /tmp/gate-42/receipt.json --policy ~/gate/policy.toml --trust ed25519:…
+```
+
+收据与 HEAD、其树、改动、策略和密钥都相符时，`flot gate verify` 按收据的判定退出，不符时退出码
+为 `4`。
+
+**在 pull request 上报告。** `flot gate report RECEIPT --markdown` 打印 action 发布的评论，
+`--annotations` 打印在每个测试未发现 mutant 的行上做标记的 GitHub 工作流命令。
+
+**一个 runner 跑不完的改动**可以分片，每片在各自的 runner 上运行，再合并成与整体运行一次门禁相同
+的判定（目前仅限 Rust，[分片](../gate.md#shards)）：
+
+```bash
+flot gate --shard 0/4 --out shard-0     # 四个 runner 上分别运行 0/4 到 3/4；写出收据后以 0 退出
+flot gate merge --out merged shard-0/receipt.json shard-1/receipt.json shard-2/receipt.json shard-3/receipt.json
+```
+
+action 中用 `shard: ${{ matrix.shard }}/4` 和一个 `merge: "true"` 的 job 做同样的事
+（[在 CI 中](../ci.md#the-gate-action)）。
+
+**对智能体而言**，`flot mcp` 提供工具 `flot_gate` 和 `flot_gate_verify`，回复中包含收据和下一步
+该做什么（[面向智能体](../gate.md#for-agents)）。
 
 ## 流程：每项声明都得到证明了吗？
 
@@ -263,6 +365,46 @@ PASSED 1796369255094-d65da8b02f7d  root d65da8b02f7d  204ms
 
 `1v/0u/0r` 分别统计已验证、未验证和被驳回的声明。所有命令、运行选择方式、`--json` 和
 退出码见 [CLI 参考](../cli.md)。
+
+### 全部命令
+
+每个命令都接受 `--help`，并接受供机器读取的 `--json`。`RUN` 未指定时为 `latest`，也可以是
+`latest~1`、运行 id 或其前缀。
+
+| 命令 | 用途 |
+|---|---|
+| **不用流程评判改动** | |
+| `flot gate [--base REV] [--policy PATH] [--out DIR] [--key PATH] [--shard K/N]` | 按测试能否发现 HEAD 改动的 mutant 来评判，并写出收据 |
+| `flot gate verify RECEIPT [--policy PATH] [--trust KEY]` | 对照本地 HEAD、策略和密钥检查收据：相符时按其判定退出，否则为 `4` |
+| `flot gate merge --out DIR RECEIPT...` | 把所有分片的收据合并成一个判定 |
+| `flot gate allow RECEIPT 'FILE:LINE: MUTATION' --reason TEXT` | 打印放行某个任何测试都发现不了的 mutant 的策略条目 |
+| `flot gate report RECEIPT (--markdown \| --annotations)` | 把收据输出为 pull request 评论，或逐行的 annotation |
+| `flot gate key PATH` | 生成签署门禁收据的密钥并打印公钥 |
+| **开始使用流程** | |
+| `flot init` | 写出初始 `flot.toml` |
+| `flot plan` | 会运行什么、复用什么、哪些声明没有证明；不运行任何东西 |
+| `flot run [--only STEP] [--force] [--sign]` | 运行流程并为每一步记录收据 |
+| `flot doctor` | 检查配置：流程、`proofs_from`、存储、密钥、本机能提供的沙箱、智能体的 hook |
+| **查看运行** | |
+| `flot show [RUN]` | 运行的步骤、声明和局限 |
+| `flot explain [STEP] [RUN]` | 运行未通过的原因，以及下一步该看的命令 |
+| `flot log STEP [RUN] [--proof \| --stderr \| --mutants]` | 步骤、其证明或其变异测试工具打印的全部内容 |
+| `flot verify [RUN] [--proofs-from REV] [--markdown]` | 从存储重新认证运行，并把证明固定到某个修订版检查 |
+| `flot diff [LEFT] [RIGHT]` | 两次运行之间哪些步骤变了，以及原因 |
+| `flot runs`、`flot search QUERY`、`flot flaky` | 列出运行；在输出和声明中查找文本；指出相同输入下结果不同的步骤 |
+| `flot receipt ID`、`flot cat DIGEST` | 以 JSON 输出一张收据；按字节输出一个存储对象 |
+| **共享运行** | |
+| `flot key init`、`flot sign [RUN]` | 生成本机签名密钥；用它为运行签名 |
+| `flot bundle [RUN] [--sign]`、`flot import FILE` | 装有运行及其证据的单个文件；认证后导入 |
+| `flot push`、`flot pull` | 通过已有的 git remote 共享运行 |
+| `flot trust add NAME KEY` | 决定在这里认可谁签名的运行 |
+| **智能体** | |
+| `flot mcp` | 以 MCP 工具提供流程和门禁：`flot_plan`、`flot_run`、`flot_show`、`flot_explain`、`flot_verify`、`flot_diff`、`flot_search`、`flot_gate`、`flot_gate_verify` 以及读取运行的工具 |
+| `flot guard [PATH...] [--command CMD]` | 判断某个编辑或命令是否触及证明；Claude Code 的 hook 运行它 |
+| **维护存储** | |
+| `flot gc [--dry-run]` | 删除没有任何已记录运行引用的收据和对象 |
+
+每个命令的全部选项见 [CLI 参考](../cli.md)。
 
 ## 流程的工作原理
 

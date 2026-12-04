@@ -66,7 +66,7 @@ fn each_changed_file_is_judged_proved_by_nothing_or_left_with_why() {
         &whole,
         &left,
         (&visited, &marked),
-        &|_: &str| false,
+        &|_, _: &str| false,
         &policy,
     );
     assert_eq!(scope.judged, ["src/a.rs"]);
@@ -108,7 +108,7 @@ pub(super) fn scope_of(
         whole,
         left,
         (visited, &BTreeSet::new()),
-        &|_: &str| false,
+        &|_, _: &str| false,
         policy,
     )
 }

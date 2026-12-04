@@ -886,6 +886,22 @@ install = "uv sync --frozen"
 
 Java와 Kotlin은 PIT 어댑터(§6.4, M11)로 한다. 자체 엔진보다 생태계 표준을 따르는 편이 낫다.
 
+**구현 기록 (PR #106, 2026-12-04): Python은 자체 엔진 대신 mutmut 3.10.** 위의 `[확인 필요]`를
+확인했다. mutmut 3.10은 뮤턴트를 이름(과 glob)으로 골라 돌리고(`mutmut run <names>`), 파일마다
+`mutants/<path>.meta`에 각 뮤턴트의 위치(`source_span_by_key`, 줄 1부터, 열 0부터)와 결과
+(`exit_code_by_key`)를 뮤턴트 하나가 끝날 때마다 쓴다. Windows는 `spawn`으로 돈다. 게다가 이미
+"트램폴린"(모든 뮤턴트를 한 사본에 넣고 환경 변수로 고르는 스키마타), 테스트별 도달 함수 기록,
+뮤턴트마다 fork, 도달한 테스트만 실행을 갖고 있어, 자체 엔진의 1차 설계(뮤턴트마다 파일 교체 후
+전체 `command`)보다 빠르다. 그래서 Python은 TS/JS와 같은 어댑터로 했다. `mutmut run`이 이름을
+받기 전에 뮤턴트를 만들지 않으므로 두 번 부른다: 아무 이름도 맞지 않는 이름으로 한 번(뮤턴트
+생성, 기준 테스트와 도달 기록 후 "nothing matches"로 끝남), `.meta`에서 바뀐 줄과 겹치는 뮤턴트를
+골라 이름으로 한 번. 뮤턴트 이름의 번호는 코드가 바뀌면 달라지므로, 영수증의 mutation은 mutmut이
+쓴 사본에서 원래 함수(`…__mutmut_orig`)와 뮤턴트 함수를 줄 단위로 비교한 문장
+(`replace a with b in f`)으로 하고, code digest는 `source_span`의 원문으로 한다. `.meta`가 없는
+바뀐 파일(`source_paths` 밖 등)은 `Tried.unproven`으로 UNPROVEN이 된다. D8(tree-sitter)은 Go(M12)
+때 다시 정한다. 측정: 실제 mutmut 3.10.0, uv 프로젝트, 바뀐 함수 2개(뮤턴트 5개)에서 게이트 전체
+1.9초, 약한 테스트 FAIL(4개 missed), 고친 테스트 PASS.
+
 ### 6.4 전체 언어 표와 언어별 설계 (M9–M13)
 
 사용자 수가 많은 순으로 대략 줄 세웠다. 공개 통계로 매긴 순서가 아니며, 이 순서로 확정한 것도
@@ -1296,7 +1312,7 @@ cargo-mutants의 기준선(38초)과 스키마타로 빌드되지 않은 27개�
 | D5 | 영수증 v2에서 P4/P5 필드를 한 번에 정할까, 단계마다 버전을 올릴까 | M4–M6을 한 릴리스로 묶고 v2 한 번 | 스키마 변경 횟수 |
 | D6 | 실측 보고서 저장소를 따로 둘까 | `tobilife/flot-study` | 저장소 관리 |
 | D7 | Action에서 UNPROVEN의 기본 처리 | job 통과 + 경고(`fail-on: fail,error`) | 엄격성과 채택 마찰 |
-| D8 | tree-sitter(C 빌드 의존성) 도입 | 도입. M10 첫 PR에서 크로스 빌드 확인 | 바이너리 크기, 빌드 복잡도 |
+| D8 | tree-sitter(C 빌드 의존성) 도입 | 보류: Python은 mutmut 어댑터(PR #106). Go(M12) 때 다시 정함 | 바이너리 크기, 빌드 복잡도 |
 | D9 | `tests/`(held) 수정이 필요한 PR(Action 버전 검사, guard 규칙)의 사람 머지 | 사람 머지 | 머지 흐름 |
 | D10 | Ruby 기본 엔진: mutant(라이선스 확인 뒤) 또는 자체 엔진 | 비공개 저장소에 유료라면 자체 엔진을 기본으로, mutant는 선택지로 | 라이선스와 판정 품질 |
 | D11 | Kotlin: PIT 또는 자체 엔진 | M11 첫 PR에서 확인 뒤 결정 | 판정 품질 |

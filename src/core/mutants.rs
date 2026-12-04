@@ -10,6 +10,7 @@
 mod allow;
 mod cargo;
 mod changes;
+pub mod mutmut;
 mod place;
 mod schema;
 

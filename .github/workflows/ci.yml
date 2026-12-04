@@ -197,6 +197,27 @@ jobs:
         env:
           FLOT_GATE_JS_MODULES: ${{ steps.modules.outputs.modules }}
 
+  # The gate on Python: mutmut in a checkout of HEAD, installed by uv, a
+  # weak test FAIL, a strong one PASS. The test is ignored where uv is not
+  # set up.
+  gate-py:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: rust
+        name: The toolchain rust-toolchain.toml pins
+        shell: bash
+        run: echo "toolchain=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants
+      - uses: astral-sh/setup-uv@v6
+      - run: cargo test --locked --lib -- --ignored service::gate::tests::pythons::
+
   msrv:
     runs-on: ubuntu-latest
     env:

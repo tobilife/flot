@@ -38,6 +38,10 @@ mod unmutated;
 /// A gate past its budget once it tested a mutant: what it tested stands.
 mod budget;
 
+/// The gate's run of mutmut, and each way it fails.
+mod mutmutted;
+/// A change to Python, judged by mutmut.
+mod pythons;
 /// A change to TypeScript, judged by StrykerJS.
 mod scripts;
 /// A change judged in shards, and their receipts merged.

@@ -66,6 +66,7 @@ impl Tester for CargoMutants {
             engines,
             jobs,
             shard,
+            unproven: Vec::new(),
         })
     }
 }

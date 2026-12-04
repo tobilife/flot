@@ -138,6 +138,7 @@ fn unjudged(scope: &Scope) -> Option<String> {
     let why: Vec<String> = [
         (outside(Language::Rust), "outside rust.code"),
         (outside(Language::JavaScript), "outside js.code"),
+        (outside(Language::Python), "outside python.code"),
         (excluded, "excluded"),
     ]
     .into_iter()

@@ -1,0 +1,133 @@
+//! A checkout of HEAD outside the work tree, where the testers of the
+//! languages judged in their projects install each project and run, so
+//! what the work tree has installed is not what is tested.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use anyhow::{bail, Context, Result};
+
+use crate::core::gate::Policy;
+use crate::engine::exec::{self, Limits, Outcome, StopSignal};
+
+use super::{past_budget, quoted, PRINTED};
+
+/// HEAD's tree, outside the work tree, removed when dropped.
+pub struct Scratch(pub(super) PathBuf);
+
+impl Scratch {
+    /// The directory `dir` of the checkout, `""` for its top.
+    pub fn at(&self, dir: &str) -> PathBuf {
+        match dir {
+            "" => self.0.clone(),
+            dir => self.0.join(dir),
+        }
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The file of the output `out` named `name` for the project at
+/// `project`: `name` for the top, `stryker.log` as `stryker-web.log` for
+/// one in `web`.
+pub fn named(out: &Path, project: &str, name: &str) -> PathBuf {
+    if project.is_empty() {
+        return out.join(name);
+    }
+    let slug = project.replace('/', "-");
+    let (stem, rest) = name.split_at(name.find(['.', '-']).unwrap_or(name.len()));
+    out.join(format!("{stem}-{slug}{rest}"))
+}
+
+/// What `script` came to in `dir`, in `timeout`, stopped by `stop`, its
+/// output written to `log`.
+pub(super) fn run(
+    script: &str,
+    dir: &Path,
+    log: &Path,
+    timeout: Duration,
+    stop: &StopSignal,
+) -> Result<Outcome> {
+    let limits = Limits {
+        timeout,
+        max_output_bytes: PRINTED,
+        memory: None,
+    };
+    let env = BTreeMap::from([
+        ("CI".to_string(), "true".to_string()),
+        ("NO_COLOR".to_string(), "1".to_string()),
+        ("FORCE_COLOR".to_string(), "0".to_string()),
+    ]);
+    // A subshell, so all of a script of several commands is logged.
+    let script = format!("(\n{script}\n) > {} 2>&1", quoted(&log.to_string_lossy()));
+    let ran = exec::run_confined(&script, dir, &env, limits, stop, None, None)?;
+    if ran.interrupted {
+        bail!("the gate was stopped");
+    }
+    Ok(ran)
+}
+
+/// The last lines of the log at `log`, to say why a command failed.
+pub(super) fn tail(log: &Path) -> String {
+    let text = std::fs::read_to_string(log).unwrap_or_default();
+    let lines: Vec<&str> = text.lines().rev().take(15).collect();
+    let lines: Vec<&str> = lines.into_iter().rev().collect();
+    format!("its log, {}, ends:\n{}", log.display(), lines.join("\n"))
+}
+
+/// HEAD of the work tree at `root`, checked out in `out/scratch`.
+pub fn checkout(root: &Path, out: &Path, timeout: Duration, stop: &StopSignal) -> Result<Scratch> {
+    let scratch = Scratch(out.join("scratch"));
+    std::fs::create_dir_all(&scratch.0)
+        .with_context(|| format!("cannot create {}", scratch.0.display()))?;
+    let tar = out.join("head.tar");
+    let checkout = format!(
+        "git archive --format=tar -o {} HEAD && tar -xf {} -C {}",
+        quoted(&tar.to_string_lossy()),
+        quoted(&tar.to_string_lossy()),
+        quoted(&scratch.0.to_string_lossy())
+    );
+    let log = out.join("checkout.log");
+    if !run(&checkout, root, &log, timeout, stop)?.succeeded() {
+        bail!(
+            "cannot check HEAD out outside the work tree; {}",
+            tail(&log)
+        );
+    }
+    let _ = std::fs::remove_file(&tar);
+    Ok(scratch)
+}
+
+/// The directory `dir` of the checkout installed by `command`, the
+/// policy's `field`.
+pub fn install(
+    scratch: &Scratch,
+    dir: &str,
+    (command, field): (&str, &str),
+    policy: &Policy,
+    out: &Path,
+    timeout: Duration,
+    stop: &StopSignal,
+) -> Result<()> {
+    let log = named(out, dir, "install.log");
+    let ran = run(command, &scratch.at(dir), &log, timeout, stop)?;
+    if ran.timed_out {
+        return Err(past_budget(policy, &format!("`{command}` installed the project")).into());
+    }
+    if !ran.succeeded() {
+        let place = match dir {
+            "" => "a checkout of HEAD".to_string(),
+            dir => format!("{dir} of a checkout of HEAD"),
+        };
+        bail!(
+            "`{command}`, the policy's `{field}`, failed in {place}; {}",
+            tail(&log)
+        );
+    }
+    Ok(())
+}

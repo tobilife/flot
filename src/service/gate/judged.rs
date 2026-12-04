@@ -12,7 +12,7 @@ use crate::core::mutants;
 use crate::engine::capacity;
 use crate::engine::gate::{self as run, Step};
 
-use super::tester::{js_package, CargoMutants, Job, StrykerJs, Tester};
+use super::tester::{js_package, python_project, CargoMutants, Job, Mutmut, StrykerJs, Tester};
 use super::told::Teller;
 use super::{keys, receipt, tested, Gated, Request};
 
@@ -55,7 +55,10 @@ pub(super) fn judged(
     let left = || budget.saturating_sub(started.elapsed());
     let stop = request.stop;
     let rust = root.join("Cargo.toml").is_file();
-    let js = |path: &str| gate::project_of(path, |dir| js_package(root, dir)).is_some();
+    let project = |language: Language, path: &str| match language {
+        Language::Python => gate::project_of(path, |dir| python_project(root, dir)).is_some(),
+        _ => gate::project_of(path, |dir| js_package(root, dir)).is_some(),
+    };
     let cargo = match rust {
         true => Some(run::engine(root, stop)?),
         false => None,
@@ -81,7 +84,7 @@ pub(super) fn judged(
         })
         .map(|file| file.path.clone())
         .collect();
-    let scope = gate::scope(&whole, &left_in, (&visited, &marked), &js, &policy);
+    let scope = gate::scope(&whole, &left_in, (&visited, &marked), &project, &policy);
     let memory = policy
         .memory_mb
         .map_or(capacity::MEMORY, |mib| mib.saturating_mul(1 << 20));
@@ -90,8 +93,9 @@ pub(super) fn judged(
         .jobs
         .unwrap_or_else(|| capacity::jobs(cores, capacity::available(), memory))
         .min(capacity::MOST_JOBS);
-    // StrykerJS first: it refuses a shard before any time is spent.
-    let mut testers: Vec<Box<dyn Tester>> = vec![Box::new(StrykerJs)];
+    // StrykerJS and mutmut first: they refuse a shard before any time is
+    // spent.
+    let mut testers: Vec<Box<dyn Tester>> = vec![Box::new(StrykerJs), Box::new(Mutmut)];
     if let Some(engine) = cargo {
         testers.push(Box::new(CargoMutants { engine }));
     }

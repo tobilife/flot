@@ -143,34 +143,36 @@ Of that diff, what no mutant could tell is left out, as flot's own
 only moved, changes only to comments or layout, and files of tests. Each
 changed file then is one of these, all in the receipt's `scope`:
 
-- **judged**: Rust cargo-mutants mutates, or JavaScript and TypeScript
-  in a work tree with a `package.json` at its top, which StrykerJS mutates
-  ([JavaScript and TypeScript](#javascript-and-typescript)), its mutants
-  tested;
+- **judged**: Rust cargo-mutants mutates, JavaScript and TypeScript
+  with a `package.json` above it, which StrykerJS mutates
+  ([JavaScript and TypeScript](#javascript-and-typescript)), or Python with
+  a `pyproject.toml`, `setup.py` or `setup.cfg` above it, which mutmut
+  mutates ([Python](#python)), its mutants tested;
 - **unproven**, with why: a file the policy names for review (by default
   `build.rs`, `.cargo/**`, `rust-toolchain*`: they change what is built
   without code a mutant changes), code cargo-mutants does not mutate (in no
   library, binary or proc-macro target, as an example or a build script),
   a file with `#[mutants::skip]`, which hides code from the mutants,
-  JavaScript or TypeScript with no `package.json` at the top of the work
-  tree, or code in a language the gate has no mutation tester for yet,
-  named with it ("flot gate has no mutation tester for Python yet");
+  JavaScript or TypeScript with no `package.json` above it, Python with no
+  project above it or that mutmut does not mutate, or code in a language
+  the gate has no mutation tester for yet, named with it ("flot gate has no
+  mutation tester for Go yet");
 - **deleted**: deleted, or a file the change only deletes lines of. A
   change that only deletes is `UNPROVEN`: no mutant shows a test catches a
   deletion;
 - **left out**: changed only in what no mutant could tell;
 - **excluded**: by the policy's `exclude`;
 - **other**: not code, such as docs, styles or configuration, and Rust the
-  policy's `rust.code` does not name, or JavaScript and TypeScript its
-  `js.code` does not.
+  policy's `rust.code` does not name, JavaScript and TypeScript its
+  `js.code` does not, or Python its `python.code` does not.
 
 A file's language is told by its extension: JavaScript and TypeScript
 (`.ts .tsx .mts .cts .js .jsx .mjs .cjs`), Python (`.py`), Go (`.go`), Java
 (`.java`), Kotlin (`.kt .kts`), C# (`.cs`), Scala (`.scala`), PHP (`.php`),
 Ruby (`.rb`), Swift (`.swift`), C (`.c .h`), C++ (`.cc .cpp .cxx .hpp
-.hh`), Dart (`.dart`) and Elixir (`.ex .exs`). Rust, JavaScript and
-TypeScript have a tester, so a change to any of the others that is not
-deleted or excluded is unproven.
+.hh`), Dart (`.dart`) and Elixir (`.ex .exs`). Rust, JavaScript,
+TypeScript and Python have a tester, so a change to any of the others that
+is not deleted or excluded is unproven.
 
 A renamed file is a deletion and a new file: its new path is judged, what it
 only moved is left out. Code behind a feature is built and tested, since the
@@ -221,6 +223,48 @@ through TypeScript's API, which TypeScript 7 no longer has, so a project on
 TypeScript 7 is judged too. The TypeScript checker is not run, for the same
 reason: a mutant that does not type-check is tested as it runs.
 
+## Python
+
+A changed `.py` file is judged by [mutmut](https://github.com/boxed/mutmut),
+the project's own, 3.10 or later, in its project: the nearest directory
+above the file with a `pyproject.toml`, `setup.py` or `setup.cfg`. The
+project names mutmut and pytest among its development dependencies, as
+`[dependency-groups] dev = ["pytest", "mutmut"]`, and the gate does not
+install them for it; the version that judged is in the receipt's `engines`
+(`mutmut 3.10.0`). Files of tests (`test_*.py`, `*_test.py`, anything under
+`tests/`) are left out; `conftest.py`, `pyproject.toml`, `setup.py`,
+`setup.cfg`, `requirements*.txt`, `pytest.ini`, `tox.ini`, `noxfile.py`, the
+lockfiles and `.python-version` are for review.
+
+The gate checks HEAD out into `scratch` in its output directory, runs the
+policy's `python.install` (`uv sync`) once in each directory its projects
+are installed from (the nearest with `uv.lock`, `poetry.lock`, `pdm.lock` or
+`Pipfile.lock`, else the project), and runs mutmut by `python.mutmut`
+(`uv run --no-sync mutmut`) in each project, by the project's own
+`[tool.mutmut]` settings, as `source_paths`. mutmut takes no lines to
+mutate, so the gate runs it twice: asked for a mutant no name matches, it
+makes the mutants of every file, runs the tests unmutated recording which
+test reaches which function, and says nothing matches; the gate then reads
+where each mutant is from mutmut's `mutants/*.meta` and asks for those on
+the changed lines by name, `--max-children` the policy's `jobs`. mutmut
+runs only the tests that reach a mutant's function, each mutant in a forked
+process, so a project's tests are not run whole for each. A changed file
+mutmut made no mutants of, as one outside its `source_paths`, is unproven.
+A mutant's mutation is its change as a person reads it, `replace return
+age >= ADULT with return age > ADULT in is_adult`, which stays when mutmut
+numbers its mutants anew.
+
+| mutmut | The gate |
+|---|---|
+| `killed` (exit 1, 3), `segfault` (-11) | caught |
+| `survived` (0), `no tests` (5, 33) | missed: no test caught it, or none ran its code |
+| `timeout` (24, 36, 152, 255, -24, -9) | timed out |
+| `caught by type check` (37) | unviable |
+| `skipped` (34) | not counted |
+| `not checked`, once mutmut is done, or a code it does not name | an `ERROR` |
+
+Tests that fail unmutated are an `ERROR` that shows mutmut's log.
+
 ## The policy
 
 The policy is a TOML file the orchestrator owns, outside the work tree, and
@@ -247,7 +291,7 @@ test_args = ["--", "--test-threads=4"]
 
 | Key | Default | What |
 |---|---|---|
-| `review` | Rust's `build.rs`, `**/build.rs`, `.cargo/**`, `**/.cargo/**`, `rust-toolchain`, `rust-toolchain.toml`, and JavaScript's `package.json`, lockfiles, `.npmrc`, `tsconfig*.json` and the configuration of StrykerJS, vitest, vite, jest, mocha and babel | files a change to which is unproven |
+| `review` | Rust's `build.rs`, `**/build.rs`, `.cargo/**`, `**/.cargo/**`, `rust-toolchain`, `rust-toolchain.toml`, JavaScript's `package.json`, lockfiles, `.npmrc`, `tsconfig*.json` and the configuration of StrykerJS, vitest, vite, jest, mocha and babel, and Python's ([Python](#python)) | files a change to which is unproven |
 | `exclude` | `[]` | code files left unjudged (to cargo-mutants, `--exclude`) |
 | `jobs` | one a core, as many as fit in memory, at most 8 | mutants tested at once, never more than 8 |
 | `memory_mb` | 3072 | the MiB each process may hold, on Linux |
@@ -267,6 +311,9 @@ test_args = ["--", "--test-threads=4"]
 | `js.install` | `npm ci` | the command that installs the project in a checkout of HEAD outside the work tree |
 | `js.runner` | the one whose `@stryker-mutator/<runner>-runner` the `package.json` names, else `command` (`npm test`) | StrykerJS's test runner |
 | `js.timeout_ms` | StrykerJS's | the milliseconds each mutant's tests may take past what they took unmutated, as `timeoutMS` |
+| `python.code` | `["**/*.py"]` | the files that are Python code |
+| `python.install` | `uv sync` | the command that installs the project in a checkout of HEAD outside the work tree |
+| `python.mutmut` | `uv run --no-sync mutmut` | the command that runs the project's mutmut there, as `.venv/bin/mutmut` for a project pip installs |
 
 An empty file is a policy of the defaults, and so is no `--policy`: the
 receipt then holds the digest of no bytes, the same as an empty file's. A key the gate does not know is
@@ -317,7 +364,8 @@ tested every mutant, so the gate has it write each event as it comes
 (its `event-recorder` reporter, into `stryker-events` in the output): the
 mutants it planned and each it tested, which is what the gate judges when
 the budget stops it. It tests several at once, as they come, so which are
-left untested can differ from one run to the next. A budget that runs out before a
+left untested can differ from one run to the next. mutmut writes what each
+mutant came to as it comes, which the gate reads the same way. A budget that runs out before a
 mutant is tested, as while the code builds or the tests run unmutated, is
 an `ERROR` that says which step it ran out in.
 
@@ -603,8 +651,9 @@ its own, and the schemata's tests, an endless mutant's among them
   ([Allowing a mutant](#allowing-a-mutant)).
 - Code for another platform than the one the gate runs on is not built
   there, so no test catches its mutants, as with a feature not built.
-- It judges Rust, JavaScript and TypeScript; a change to code in another
-  language is unproven. `--shard` judges Rust alone: StrykerJS takes no
-  list of mutants to test. When the budget runs out while StrykerJS tests
-  one project, the gate judges what it tested there, but a project it has
-  not started then is an `ERROR`.
+- It judges Rust, JavaScript, TypeScript and Python; a change to code in
+  another language is unproven. `--shard` judges Rust alone: StrykerJS
+  takes no list of mutants to test, and mutmut is not given one by shard
+  yet. When the budget runs out while StrykerJS or mutmut tests one
+  project, the gate judges what it tested there, but a project it has not
+  started then is an `ERROR`.

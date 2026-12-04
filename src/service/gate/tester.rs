@@ -2,20 +2,23 @@
 //! files of its language the change judges, it tests the mutants of their
 //! changed lines and gives each as the receipt holds it.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Instant;
 
 use anyhow::Result;
 
-use crate::core::gate::{Language, Mutant, Policy, Shard, Sharded};
+use crate::core::gate::{Language, Mutant, Policy, Shard, Sharded, Unproven};
 use crate::core::mutants::Tested;
 use crate::engine::exec::StopSignal;
 use crate::engine::gate::Told;
 
 mod cargo;
+mod mutmut;
 mod stryker;
 
 pub(super) use cargo::CargoMutants;
+pub(super) use mutmut::{python_project, Mutmut};
 pub(super) use stryker::{js_package, StrykerJs};
 
 /// What a tester tests, and how.
@@ -50,6 +53,30 @@ impl Job<'_> {
     pub(super) fn left(&self) -> std::time::Duration {
         self.deadline.saturating_duration_since(Instant::now())
     }
+
+    /// The changed lines of each file of the job, by its project, as
+    /// `package` tells the projects, the file named from its project: a
+    /// judged file has one.
+    pub(super) fn by_project(
+        &self,
+        package: impl Fn(&str) -> Option<crate::core::gate::Package>,
+    ) -> BTreeMap<String, BTreeMap<String, Vec<(u32, u32)>>> {
+        let mut projects: BTreeMap<String, BTreeMap<String, Vec<(u32, u32)>>> = BTreeMap::new();
+        for (path, ranges) in crate::core::gate::ranges(self.changes) {
+            if !self.files.contains(&&path) {
+                continue;
+            }
+            let Some(project) = crate::core::gate::project_of(&path, &package) else {
+                continue;
+            };
+            let file = match project.as_str() {
+                "" => path.clone(),
+                project => path[project.len() + 1..].to_string(),
+            };
+            projects.entry(project).or_default().insert(file, ranges);
+        }
+        projects
+    }
 }
 
 /// What a tester's run came to.
@@ -65,6 +92,8 @@ pub(super) struct Tried {
     pub(super) jobs: usize,
     /// The shard it tested, of all the mutants of its language.
     pub(super) shard: Option<Sharded>,
+    /// Each file it was given that its engine did not mutate, with why.
+    pub(super) unproven: Vec<Unproven>,
 }
 
 /// A mutation tester of one language.

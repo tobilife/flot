@@ -34,6 +34,8 @@ pub enum Step {
     CargoMutants { done: usize, of: usize },
     /// StrykerJS tests the mutants of `files` files.
     Stryker { files: usize },
+    /// mutmut tests the mutants of `files` files.
+    Mutmut { files: usize },
     /// `step` still runs, `secs` into the gate.
     Still { step: Box<Step>, secs: u64 },
 }
@@ -52,6 +54,7 @@ impl Step {
             Step::Schemata { .. } => "mutants",
             Step::CargoMutants { .. } => "cargo-mutants",
             Step::Stryker { .. } => "stryker",
+            Step::Mutmut { .. } => "mutmut",
             Step::Still { step, .. } => step.tag(),
         }
     }
@@ -106,7 +109,7 @@ impl fmt::Display for Step {
                 write!(f, "{}, the tests unmutated first", counted(*of, "mutant"))
             }
             Step::CargoMutants { done, of } => write!(f, "{done}/{of}"),
-            Step::Stryker { files } => write!(
+            Step::Stryker { files } | Step::Mutmut { files } => write!(
                 f,
                 "the mutants of {}, the tests unmutated first",
                 counted(*files, "file")
@@ -136,6 +139,10 @@ mod tests {
         assert_eq!(
             Step::Stryker { files: 2 }.to_string(),
             "stryker  the mutants of 2 files, the tests unmutated first"
+        );
+        assert_eq!(
+            Step::Mutmut { files: 1 }.to_string(),
+            "mutmut  the mutants of 1 file, the tests unmutated first"
         );
     }
 }

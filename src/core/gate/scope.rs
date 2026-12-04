@@ -23,7 +23,7 @@ pub struct Unproven {
 pub struct Scope {
     /// Code files with changed lines a mutation tester mutates: Rust
     /// files cargo-mutants mutates, JavaScript and TypeScript StrykerJS
-    /// does.
+    /// does, Python mutmut does.
     pub judged: Vec<String>,
     /// Files no mutant can prove, each with why.
     pub unproven: Vec<Unproven>,
@@ -42,14 +42,14 @@ pub struct Scope {
 /// What the gate makes of each file of `whole`, the change as git has it,
 /// given `judged`, the files of it left once what no mutant could tell is
 /// left out; `visited`, the files cargo-mutants mutates; `marked`, the
-/// files that hide code from it with `#[mutants::skip]`; and `js`, whether
-/// a JavaScript or TypeScript file has a project, a directory above it
-/// with a `package.json`, where StrykerJS runs.
+/// files that hide code from it with `#[mutants::skip]`; and `project`,
+/// whether a JavaScript, TypeScript or Python file has a project, a
+/// directory above it where its tester runs.
 pub fn scope(
     whole: &[Changed],
     judged: &[Changed],
     (visited, marked): (&BTreeSet<String>, &BTreeSet<String>),
-    js: &dyn Fn(&str) -> bool,
+    project: &dyn Fn(Language, &str) -> bool,
     policy: &Policy,
 ) -> Scope {
     let mut scope = Scope::default();
@@ -64,27 +64,25 @@ pub fn scope(
             scope.unproven.push(unproven(
                 "the policy names it for review: it changes what is built or how, which no mutant shows the tests catch",
             ));
-        } else if Language::of(&path) == Some(Language::JavaScript)
-            && Policy::matches(&policy.js.code, &path)
-        {
+        } else if let Some((language, none)) = in_project(&path, policy) {
             if file.deleted || left.is_some_and(|left| left.added == 0) {
                 scope.deleted.push(path);
             } else if Policy::matches(&policy.exclude, &path) {
                 scope.excluded.push(path);
             } else if left.is_none() {
                 scope.left_out.push(path);
-            } else if !js(&path) {
-                scope.unproven.push(unproven(
-                    "no directory above it in the work tree has a package.json, where the gate runs StrykerJS",
-                ));
+            } else if !project(language, &path) {
+                scope.unproven.push(unproven(none));
             } else {
                 scope.judged.push(path);
             }
         } else if !Policy::matches(&policy.rust.code, &path) {
             match Language::of(&path) {
-                // Rust, JavaScript or TypeScript the policy does not name
-                // as code is left to it.
-                None | Some(Language::Rust | Language::JavaScript) => scope.other.push(path),
+                // Code of a language the gate judges that the policy does
+                // not name as code is left to it.
+                None | Some(Language::Rust | Language::JavaScript | Language::Python) => {
+                    scope.other.push(path)
+                }
                 Some(_) if file.deleted => scope.deleted.push(path),
                 Some(_) if Policy::matches(&policy.exclude, &path) => scope.excluded.push(path),
                 Some(language) => scope.unproven.push(unproven(&format!(
@@ -113,6 +111,22 @@ pub fn scope(
         }
     }
     scope
+}
+
+/// The language of `path`, when it is code the policy names of a language
+/// judged in its project, and why a file of it with no project is unproven.
+fn in_project(path: &str, policy: &Policy) -> Option<(Language, &'static str)> {
+    match Language::of(path)? {
+        Language::JavaScript if Policy::matches(&policy.js.code, path) => Some((
+            Language::JavaScript,
+            "no directory above it in the work tree has a package.json, where the gate runs StrykerJS",
+        )),
+        Language::Python if Policy::matches(&policy.python.code, path) => Some((
+            Language::Python,
+            "no directory above it in the work tree has a pyproject.toml, setup.py or setup.cfg, where the gate runs mutmut",
+        )),
+        _ => None,
+    }
 }
 
 /// Whether `text`, a Rust file, has an attribute that keeps cargo-mutants

@@ -37,7 +37,7 @@ agent but its commits.
 
 | Question | Command | What it needs | What you get |
 |---|---|---|---|
-| Do the tests catch the change? | `flot gate` | a git repository of Rust (with cargo-mutants installed) or of JavaScript and TypeScript (with StrykerJS in the project's `devDependencies`); no configuration | `PASS`, `FAIL`, `UNPROVEN` or `ERROR` with the reason, every line no test catches a change to, and a receipt that can be signed and is checked before a merge |
+| Do the tests catch the change? | `flot gate` | a git repository of Rust (with cargo-mutants installed), JavaScript and TypeScript (with StrykerJS in the project's `devDependencies`) or Python (with mutmut among its development dependencies); no configuration | `PASS`, `FAIL`, `UNPROVEN` or `ERROR` with the reason, every line no test catches a change to, and a receipt that can be signed and is checked before a merge |
 | Did every step of the work run, and is every claim proven? | `flot run` | a `flot.toml` listing the steps, each claim with a command that proves it | a recorded run that is `passed` only when every claim was proven, its steps reused while their inputs stay the same, signable and shareable with a reviewer |
 
 The two stand alone: the gate needs no flow, and a flow needs no gate,
@@ -110,7 +110,8 @@ file, code in a language it has no tester for), `3` ERROR, each with its
 reason. **The limits:** it shows the tests catch a change to the changed
 code, not that the code is right; a test that pins wrong behavior catches
 every mutant of it. It judges Rust, whose mutants cargo-mutants makes,
-and JavaScript and TypeScript, whose mutants StrykerJS makes.
+JavaScript and TypeScript, whose mutants StrykerJS makes, and Python,
+whose mutants mutmut makes.
 
 **On pull requests**, the action runs it on each commit, reads the policy as
 the base branch has it, and puts the report in the job summary, one comment
@@ -145,7 +146,12 @@ installs the project (`npm ci` unless the policy says otherwise) in a
 checkout of HEAD outside the work tree, and never installs a tester by
 itself. In a workspace, a changed file is judged in the nearest package
 above it whose `package.json` names StrykerJS, and installed from the
-nearest lockfile. A repository with both is judged by both, in one receipt.
+nearest lockfile. For Python, the project's own mutmut, 3.10 or later,
+among its development dependencies with pytest: the gate installs the
+project (`uv sync` unless the policy says otherwise) in a checkout of HEAD
+and runs mutmut there, a changed file judged in the nearest directory above
+it with a `pyproject.toml`, `setup.py` or `setup.cfg`. A repository of
+several languages is judged by each tester, in one receipt.
 
 **Running it.** The gate judges a commit: commit first, since a work tree
 with changes HEAD does not hold is an `ERROR`.
@@ -610,13 +616,14 @@ see [MCP server](docs/mcp.md) for the protocol details.
 <details>
 <summary><strong>Which languages does the gate judge?</strong></summary>
 
-Rust, whose mutants cargo-mutants makes, and JavaScript and TypeScript,
+Rust, whose mutants cargo-mutants makes; JavaScript and TypeScript,
 whose mutants the project's own StrykerJS makes in a checkout of HEAD
 outside the work tree, by a configuration the gate writes
-([JavaScript and TypeScript](docs/gate.md#javascript-and-typescript)). A
-changed file the gate knows as Python, Go, Java, Kotlin, C#, Scala, PHP,
-Ruby, Swift, C, C++, Dart or Elixir is named as having no mutation tester
-yet, so the change is `UNPROVEN` rather than a `PASS` that judged only the
+([JavaScript and TypeScript](docs/gate.md#javascript-and-typescript)); and
+Python, whose mutants the project's own mutmut makes there, only those of
+the changed lines tested ([Python](docs/gate.md#python)). A changed file
+the gate knows as Go, Java, Kotlin, C#, Scala, PHP, Ruby, Swift, C, C++,
+Dart or Elixir is named as having no mutation tester yet, so the change is `UNPROVEN` rather than a `PASS` that judged only the
 rest.
 Docs and configuration are listed as `other`. A flow's `mutants` step can run
 any tester that writes the mutation testing report schema, StrykerJS among

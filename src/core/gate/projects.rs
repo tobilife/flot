@@ -1,19 +1,25 @@
-//! The JavaScript and TypeScript projects of a work tree: a changed file's
-//! is where StrykerJS runs for it, and a project is installed where its
-//! lockfile is, so the packages of a workspace are installed once, from
-//! its top.
+//! The JavaScript, TypeScript and Python projects of a work tree: a changed
+//! file's is where its mutation tester runs for it, and a project is
+//! installed where its lockfile is, so the packages of a workspace are
+//! installed once, from its top.
 
-/// What a directory's `package.json` says, as a project's.
+/// What a directory says of the project it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Package {
-    /// It names `@stryker-mutator/core`.
+    /// Its `package.json` names `@stryker-mutator/core`.
     Stryker,
-    /// It names no StrykerJS.
+    /// It names no StrykerJS, or is a Python project.
     Other,
 }
 
-/// The files a package manager installs a project from.
-pub const LOCKFILES: [&str; 6] = [
+/// The files that make a directory a Python project.
+pub const PY_PROJECT: [&str; 3] = ["pyproject.toml", "setup.py", "setup.cfg"];
+
+/// The files a Python package manager installs a project from.
+pub const PY_LOCKFILES: [&str; 4] = ["uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock"];
+
+/// The files a JavaScript package manager installs a project from.
+pub const JS_LOCKFILES: [&str; 6] = [
     "package-lock.json",
     "npm-shrinkwrap.json",
     "yarn.lock",

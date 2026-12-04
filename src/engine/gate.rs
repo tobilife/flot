@@ -217,18 +217,19 @@ fn past_budget(policy: &Policy, while_: &str) -> OutOfTime {
 }
 
 mod base;
+mod mutmut;
 mod named;
 mod schemata;
+mod scratch;
 mod step;
 mod stryker;
 mod tested;
 
+pub use mutmut::{test as test_py, version as mutmut_version, Mutmut};
 pub use schemata::{caught, Fast};
+pub use scratch::{checkout, install, Scratch};
 pub use step::{Step, Told};
-pub use stryker::{
-    checkout as checkout_js, install as install_js, test as test_js, version as stryker_version,
-    Scratch, Stryker, Tested as TestedJs,
-};
+pub use stryker::{test as test_js, version as stryker_version, Stryker, Tested};
 pub use tested::{test, Ran, Run};
 
 #[cfg(test)]

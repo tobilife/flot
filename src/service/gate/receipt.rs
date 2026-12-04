@@ -35,7 +35,7 @@ pub(super) fn written(judged: Judged) -> Result<Gated> {
         key,
         change,
         tried,
-        scope,
+        mut scope,
         shard,
         started,
         out,
@@ -46,6 +46,10 @@ pub(super) fn written(judged: Judged) -> Result<Gated> {
         found.extend(tried.mutants);
         untested.extend(tried.untested);
         engines.extend(tried.engines);
+        for unproven in tried.unproven {
+            scope.judged.retain(|path| *path != unproven.path);
+            scope.unproven.push(unproven);
+        }
     }
     found.sort();
     untested.sort();

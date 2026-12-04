@@ -1,5 +1,5 @@
-//! The gate: whether the tests of a commit catch the mutants cargo-mutants
-//! makes of what it changed since a base, by a policy the orchestrator
+//! The gate: whether the tests of a commit catch the mutants its language's
+//! mutation tester makes of what it changed since a base, by a policy the orchestrator
 //! owns, with a receipt that binds the verdict to the commits, tree, diff
 //! and policy. It shows how well the tests catch a change, not that the
 //! code is right.
@@ -15,8 +15,11 @@ mod shard;
 mod verdict;
 
 pub use language::Language;
-pub use policy::{parse as parse_policy, Js, Policy, BUDGET_SECS};
-pub use projects::{ancestors, in_project, installed_at, project_of, Package, LOCKFILES};
+pub use policy::{parse as parse_policy, Js, Policy, Python, BUDGET_SECS};
+pub use projects::{
+    ancestors, in_project, installed_at, project_of, Package, JS_LOCKFILES, PY_LOCKFILES,
+    PY_PROJECT,
+};
 pub use ranges::ranges;
 pub use receipt::{Base, Envelope, Head, Mutant, Receipt, Signature, Signed, Unsigned, SCHEMA};
 pub use scope::{hides_mutants, scope, skips, Scope, Unproven};

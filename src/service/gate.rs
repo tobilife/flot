@@ -118,17 +118,30 @@ pub fn gate(request: &Request) -> Result<Gated> {
         None => None,
     };
     let change = run::change(root, request.base)?;
-    // A project of JavaScript or TypeScript may be a directory below the top.
+    // A project of JavaScript, TypeScript or Python may be a directory
+    // below the top.
     let projects = || {
         crate::core::mutants::files(&change.whole).is_ok_and(|files| {
-            files.iter().any(|file| {
-                gate::Language::of(&file.path) == Some(gate::Language::JavaScript)
-                    && gate::project_of(&file.path, |dir| tester::js_package(root, dir)).is_some()
-            })
+            files
+                .iter()
+                .any(|file| match gate::Language::of(&file.path) {
+                    Some(gate::Language::JavaScript) => {
+                        gate::project_of(&file.path, |dir| tester::js_package(root, dir)).is_some()
+                    }
+                    Some(gate::Language::Python) => {
+                        gate::project_of(&file.path, |dir| tester::python_project(root, dir))
+                            .is_some()
+                    }
+                    _ => false,
+                })
         })
     };
-    if !root.join("Cargo.toml").is_file() && !root.join("package.json").is_file() && !projects() {
-        bail!("flot gate judges Rust and JavaScript or TypeScript: the work tree has no Cargo.toml at its top, and no package.json at its top or above a changed JavaScript or TypeScript file");
+    let tops = ["Cargo.toml", "package.json"]
+        .iter()
+        .chain(&gate::PY_PROJECT)
+        .any(|name| root.join(name).is_file());
+    if !tops && !projects() {
+        bail!("flot gate judges Rust, JavaScript or TypeScript, and Python: the work tree has no Cargo.toml, package.json, pyproject.toml, setup.py or setup.cfg at its top, nor above a changed JavaScript, TypeScript or Python file");
     }
     let out = match request.out {
         Some(out) => out.to_path_buf(),

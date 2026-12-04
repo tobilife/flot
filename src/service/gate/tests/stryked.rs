@@ -154,7 +154,7 @@ fn told(fixture: &Fixture, policy: &str) -> (anyhow::Result<super::super::Gated>
     told_of(fixture, policy, None)
 }
 
-fn told_of(
+pub(super) fn told_of(
     fixture: &Fixture,
     policy: &str,
     shard: Option<crate::core::gate::Shard>,

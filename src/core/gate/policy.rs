@@ -12,9 +12,11 @@ use serde::{Deserialize, Serialize};
 use crate::core::mutants::{reasoned, Allowed};
 
 mod js;
+mod python;
 mod rust;
 
 pub use js::Js;
+pub use python::Python;
 pub use rust::Rust;
 
 /// The time a gate may take, unless its policy says otherwise.
@@ -55,11 +57,15 @@ pub struct Policy {
     /// JavaScript and TypeScript, and how StrykerJS runs.
     #[serde(default)]
     pub js: Js,
+    /// Python, and how mutmut runs.
+    #[serde(default)]
+    pub python: Python,
 }
 
 fn review() -> Vec<String> {
     let mut review = rust::review();
     review.extend(js::review());
+    review.extend(python::review());
     review
 }
 
@@ -87,12 +93,14 @@ pub fn parse(text: &str) -> Result<Policy> {
         .chain(&policy.exclude)
         .chain(&policy.rust.code)
         .chain(&policy.js.code)
+        .chain(&policy.python.code)
     {
         glob::Pattern::new(pattern)
             .with_context(|| format!("the policy's `{pattern}` is not a glob"))?;
     }
     policy.rust.check()?;
     policy.js.check()?;
+    policy.python.check()?;
     reasoned(&policy.allow).context("the policy's `allow`")?;
     if policy.jobs == Some(0) || policy.memory_mb == Some(0) || policy.budget_secs == 0 {
         bail!("the policy's `jobs`, `memory_mb` and `budget_secs` are each more than 0");

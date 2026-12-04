@@ -9,30 +9,40 @@ use super::*;
 #[test]
 fn code_in_a_language_with_no_tester_is_unproven_by_name() {
     let policy = parse_policy(
-        "exclude = [\"web/gen/**\"]\n[rust]\ncode = [\"src/**/*.rs\"]\n[js]\ncode = [\"web/**/*.ts\"]",
+        "exclude = [\"web/gen/**\"]\n[rust]\ncode = [\"src/**/*.rs\"]\n[js]\ncode = [\"web/**/*.ts\"]\n[python]\ncode = [\"tools/**/*.py\"]",
     )
     .unwrap();
     let whole = [
         changed("web/app.ts", false, 3),
         changed("tools/gen.py", false, 1),
+        changed("cmd/main.go", false, 1),
         changed("native/a.h", false, 1),
         changed("web/old.ts", true, 0),
         changed("web/gen/api.ts", false, 9),
-        // Rust, JavaScript or TypeScript the policy does not name as code,
-        // and files no language has: not code.
+        // Rust, JavaScript, TypeScript or Python the policy does not name
+        // as code, and files no language has: not code.
         changed("tests/it.rs", false, 1),
         changed("lib/a.js", false, 1),
+        changed("scripts/x.py", false, 1),
         changed("Makefile", false, 1),
         changed(".ts", false, 1),
         changed("web/style.css", false, 1),
     ];
-    let left = [changed("web/app.ts", false, 3)];
-    let reasons = |js: bool| -> (Scope, Vec<(String, String)>) {
+    let left = [
+        changed("web/app.ts", false, 3),
+        changed("tools/gen.py", false, 1),
+    ];
+    let reasons = |js: bool, py: bool| -> (Scope, Vec<(String, String)>) {
+        let project = |language: Language, _: &str| match language {
+            Language::JavaScript => js,
+            Language::Python => py,
+            _ => unreachable!("{language:?} has no project"),
+        };
         let scope = scope(
             &whole,
             &left,
             (&BTreeSet::new(), &BTreeSet::new()),
-            &|_: &str| js,
+            &project,
             &policy,
         );
         let unproven = scope
@@ -42,7 +52,7 @@ fn code_in_a_language_with_no_tester_is_unproven_by_name() {
             .collect();
         (scope, unproven)
     };
-    let (scope, unproven) = reasons(false);
+    let (scope, unproven) = reasons(false, false);
     let named = |path: &str, reason: &str| (path.to_string(), reason.to_string());
     assert_eq!(
         unproven,
@@ -53,8 +63,9 @@ fn code_in_a_language_with_no_tester_is_unproven_by_name() {
             ),
             named(
                 "tools/gen.py",
-                "flot gate has no mutation tester for Python yet"
+                "no directory above it in the work tree has a pyproject.toml, setup.py or setup.cfg, where the gate runs mutmut"
             ),
+            named("cmd/main.go", "flot gate has no mutation tester for Go yet"),
             named("native/a.h", "flot gate has no mutation tester for C yet"),
         ]
     );
@@ -65,16 +76,19 @@ fn code_in_a_language_with_no_tester_is_unproven_by_name() {
         [
             "tests/it.rs",
             "lib/a.js",
+            "scripts/x.py",
             "Makefile",
             ".ts",
             "web/style.css"
         ]
     );
     assert!(scope.judged.is_empty() && scope.left_out.is_empty());
-    // With a package.json above it, StrykerJS judges it.
-    let (scope, unproven) = reasons(true);
-    assert_eq!(scope.judged, ["web/app.ts"]);
+    // With a project above each, StrykerJS and mutmut judge them.
+    let (scope, unproven) = reasons(true, true);
+    assert_eq!(scope.judged, ["web/app.ts", "tools/gen.py"]);
     assert_eq!(unproven.len(), 2);
+    let (scope, _) = reasons(true, false);
+    assert_eq!(scope.judged, ["web/app.ts"]);
     // Its tests, or a change to only its layout, are left out.
     let scope = scope_of(&whole[..1], &[], &BTreeSet::new(), &policy);
     assert_eq!(scope.left_out, ["web/app.ts"]);

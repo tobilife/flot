@@ -2,12 +2,12 @@
 //! checkout of HEAD outside the work tree, run in each project the change
 //! has files of.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use anyhow::{bail, Result};
 
-use crate::core::gate::{self, Language, Package, LOCKFILES};
+use crate::core::gate::{self, Language, Package, JS_LOCKFILES};
 use crate::engine::gate as run;
 
 use super::{Job, Made, Tester, Tried};
@@ -40,35 +40,29 @@ impl Tester for StrykerJs {
         if job.shard.is_some() {
             bail!("--shard judges Rust alone for now, and the change has JavaScript or TypeScript the gate judges: run it whole");
         }
-        // The lines of each file, by its project, the file named from it.
-        let mut projects: BTreeMap<String, BTreeMap<String, Vec<(u32, u32)>>> = BTreeMap::new();
-        for (path, ranges) in gate::ranges(job.changes) {
-            if !job.files.contains(&&path) {
-                continue;
-            }
-            // A judged file has a project.
-            let Some(project) = gate::project_of(&path, |dir| js_package(job.root, dir)) else {
-                continue;
-            };
-            let file = match project.as_str() {
-                "" => path.clone(),
-                project => path[project.len() + 1..].to_string(),
-            };
-            projects.entry(project).or_default().insert(file, ranges);
-        }
-        let scratch = run::checkout_js(job.root, job.out, job.left(), job.stop)?;
+        let projects = job.by_project(|dir| js_package(job.root, dir));
+        let scratch = run::checkout(job.root, job.out, job.left(), job.stop)?;
         let jobs = job.jobs.max(1);
         let (mut installed, mut engines) = (BTreeSet::new(), BTreeSet::new());
         let (mut mutants, mut untested) = (Vec::new(), Vec::new());
         let names: Vec<&String> = projects.keys().collect();
         for (at, (project, ranges)) in projects.iter().enumerate() {
             let dir = gate::installed_at(project, |dir| {
-                LOCKFILES
+                JS_LOCKFILES
                     .iter()
                     .any(|lockfile| job.root.join(dir).join(lockfile).is_file())
             });
             if installed.insert(dir.clone()) {
-                run::install_js(&scratch, &dir, job.policy, job.out, job.left(), job.stop)?;
+                let install = (job.policy.js.install.as_str(), "js.install");
+                run::install(
+                    &scratch,
+                    &dir,
+                    install,
+                    job.policy,
+                    job.out,
+                    job.left(),
+                    job.stop,
+                )?;
             }
             engines.insert(run::stryker_version(
                 &scratch,
@@ -119,6 +113,7 @@ impl Tester for StrykerJs {
             engines: engines.into_iter().collect(),
             jobs,
             shard: None,
+            unproven: Vec::new(),
         })
     }
 }

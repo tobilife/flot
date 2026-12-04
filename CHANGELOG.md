@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+`flot gate` judges Python with the project's own mutmut, 3.10 or later: a
+changed `.py` file is judged in the nearest directory above it with a
+`pyproject.toml`, `setup.py` or `setup.cfg`, installed in a checkout of
+HEAD (`uv sync`, the policy's `python.install`), and only the mutants of
+its changed lines are tested, each in a forked process running only the
+tests that reach its function. A mutant reads as the change it makes,
+`replace return age >= ADULT with return age > ADULT in is_adult`. Past the
+budget the gate judges what mutmut tested; a changed file mutmut does not
+mutate is unproven. Python's build files (`pyproject.toml`, `setup.py`,
+`setup.cfg`, `conftest.py`, the lockfiles and the like) are for review.
+
 In a package of a workspace, StrykerJS installed at the top was not found
 by npm 10's `npx`, which Node 22 has: the gate said it was not installed.
 The gate runs the `stryker` of the nearest `node_modules/.bin` from the

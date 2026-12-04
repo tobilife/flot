@@ -216,7 +216,7 @@ plugin.json `version`, CHANGELOG `## Unreleased`→버전, README 3개의 최신
 M1  P1a 한 줄 실행 (기본 base/policy/out)                 ── 의존 없음  [완료, PR #80 머지 2026-12-04]
 M2  P1b 게이트 Action + PR 코멘트/주석                       ── M1  [완료, PR #82 + #83 머지 2026-12-04]
 M3  P2  MCP flot_gate + 플러그인 skill                      ── M1  [완료, PR #85 + #86 main에 넣음 2026-12-04]
-M4  P3a 엔진 추상화 + 영수증/정책 v2 (cargo-mutants만)       ── M1  [진행 중: 정책 v2 #87, 언어 감지 #88, 영수증 v2 PR. Tester trait는 M7로]
+M4  P3a 엔진 추상화 + 영수증/정책 v2 (cargo-mutants만)       ── M1  [완료, PR #87 + #88 + #89 머지 2026-12-04. Tester trait는 M7로]
 M5  P5  동등 뮤턴트 허용 목록                               ── M4 (Mutant.code 필요)
 M6  P4a 예산 안 부분 판정 + P4b shard/merge                  ── M4
 M7  P3b Stryker 엔진(TS/JS) + 스크래치 체크아웃              ── M4, M6
@@ -668,6 +668,25 @@ install = "uv sync --frozen"
   - `web/src/x.ts`에서 `web/package.json`을 찾는다.
   - manifest가 없으면 지원 안 함으로 분류된다.
 - Rust+TS가 섞인 diff는 M4에서 UNPROVEN이고 이유에 TS 파일이 이름으로 나온다(fixture 테스트).
+
+**구현 기록 (PR #87–#89, 2026-12-04)**: 위 설계와 다른 점.
+
+- 정책 v2(#87): `schemata`도 `[rust]`로 옮겼다(Rust 스키마타 빠른 길이라서). `timeout_secs`는 "0이면
+  엔진 기본" 대신 생략만 엔진 기본이다. `test_tool`(nextest)은 P4에서 넣는다. 파서는
+  `policy.rs`와 `policy/rust.rs`로 나눴다. `[javascript]`, `[python]`은 그 Tester가 생길 때 넣는다.
+- 언어 감지(#88): `src/core/gate/language.rs`의 `Language`(§6.4의 15개)와 확장자 표. manifest 감지와
+  `(Language, package root)` 묶음은 Tester가 둘이 되는 M7로 미뤘다. 그래서 감지는 service가 아니라
+  core `scope`에 있다. `rust.code` 밖의 `.rs`와 표에 없는 확장자는 지금처럼 `other`다(§6.4.6, D12).
+  삭제되거나 `exclude`에 걸린 다른 언어 파일은 Rust처럼 deleted, excluded다. 이유 문구는
+  "flot gate has no mutation tester for <언어> yet"이고, JS/TS는 "JavaScript and TypeScript"다.
+- 영수증 v2(#89): `Mutant.code`는 flow 허용 목록과 같은 `CargoMutant::code`(치환되는 원문의
+  digest)로 계산한다. `language`는 소문자(`"rust"`, `"javascript"`, `"csharp"`, `"cpp"`)로
+  직렬화한다. v1 거부 문구는 "its schema flot-gate-receipt-v1 is not read by this flot, which reads
+  flot-gate-receipt-v2; run the gate again"이고 `verify`와 `report` 둘 다 `Envelope::parse`로 읽는다.
+  M5·M6 필드는 미리 넣지 않았다(D5 결정: 그 마일스톤에서 v2에 더한다).
+- `Tester` trait, `Planned`/`Outcome`, `engine/gate/cargo.rs` 분리는 M7로 미뤘다(§10). 구현이 하나뿐일 때
+  만들면 추측성 추상화이고, 스키마타 빠른 길이 cargo-mutants의 span과 함수 정보에 기대어 엔진 중립
+  모양을 먼저 정하기 어렵다.
 
 ### 6.2 P3b: TS/JS — Stryker 엔진과 스크래치 체크아웃 (M7)
 

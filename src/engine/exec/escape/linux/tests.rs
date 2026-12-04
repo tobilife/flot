@@ -7,6 +7,31 @@ use std::process::{Child, Command};
 use super::super::Running;
 use super::*;
 
+/// Processes a test started, each with its parent, stopped when the test
+/// ends however it ends: one a failing test left running would be an
+/// orphan of whatever ran the tests, as a flot running them in a step,
+/// which would charge it to that step. One no longer below its parent has
+/// ended, and its pid may be another's.
+struct Started(Vec<(libc::pid_t, libc::pid_t)>);
+
+impl Drop for Started {
+    fn drop(&mut self) {
+        let processes = processes();
+        for &(pid, parent) in &self.0 {
+            let held = processes
+                .iter()
+                .any(|process| process.pid == pid && process.ppid == parent && !process.zombie);
+            if held {
+                // SAFETY: a plain system call on a live child of `parent`,
+                // which has not reaped it.
+                unsafe {
+                    libc::kill(pid, libc::SIGKILL);
+                }
+            }
+        }
+    }
+}
+
 fn comm(pid: libc::pid_t) -> String {
     std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default()
 }
@@ -21,6 +46,12 @@ fn an_empty_environment_is_unread_not_tokenless() {
     let mut marked = sleep().env(TOKEN_ENV, "1-2").spawn().unwrap();
     let mut other = sleep().env("A", "1").spawn().unwrap();
     let mut empty = sleep().spawn().unwrap();
+    let me = std::process::id() as libc::pid_t;
+    let _started = Started(
+        [&marked, &other, &empty]
+            .map(|child| (child.id() as libc::pid_t, me))
+            .to_vec(),
+    );
     let deadline = Instant::now() + Duration::from_secs(5);
     let mark = |child: &Child| loop {
         let mark = mark_of(child.id() as libc::pid_t);
@@ -60,6 +91,7 @@ fn an_orphan_whose_environment_reads_empty_is_looked_at_again_first() {
         assert!(Instant::now() < deadline, "sleep never started");
         std::thread::sleep(Duration::from_millis(5));
     };
+    let _started = Started(vec![(pid, me), (me, std::process::id() as libc::pid_t)]);
     let own_group = 0;
     let mut state = State {
         running: BTreeMap::new(),
@@ -114,6 +146,7 @@ fn an_orphan_of_a_command_this_flot_swept_is_stopped_and_charged_to_no_other() {
         assert!(Instant::now() < deadline, "sleep never started");
         std::thread::sleep(Duration::from_millis(5));
     };
+    let _started = Started(vec![(pid, me), (me, std::process::id() as libc::pid_t)]);
     let mut state = State {
         running: BTreeMap::new(),
         stopped: BTreeSet::new(),

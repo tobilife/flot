@@ -472,7 +472,9 @@ flot tells which step started such a process by `FLOT_COMMAND_ID` in its
 environment, and on macOS also by the processes it saw below the step. On
 Linux one that cleared its environment (`env -i`) is charged to every step
 running when it was found; on macOS it is charged to the step it was seen
-below. A daemon a tool starts on purpose (`sccache`, a Gradle or Bazel
+below. One already ending when flot looks, as a large process killed with its
+group can be for a while, is not charged: like one that has ended, it runs
+nothing more. A daemon a tool starts on purpose (`sccache`, a Gradle or Bazel
 server, a detached `git gc --auto`) is stopped the same way and leaves the
 step unverified: start it outside the flow. On macOS a process that clears
 its environment and leaves its parent within 20 ms, before flot has looked,

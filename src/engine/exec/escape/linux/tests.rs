@@ -134,3 +134,48 @@ fn an_orphan_of_a_command_this_flot_swept_is_stopped_and_charged_to_no_other() {
     assert!(state.running[&0].escaped.is_empty(), "charged to another");
     assert!(parent.wait().is_ok());
 }
+
+#[test]
+fn the_flags_tell_a_process_past_the_start_of_its_exit() {
+    let stat = |flags: u32| format!("7 (a b) c) R 1 7 7 0 -1 {flags} 0 0 0");
+    let running = read_stat(7, &stat(0x0040_0000)).unwrap();
+    assert!(!running.exiting && !running.zombie);
+    assert_eq!((running.ppid, running.pgid), (1, 7));
+    assert!(read_stat(7, &stat(0x0040_0004)).unwrap().exiting);
+}
+
+/// A large process ending below flot stays a while with its environment
+/// gone (some 50 ms for 3 GB measured), and is no escapee for it: it was
+/// charged to every command running, as one that dropped its environment.
+#[test]
+fn an_adopted_process_ending_is_waited_for_not_charged() {
+    // No process has this pid, which is above any Linux gives.
+    let pid = 99_999_999;
+    let me = std::process::id() as libc::pid_t;
+    let ending = Process {
+        pid,
+        ppid: me,
+        pgid: 99_999_998,
+        zombie: false,
+        exiting: true,
+    };
+    let mut state = State {
+        running: BTreeMap::new(),
+        stopped: BTreeSet::new(),
+        unread: BTreeMap::from([(pid, Instant::now() - UNREAD)]),
+    };
+    state.running.insert(
+        0,
+        Running {
+            group: 0,
+            token: "1-0".into(),
+            ended: false,
+            escaped: BTreeMap::new(),
+        },
+    );
+    assert!(
+        look(&mut state, &[ending], None, me, 1, 0),
+        "it is waited for"
+    );
+    assert!(state.running[&0].escaped.is_empty(), "charged to none");
+}

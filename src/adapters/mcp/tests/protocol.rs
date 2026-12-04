@@ -1,5 +1,5 @@
-//! The protocol: initialization, notifications, malformed lines, and a
-//! call cancelled while the server goes on answering.
+//! The protocol: initialization, notifications, malformed lines, a call
+//! cancelled while the server goes on answering, and stdin closing.
 
 use std::io::Write;
 use std::sync::mpsc;
@@ -171,6 +171,60 @@ fn a_long_call_still_answers_ping_and_a_cancelled_one_stops_and_is_recorded() {
     assert_eq!(
         next["structuredContent"]["steps"][0]["status"], "ok",
         "{next}"
+    );
+}
+
+#[test]
+fn closing_stdin_stops_the_running_call_and_drops_the_queued_ones() {
+    let (dir, server) = project(
+        "[flow]\nname = \"slow\"\n\n[[step]]\nid = \"wait\"\nrun = \"touch started && sleep 30\"\n",
+    );
+    let (reader, mut writer) = std::io::pipe().unwrap();
+    let (sender, replies) = mpsc::channel();
+    let started = std::time::Instant::now();
+    let wait = std::time::Duration::from_secs(5);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            server
+                .serve(std::io::BufReader::new(reader), Replies(sender, Vec::new()))
+                .unwrap()
+        });
+        let tool = |id: u64, name: &str| {
+            json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call",
+                    "params": { "name": name, "arguments": {} } })
+        };
+        // What is due before stdin closes is answered.
+        writeln!(writer, "{}", tool(1, "flot_runs")).unwrap();
+        assert_eq!(replies.recv_timeout(wait).unwrap()["id"], 1);
+        writeln!(writer, "{}", tool(2, "flot_run")).unwrap();
+        writeln!(writer, "{}", tool(3, "flot_run")).unwrap();
+        writeln!(
+            writer,
+            "{}",
+            json!({ "jsonrpc": "2.0", "id": 4, "method": "ping" })
+        )
+        .unwrap();
+        assert_eq!(replies.recv_timeout(wait).unwrap()["id"], 4);
+        while !dir.path().join("started").exists() {
+            assert!(started.elapsed() < wait, "call 2 never started");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        drop(writer);
+    });
+    assert!(started.elapsed() < std::time::Duration::from_secs(20));
+    assert!(
+        replies.try_recv().is_err(),
+        "no call is answered once stdin closed"
+    );
+
+    // The running call was stopped and recorded; the queued one never ran.
+    let runs = call(&server, "flot_runs", json!({}))["structuredContent"]["runs"].clone();
+    assert_eq!(runs.as_array().unwrap().len(), 1, "{runs}");
+    assert_eq!(runs[0]["verdict"], "failed");
+    let show = call(&server, "flot_show", json!({}))["structuredContent"].clone();
+    assert!(
+        show["limitations"].to_string().contains("asked to stop"),
+        "{show}"
     );
 }
 

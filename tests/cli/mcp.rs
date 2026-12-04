@@ -5,7 +5,7 @@ use std::process::Command;
 
 #[test]
 fn the_mcp_server_handshakes_and_runs_the_flow_over_stdio() {
-    use std::io::Write;
+    use std::io::{BufRead, Write};
 
     let project = Project::new(PROVEN);
     project.write("seed.txt", "one");
@@ -31,15 +31,21 @@ fn the_mcp_server_handshakes_and_runs_the_flow_over_stdio() {
             writeln!(stdin, "{request}").unwrap();
         }
     }
-    drop(child.stdin.take());
-    let output = child.wait_with_output().expect("mcp server exits");
-    assert!(output.status.success());
-
-    let replies: Vec<serde_json::Value> = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .map(|line| serde_json::from_str(line).expect("each line is JSON-RPC"))
+    // Closing stdin ends the session and drops a call not yet answered, so
+    // the replies are read first.
+    let mut stdout = std::io::BufReader::new(child.stdout.take().expect("piped stdout"));
+    let replies: Vec<serde_json::Value> = (0..3)
+        .map(|_| {
+            let mut line = String::new();
+            stdout.read_line(&mut line).unwrap();
+            serde_json::from_str(&line).expect("each line is JSON-RPC")
+        })
         .collect();
-    assert_eq!(replies.len(), 3, "the notification must not be answered");
+    drop(child.stdin.take());
+    let mut rest = String::new();
+    std::io::Read::read_to_string(&mut stdout, &mut rest).unwrap();
+    assert_eq!(rest, "", "the notification must not be answered");
+    assert!(child.wait().expect("mcp server exits").success());
     assert_eq!(replies[0]["result"]["serverInfo"]["name"], "flot");
     assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 13);
     assert_eq!(

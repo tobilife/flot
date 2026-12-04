@@ -43,7 +43,9 @@ impl Server {
     /// Tool calls run one at a time on a worker, so the reader stays free to
     /// answer `ping` and to act on `notifications/cancelled` while a long run
     /// is in progress. A cancelled call stops its steps, records the run, and
-    /// gets no reply, as MCP asks.
+    /// gets no reply, as MCP asks. Closing stdin ends the session: the
+    /// running call is cancelled, the queued ones are dropped, and `serve`
+    /// returns once the worker has stopped.
     pub fn serve(&self, mut input: impl BufRead, output: impl Write + Send) -> Result<()> {
         let output = Mutex::new(output);
         let calls = Calls::default();
@@ -83,8 +85,17 @@ impl Server {
         let mut line = Vec::new();
         loop {
             line.clear();
-            if input.read_until(b'\n', &mut line)? == 0 {
-                return Ok(());
+            // The client is gone: no reply would be read.
+            match input.read_until(b'\n', &mut line) {
+                Ok(0) => {
+                    calls.close();
+                    return Ok(());
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    calls.close();
+                    return Err(error.into());
+                }
             }
             let reply = match parse(&line) {
                 Err(reply) => Some(reply),

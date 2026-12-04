@@ -1,5 +1,6 @@
 //! The tool calls the worker has been given, so that a cancellation reaches
-//! the call it names, whether that call waits or runs.
+//! the call it names, whether that call waits or runs, and stdin closing
+//! reaches every one.
 
 use std::sync::Mutex;
 
@@ -59,6 +60,20 @@ impl Calls {
         } else if state.queued.contains(id) {
             state.withdrawn.push(id.clone());
         }
+    }
+
+    /// The client is gone: stop the running call and withdraw every queued
+    /// one, as if each were cancelled, so none runs or is answered.
+    pub(super) fn close(&self) {
+        let mut state = self.lock();
+        let state = &mut *state;
+        if let Some((id, stop)) = &state.running {
+            stop.stop();
+            if !state.withdrawn.contains(id) {
+                state.withdrawn.push(id.clone());
+            }
+        }
+        state.withdrawn.append(&mut state.queued);
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, CallState> {

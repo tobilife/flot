@@ -192,3 +192,9 @@ type, a missing required key, an unknown key or an unknown tool is a JSON-RPC
 call's steps and records the run, with no reply to the cancelled request. A
 cancelled `flot_gate` stops cargo-mutants and the tests it runs, and the gate
 ends there, with no reply.
+
+Closing stdin ends the session, as the MCP stdio transport has it: the call
+in progress is cancelled as above, its run recorded, every call still queued
+is dropped without running, and the server exits once the run is recorded.
+A reply due before stdin closed is still written; a call not answered by then
+never is, so a client reads its replies before it closes stdin.

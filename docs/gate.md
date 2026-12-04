@@ -86,7 +86,7 @@ but refuses one that changed since it was written.
 | `PASS` | 0 | the tests caught every mutant of the change, and no changed file is one no mutant can prove |
 | `FAIL` | 1 | a mutant survived the tests, or its tests timed out or ran out of memory and the policy does not allow it |
 | `UNPROVEN` | 2 | nothing shows the tests catch the change: no code changed, the change only moves code or changes comments, layout or tests, it only deletes code, none of its mutants built, the tests caught none, or a changed file is one no mutant can prove |
-| `ERROR` | 3 | the gate could not judge: the work tree holds what HEAD does not, the base names no commit or, unnamed, none is found, the work tree has no `Cargo.toml` at its top, cargo-mutants is missing or failed, the tests fail unmutated, the run passed its budget, or a path the gate keeps outside the work tree is inside it |
+| `ERROR` | 3 | the gate could not judge: the work tree holds what HEAD does not, the base names no commit or, unnamed, none is found, git or cargo is not on `PATH`, the work tree has no `Cargo.toml` at its top, cargo-mutants is missing or failed, the tests fail unmutated, the run passed its budget, or a path the gate keeps outside the work tree is inside it |
 
 `FAIL` comes before `UNPROVEN`: a mutant that survived is something to fix
 whatever else the change holds. A timeout is not a catch: the tests did not

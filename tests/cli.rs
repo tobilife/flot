@@ -54,6 +54,8 @@ mod parallel;
 mod plan;
 #[path = "cli/processes.rs"]
 mod processes;
+#[path = "cli/programs.rs"]
+mod programs;
 #[path = "cli/progress.rs"]
 mod progress;
 #[path = "cli/proofs.rs"]

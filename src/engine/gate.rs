@@ -110,6 +110,11 @@ fn printed(root: &Path, args: &[String], timeout: Duration, stop: &StopSignal) -
     if ran.interrupted {
         bail!("the gate was stopped");
     }
+    // `sh` exits 127 when no command has the name it runs.
+    if ran.exit_code == Some(127) {
+        let said = "cargo was not found on PATH; install Rust with rustup, or put cargo on PATH";
+        return Err(crate::core::fault::environment(said));
+    }
     if !ran.succeeded() {
         bail!(
             "`cargo mutants {}` {}: {}",
@@ -127,9 +132,13 @@ fn printed(root: &Path, args: &[String], timeout: Duration, stop: &StopSignal) -
 
 /// cargo-mutants' name and version, as `cargo-mutants 27.1.0`.
 pub fn engine(root: &Path, stop: &StopSignal) -> Result<String> {
-    let printed = printed(root, &["--version".into()], Duration::from_secs(60), stop).context(
-        "cannot run cargo-mutants; install it with `cargo install --locked cargo-mutants`",
-    )?;
+    let printed = match printed(root, &["--version".into()], Duration::from_secs(60), stop) {
+        // No cargo, none to install cargo-mutants with.
+        Err(error) if error.is::<crate::core::fault::Fault>() => return Err(error),
+        printed => printed.context(
+            "cannot run cargo-mutants; install it with `cargo install --locked cargo-mutants`",
+        )?,
+    };
     Ok(String::from_utf8_lossy(&printed).trim().to_string())
 }
 

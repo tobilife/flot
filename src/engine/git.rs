@@ -36,14 +36,15 @@ pub struct Git<'a> {
 impl<'a> Git<'a> {
     pub fn open(root: &'a Path) -> Result<Self> {
         let git = Git { root };
-        git.run(&["rev-parse", "--git-dir"], None)
-            .map_err(|error| {
-                fault::environment(format!(
-                    "{} is not in a git repository: {error:#}",
-                    root.display()
-                ))
-            })?;
-        Ok(git)
+        match git.run(&["rev-parse", "--git-dir"], None) {
+            Ok(_) => Ok(git),
+            // git did not run, which says nothing of the directory.
+            Err(error) if error.is::<fault::Fault>() => Err(error),
+            Err(error) => Err(fault::environment(format!(
+                "{} is not in a git repository: {error:#}",
+                root.display()
+            ))),
+        }
     }
 
     /// Run git here and return its trimmed stdout, or its stderr as the error.
@@ -87,11 +88,7 @@ impl<'a> Git<'a> {
         if network {
             command.env("GIT_TERMINAL_PROMPT", "0");
         }
-        let mut child = command.spawn().map_err(|error| {
-            fault::environment(format!(
-                "cannot run git: {error}; install git to share runs"
-            ))
-        })?;
+        let mut child = command.spawn().map_err(unstarted)?;
         if let Some(input) = input {
             child
                 .stdin
@@ -263,6 +260,16 @@ impl<'a> Git<'a> {
             .env("GIT_LITERAL_PATHSPECS", "1");
         self.finish(command, args, input, false)
     }
+}
+
+/// Why git did not start: most often, it is not installed.
+fn unstarted(error: std::io::Error) -> anyhow::Error {
+    fault::environment(match error.kind() {
+        std::io::ErrorKind::NotFound => {
+            "git was not found on PATH; install git, or put it on PATH".to_string()
+        }
+        _ => format!("cannot run git: {error}"),
+    })
 }
 
 #[cfg(test)]

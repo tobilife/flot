@@ -31,6 +31,13 @@ mod edges;
 #[cfg(unix)]
 mod schemata;
 
+/// The tests unmutated: code that does not build, a test that fails or
+/// does not end, in the policy's time for them or in the budget.
+mod unmutated;
+
+/// Each step a gate tells as it comes to it.
+mod progress;
+
 /// A gate stopped while it runs ends then, with an error and no receipt.
 /// Each run of the tests takes 3 s, so the gate is still running when it
 /// is stopped, and one that does not stop still ends, failing this test
@@ -60,6 +67,7 @@ fn a_gate_stopped_ends_with_an_error_and_writes_no_receipt() {
             key: None,
             cache: Some(&fixture.outside("cache")),
             stop: &stop,
+            progress: None,
         })
     });
     let error = format!("{:#}", gated.err().expect("a gate stopped judges nothing"));
@@ -182,6 +190,7 @@ impl Fixture {
             key,
             cache: Some(&self.outside.path().join("cache")),
             stop: &Default::default(),
+            progress: None,
         })
     }
 }

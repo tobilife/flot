@@ -25,6 +25,8 @@ pub(super) struct Testing<'a> {
     /// When the gate's budget runs out.
     pub(super) deadline: Instant,
     pub(super) stop: &'a StopSignal,
+    /// Told each step, and each mutant tested.
+    pub(super) tell: &'a run::Told<'a>,
 }
 
 /// What testing each mutant came to, and how many the schemata caught.
@@ -39,6 +41,7 @@ pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
                 memory: testing.memory,
                 deadline: testing.deadline,
                 stop: testing.stop,
+                tell: testing.tell,
             };
             let mutants: Vec<_> = testing.listed.iter().map(|l| l.mutant.clone()).collect();
             let mut notes = Vec::new();
@@ -48,8 +51,18 @@ pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
                 notes.push(format!("failed: {error:#}"));
             }
             let log = testing.out.join("schemata.log");
-            let _ = std::fs::write(log, notes.join("\n") + "\n");
-            caught.unwrap_or_default()
+            let _ = std::fs::write(&log, notes.join("\n") + "\n");
+            if testing.stop.is_set() {
+                bail!("the gate was stopped");
+            }
+            match caught {
+                // The gate cannot go on, which cargo-mutants would only
+                // find again.
+                Err(error) if error.is::<run::OutOfTime>() => {
+                    bail!("{error}; what each step took is in {}", log.display())
+                }
+                caught => caught.unwrap_or_default(),
+            }
         }
         _ => Default::default(),
     };
@@ -58,9 +71,8 @@ pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
     }
     if left().is_zero() {
         bail!(
-            "the gate ran past its budget of {} s, the policy's `budget_secs`; what each step took is in {}",
+            "the gate ran past its budget of {} s, the policy's `budget_secs`, before cargo-mutants tested the mutants",
             testing.policy.budget_secs,
-            testing.out.join("schemata.log").display()
         );
     }
     let mut outcomes: Vec<Outcome> = caught
@@ -93,7 +105,12 @@ pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
             timeout: left(),
             only,
             stop: testing.stop,
+            tell: testing.tell,
         };
+        (testing.tell)(&run::Step::CargoMutants {
+            done: 0,
+            of: rest.len(),
+        });
         // cargo-mutants' `--re` does not leave out every kind of mutant:
         // one it tests again stays as the schemata found it.
         let again: Vec<Outcome> = run::test(testing.root, &tested)?

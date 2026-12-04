@@ -70,6 +70,26 @@ REFUSED  /tmp/gatestate/flot/gate/15f5ad4fa8ff/975a152660c2-1796297706915/receip
 With `--key` the receipt is signed, and `flot gate verify --trust KEY`
 refuses one not signed by that key.
 
+While it runs, it tells each step on stderr, so a gate that runs long is
+told from one that hangs: what it judges and where it writes, the mutants
+of the change, the schemata built and the tests run unmutated on them, and
+how many mutants the schemata and then cargo-mutants have tested, at most
+every 5 s. Once nothing was told for a minute, it tells the step it is at
+again, with how long the gate has run. Its stdout and exit code are the
+same. On a change that adds `clamp`, whose tests take 2 s, with the
+schemata built by a run before:
+
+```text
+gate  HEAD 9004fcf85ee3 since main at d4652f1546c9, budget 3600 s, output /tmp/gatestate/flot/gate/1026c2a03d8d/9004fcf85ee3-1796354176967
+diff  9 mutants in 1 file
+building  9 mutants as schemata
+baseline  the tests run unmutated on the schemata
+mutants  1/9 on the schemata, 1 caught
+mutants  9/9 on the schemata, 6 caught
+cargo-mutants  3 mutants, the tests unmutated first
+cargo-mutants  3/3
+```
+
 `--json` prints the receipt itself (or `{"verdict": "ERROR", "error": …}`).
 `flot gate report RECEIPT --markdown` prints it as a pull request comment,
 led by `<!-- flot-gate -->` so a later run can find and update it, and
@@ -86,7 +106,7 @@ but refuses one that changed since it was written.
 | `PASS` | 0 | the tests caught every mutant of the change, and no changed file is one no mutant can prove |
 | `FAIL` | 1 | a mutant survived the tests, or its tests timed out or ran out of memory and the policy does not allow it |
 | `UNPROVEN` | 2 | nothing shows the tests catch the change: no code changed, no changed file is code the policy judges (Rust outside `rust.code`, or code it excludes, each named in the reason), the change only moves code or changes comments, layout or tests, it only deletes code, none of its mutants built, the tests caught none, or a changed file is one no mutant can prove |
-| `ERROR` | 3 | the gate could not judge: the work tree holds what HEAD does not, the base names no commit or, unnamed, none is found, a shallow clone lacks the base or where HEAD left it, git or cargo is not on `PATH`, the work tree has no `Cargo.toml` at its top, cargo-mutants is missing or failed, the tests fail unmutated, the run passed its budget, or a path the gate keeps outside the work tree is inside it |
+| `ERROR` | 3 | the gate could not judge: the work tree holds what HEAD does not, the base names no commit or, unnamed, none is found, a shallow clone lacks the base or where HEAD left it, git or cargo is not on `PATH`, the work tree has no `Cargo.toml` at its top, cargo-mutants is missing or failed, the code does not build unmutated, the tests fail unmutated or run past `rust.timeout_secs` there, the run passed its budget, or a path the gate keeps outside the work tree is inside it |
 
 `FAIL` comes before `UNPROVEN`: a mutant that survived is something to fix
 whatever else the change holds. A timeout is not a catch: the tests did not
@@ -173,7 +193,7 @@ test_args = ["--", "--test-threads=4"]
 | `rust.all_features` | `true` | build with every feature |
 | `rust.features` | `[]` | the features to build with, with `all_features = false` |
 | `rust.cap_lints` | `true` | let a mutant that only warns build, as `--cap-lints=true` |
-| `rust.timeout_secs` | five times the unmutated tests, at least 20 | the seconds each mutant's tests may take |
+| `rust.timeout_secs` | five times the unmutated tests, at least 20 | the seconds each mutant's tests may take, and the tests unmutated: past it they are an `ERROR`, since every mutant no test catches would time out |
 | `rust.build_timeout_secs` | none | the seconds each mutant may take to build |
 | `rust.test_args` | `[]` | passed on to `cargo test` after `--`, as `["--", "--test-threads=4"]` |
 | `rust.schemata` | `true` | find the mutants a test catches first on [schemata](#schemata), leaving the rest to cargo-mutants |
@@ -219,7 +239,12 @@ Without it, a new one under the state directory,
 after it when two gates start in the same millisecond, refused like a
 named one if it is inside the work tree. It
 holds `receipt.json`, the diff the mutants were made of (`changes.diff`),
-cargo-mutants' output (`mutants.out/`) and its log. The receipt:
+cargo-mutants' output (`mutants.out/`) and its log (`cargo-mutants.log`),
+and what each step of the schemata took (`schemata.log`). An `ERROR` from
+the tests unmutated or the budget names the log that says more:
+`schemata.log`, `cargo-mutants.log`, or, when the code does not build or a
+test fails or runs past its time unmutated, cargo-mutants' log of the tests
+unmutated, `mutants.out/log/baseline.log`. The receipt:
 
 ```json
 {
@@ -328,7 +353,10 @@ again); and every mutant, when `rust.test_args` passes cargo anything before
 `--`, or the tests fail unmutated on the schemata. What each step took, and
 a failure of the schemata, which is not an `ERROR`, are written to
 `schemata.log` in the output. The receipt's
-`engines` holds `flot schemata` when they caught any.
+`engines` holds `flot schemata` when they caught any. The tests unmutated
+run there in `rust.timeout_secs`, when the policy sets it, and the budget
+otherwise: past it the gate is an `ERROR` at once, before any mutant runs,
+naming the tests that had not ended when libtest names them.
 
 The copy they are built in and its build directory are kept between runs,
 under `$XDG_CACHE_HOME/flot/gate/<work tree's digest, 12>` (`~/.cache`;
@@ -375,7 +403,9 @@ passes only if a test fails on every change.
 
 The mutants are cargo-mutants': it lists them, and builds and tests each
 the schemata did not show caught, in a copy of the tree, recording each
-outcome; the gate reads its `outcomes.json`. What flot adds is around it: the policy is
+outcome; the gate reads its `outcomes.json`. The copy is in a directory of
+the gate's own under the system's directory for temporary files, which the
+gate removes once cargo-mutants ends, stopped at the budget too. What flot adds is around it: the policy is
 the orchestrator's, not the repository's, with cargo-mutants' own config
 and variables kept out; a verdict of four, where no mutant, none that built,
 a changed build file and a deletion are `UNPROVEN` instead of a pass with

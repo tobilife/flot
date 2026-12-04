@@ -17,7 +17,7 @@ use crate::core::gate::Policy;
 use crate::core::mutants::CargoMutant;
 use crate::engine::exec::{self, Limits, StopSignal};
 
-use super::{quoted, ITS_VARIABLES, PRINTED};
+use super::{past_budget, quoted, Step, Told, ITS_VARIABLES, PRINTED};
 
 mod trace;
 mod work;
@@ -76,6 +76,8 @@ pub struct Fast<'a> {
     /// When the gate's budget runs out: nothing runs past it.
     pub deadline: Instant,
     pub stop: &'a StopSignal,
+    /// Told each step, and each mutant tested.
+    pub tell: &'a Told<'a>,
 }
 
 impl Fast<'_> {
@@ -96,7 +98,9 @@ struct Binary {
 /// The indexes of `mutants`, as cargo-mutants listed them in the work tree
 /// at `root`, that a test caught, and what each step took, for `notes`.
 /// Only on Unix, and only when the policy passes nothing to cargo itself,
-/// which the tests run here would not see.
+/// which the tests run here would not see. An [`super::OutOfTime`] when
+/// the budget runs out, or the tests run past the policy's time unmutated:
+/// the gate cannot go on.
 pub fn caught(
     root: &Path,
     fast: &Fast,
@@ -128,12 +132,21 @@ pub fn caught(
     std::fs::create_dir_all(fast.cache)
         .with_context(|| format!("cannot create {}", fast.cache.display()))?;
     let lock = File::create(fast.cache.join("lock"))?;
-    locked(&lock, fast)?;
+    in_time(
+        fast,
+        "another gate of this work tree held its cache",
+        || locked(&lock, fast),
+    )?;
     note("the cache is this gate's".into());
     let copy = fast.cache.join("work");
     work::copy(root, &copy)?;
     note("copied".into());
-    let built = work::build(root, &copy, fast, &files)?;
+    (fast.tell)(&Step::Building {
+        mutants: mutants.len() - left.len(),
+    });
+    let built = in_time(fast, "the schemata were built", || {
+        work::build(root, &copy, fast, &files)
+    })?;
     // The tests read the code as it is, not as built.
     work::copy(root, &copy)?;
     note(format!(
@@ -148,9 +161,11 @@ pub fn caught(
         .flat_map(|f: &Function| f.arms.iter().map(|arm| (arm.mutant, f.id)))
         .filter(|(mutant, _)| !built.left.contains(mutant))
         .collect();
+    (fast.tell)(&Step::Unmutated);
     let reached = trace::baseline(fast, &built.binaries)?;
     note("ran the tests unmutated".into());
     let (caught, each) = trace::run_mutants(fast, &built.binaries, &reached, mutants, &functions);
+    in_time(fast, "the schemata tested the mutants", || Ok(()))?;
     note(format!(
         "ran {} mutants, {} caught",
         functions.len(),
@@ -158,6 +173,16 @@ pub fn caught(
     ));
     notes.extend(each);
     Ok(caught)
+}
+
+/// What `step` came to, or, when the budget ran out, that it ran out
+/// `while` it ran.
+fn in_time<T>(fast: &Fast, while_: &str, step: impl FnOnce() -> Result<T>) -> Result<T> {
+    let done = step();
+    if fast.left().is_zero() && !fast.stop.is_set() {
+        return Err(past_budget(fast.policy, while_).into());
+    }
+    done
 }
 
 /// What a command run in `dir` with `env` came to, in the time `fast`

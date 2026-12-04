@@ -165,6 +165,7 @@ fn the_gate_keeps_what_it_reads_and_writes_outside_the_work() {
             key: None,
             cache: None,
             stop: &Default::default(),
+            progress: None,
         };
         format!("{:#}", super::gate(&request).err().unwrap())
     };
@@ -193,6 +194,7 @@ fn the_gate_keeps_what_it_reads_and_writes_outside_the_work() {
         key: Some(&key),
         cache: None,
         stop: &Default::default(),
+        progress: None,
     };
     let said = format!("{:#}", super::gate(&request).err().unwrap());
     assert!(said.starts_with("the signing key "), "{said}");
@@ -213,6 +215,7 @@ fn the_gate_runs_from_the_top_of_the_work_and_sees_through_links_into_it() {
             key: None,
             cache: None,
             stop: &Default::default(),
+            progress: None,
         };
         format!("{:#}", super::gate(&request).err().unwrap())
     };

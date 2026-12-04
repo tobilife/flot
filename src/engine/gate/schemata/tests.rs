@@ -88,6 +88,7 @@ fn the_schemata_are_not_used_when_the_policy_passes_cargo_arguments_or_no_mutant
             memory: 1 << 30,
             deadline: std::time::Instant::now() + std::time::Duration::from_secs(5),
             stop: &Default::default(),
+            tell: &|_| {},
         };
         let mut notes = Vec::new();
         // Not a git work tree: used, it fails.
@@ -133,6 +134,7 @@ fn the_cache_another_gate_holds_is_waited_for_until_the_budget_or_a_stop() {
             memory: 1 << 30,
             deadline: std::time::Instant::now() + std::time::Duration::from_millis(millis),
             stop: &stop,
+            tell: &|_| {},
         };
         locked(&open(), &fast).map_err(|error| error.to_string())
     };

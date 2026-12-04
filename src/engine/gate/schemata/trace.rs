@@ -11,7 +11,8 @@ use anyhow::{bail, Result};
 use crate::core::mutants::CargoMutant;
 use crate::engine::exec::{self, Stream};
 
-use super::{command, run, test_args, watched, Binary, Fast, MUTANT, TRACE};
+use super::super::{named, past_budget, OutOfTime, Step};
+use super::{command, test_args, watched, Binary, Fast, MUTANT, TRACE};
 
 /// The tests of a binary that reached a function: some by name, or any, when
 /// a thread or process no test is named for reached it.
@@ -41,7 +42,9 @@ fn env(binary: &Binary) -> BTreeMap<String, String> {
 }
 
 /// Run each binary unmutated, as the policy runs the tests, noting which
-/// test reached which function: refused when one fails.
+/// test reached which function: refused when one fails, and an
+/// [`OutOfTime`] when they run past the policy's time for a mutant's tests,
+/// or the budget.
 pub(super) fn baseline(fast: &Fast, binaries: &[Binary]) -> Result<Reached> {
     let traces = fast.cache.join("trace");
     if traces.exists() {
@@ -52,14 +55,25 @@ pub(super) fn baseline(fast: &Fast, binaries: &[Binary]) -> Result<Reached> {
         took: Vec::new(),
         tests: Vec::new(),
     };
+    // Past the policy's time, every mutant no test catches would time out.
+    let bound = fast
+        .policy
+        .rust
+        .timeout_secs
+        .map(|secs| Instant::now() + Duration::from_secs(secs))
+        .filter(|bound| *bound < fast.deadline);
+    let until = bound.unwrap_or(fast.deadline);
+    let left = || until.saturating_duration_since(Instant::now());
     for (index, binary) in binaries.iter().enumerate() {
         let mut listing = vec!["--list".to_string(), "--format".into(), "terse".into()];
         listing.extend(test_args(fast.policy));
-        let listed = run(
-            fast,
-            &command(&binary.path, &listing),
+        let script = command(&binary.path, &listing);
+        let listed = watched(
+            &script,
             &binary.dir,
             &env(binary),
+            (left(), None),
+            fast.stop,
             None,
         )?;
         let listed_tests: BTreeSet<String> = String::from_utf8_lossy(&listed.stdout)
@@ -71,7 +85,26 @@ pub(super) fn baseline(fast: &Fast, binaries: &[Binary]) -> Result<Reached> {
         let mut env = env(binary);
         env.insert(TRACE.into(), dir.to_string_lossy().into());
         let script = command(&binary.path, &test_args(fast.policy));
-        let ran = run(fast, &script, &binary.dir, &env, Some(fast.memory))?;
+        let limits = (left(), Some(fast.memory));
+        let ran = watched(&script, &binary.dir, &env, limits, fast.stop, None)?;
+        if (listed.timed_out || ran.timed_out) && !fast.stop.is_set() {
+            let printed = String::from_utf8_lossy(&ran.stdout);
+            let named = named::unfinished(&listed_tests, &printed);
+            let which = match named.is_empty() {
+                true => format!("the tests of {}", file_name(&binary.path)),
+                false => named::said(&named),
+            };
+            return Err(match (bound, fast.policy.rust.timeout_secs) {
+                (Some(_), Some(secs)) => OutOfTime(format!(
+                    "the tests ran past the policy's `rust.timeout_secs` of {secs} s unmutated, on the schemata, so no mutant was tested ({which} had not ended); raise it, or fix the test that does not end"
+                )),
+                _ => past_budget(
+                    fast.policy,
+                    &format!("the tests ran unmutated on the schemata ({which} had not ended); the policy's `rust.timeout_secs` bounds them"),
+                ),
+            }
+            .into());
+        }
         if !listed.succeeded() || !ran.succeeded() {
             bail!(
                 "the tests of {} do not pass unmutated",
@@ -99,6 +132,14 @@ pub(super) fn baseline(fast: &Fast, binaries: &[Binary]) -> Result<Reached> {
         }
     }
     Ok(reached)
+}
+
+/// The name of the file at `path`.
+fn file_name(path: &std::path::Path) -> String {
+    path.file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Whether a run shows a test failed: it exited other than 0, not by a
@@ -226,7 +267,13 @@ pub(super) fn run_mutants(
                         started.elapsed().as_secs_f64(),
                         if caught { "caught" } else { "not caught" }
                     );
-                    done.lock().unwrap().push((mutant, caught, note));
+                    let mut done = done.lock().unwrap();
+                    done.push((mutant, caught, note));
+                    (fast.tell)(&Step::Schemata {
+                        done: done.len(),
+                        of: work.len(),
+                        caught: done.iter().filter(|d| d.1).count(),
+                    });
                 }
             });
         }

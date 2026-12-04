@@ -1,0 +1,109 @@
+//! What the gate tells as it goes: each part of its work as it starts, and
+//! how many mutants each engine has tested, for an adapter to show. None of
+//! it reaches the receipt.
+
+use std::fmt;
+use std::path::PathBuf;
+
+/// A part of the gate's work as it starts, or how far one has come.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Step {
+    /// The gate judges `head` since `rev`, which it left at `merge_base`,
+    /// in at most `budget_secs`, writing to `out`.
+    Started {
+        head: String,
+        rev: String,
+        merge_base: String,
+        budget_secs: u64,
+        out: PathBuf,
+    },
+    /// The change holds `mutants` mutants, in `files` files it judges.
+    Listed { mutants: usize, files: usize },
+    /// The schemata of `mutants` mutants are built.
+    Building { mutants: usize },
+    /// The tests run unmutated on the schemata.
+    Unmutated,
+    /// The schemata have tested `done` of `of` mutants, and caught `caught`.
+    Schemata {
+        done: usize,
+        of: usize,
+        caught: usize,
+    },
+    /// cargo-mutants has tested `done` of `of` mutants; before any, it runs
+    /// the tests unmutated.
+    CargoMutants { done: usize, of: usize },
+    /// `step` still runs, `secs` into the gate.
+    Still { step: Box<Step>, secs: u64 },
+}
+
+/// Told each step as the gate comes to it, from any of its threads.
+pub type Told<'a> = dyn Fn(&Step) + Sync + 'a;
+
+impl Step {
+    /// The word a line of it leads with.
+    fn tag(&self) -> &'static str {
+        match self {
+            Step::Started { .. } => "gate",
+            Step::Listed { .. } => "diff",
+            Step::Building { .. } => "building",
+            Step::Unmutated => "baseline",
+            Step::Schemata { .. } => "mutants",
+            Step::CargoMutants { .. } => "cargo-mutants",
+            Step::Still { step, .. } => step.tag(),
+        }
+    }
+}
+
+/// `count` of `noun`, as many as there are.
+fn counted(count: usize, noun: &str) -> String {
+    match count {
+        1 => format!("1 {noun}"),
+        _ => format!("{count} {noun}s"),
+    }
+}
+
+/// The first 12 of a commit's name.
+fn short(commit: &str) -> &str {
+    &commit[..commit.len().min(12)]
+}
+
+impl fmt::Display for Step {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Step::Still { step, secs } = self {
+            return write!(f, "{step}, {secs} s in");
+        }
+        write!(f, "{}  ", self.tag())?;
+        match self {
+            Step::Started {
+                head,
+                rev,
+                merge_base,
+                budget_secs,
+                out,
+            } => write!(
+                f,
+                "HEAD {} since {rev} at {}, budget {budget_secs} s, output {}",
+                short(head),
+                short(merge_base),
+                out.display()
+            ),
+            Step::Listed { mutants: 0, .. } => write!(f, "no mutant in the change"),
+            Step::Listed { mutants, files } => write!(
+                f,
+                "{} in {}",
+                counted(*mutants, "mutant"),
+                counted(*files, "file")
+            ),
+            Step::Building { mutants } => write!(f, "{} as schemata", counted(*mutants, "mutant")),
+            Step::Unmutated => write!(f, "the tests run unmutated on the schemata"),
+            Step::Schemata { done, of, caught } => {
+                write!(f, "{done}/{of} on the schemata, {caught} caught")
+            }
+            Step::CargoMutants { done: 0, of } => {
+                write!(f, "{}, the tests unmutated first", counted(*of, "mutant"))
+            }
+            Step::CargoMutants { done, of } => write!(f, "{done}/{of}"),
+            Step::Still { .. } => Ok(()),
+        }
+    }
+}

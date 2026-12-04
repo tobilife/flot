@@ -106,6 +106,7 @@ fn an_error_once_the_gate_took_its_output_directory_names_it() {
             key: None,
             cache: Some(&fixture.outside("cache")),
             stop: &Default::default(),
+            progress: None,
         })
         .err()
         .expect("cargo-mutants cannot list the files of a crate cargo cannot read")

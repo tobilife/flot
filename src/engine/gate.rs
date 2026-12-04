@@ -194,10 +194,35 @@ pub fn listed(
         .context("cargo-mutants listed its mutants in a form flot does not read")
 }
 
+/// Why the gate cannot go on: its budget ran out, or the tests ran past
+/// the policy's time for them unmutated, so no mutant can be told apart.
+#[derive(Debug)]
+pub struct OutOfTime(pub String);
+
+impl std::fmt::Display for OutOfTime {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for OutOfTime {}
+
+/// That the gate ran past the budget `policy` gives it, `while` it did what
+/// it names.
+fn past_budget(policy: &Policy, while_: &str) -> OutOfTime {
+    OutOfTime(format!(
+        "the gate ran past its budget of {} s, the policy's `budget_secs`, while {while_}",
+        policy.budget_secs
+    ))
+}
+
+mod named;
 mod schemata;
+mod step;
 mod tested;
 
 pub use schemata::{caught, Fast};
+pub use step::{Step, Told};
 pub use tested::{test, Run};
 
 #[cfg(test)]

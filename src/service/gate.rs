@@ -20,9 +20,12 @@ use super::keys;
 mod out;
 mod receipt;
 mod tested;
+mod told;
 mod verify;
 
+pub use crate::engine::gate::{Step, Told};
 use out::outside;
+use told::Teller;
 pub use verify::{verify, Checked};
 
 /// What to judge, by what, and where to write it.
@@ -45,6 +48,10 @@ pub struct Request<'a> {
     pub cache: Option<&'a Path>,
     /// Stops the commands the gate runs, and so the gate, with an error.
     pub stop: &'a StopSignal,
+    /// Told each step of the gate as it comes to it, how many mutants are
+    /// tested every few seconds, and, once it is quiet for a minute, the
+    /// step it is at.
+    pub progress: Option<&'a Told<'a>>,
 }
 
 /// The receipt the gate wrote, and where.
@@ -136,7 +143,9 @@ pub fn gate(request: &Request) -> Result<Gated> {
         change,
         out: &out,
     };
-    judged(request, taken, claimed).map_err(|error| {
+    let teller = Teller::new(request.progress, started);
+    let judged = teller.beating(|| judged(request, taken, claimed, &teller));
+    judged.map_err(|error| {
         anyhow::Error::new(Failed {
             out: out.clone(),
             error,
@@ -156,8 +165,13 @@ struct Taken<'a> {
 }
 
 /// Judge the change into the output directory `taken` names, whose
-/// `changes.diff` is `claimed`.
-fn judged(request: &Request, taken: Taken, mut claimed: std::fs::File) -> Result<Gated> {
+/// `changes.diff` is `claimed`, telling `teller` each step.
+fn judged(
+    request: &Request,
+    taken: Taken,
+    mut claimed: std::fs::File,
+    teller: &Teller,
+) -> Result<Gated> {
     let Taken {
         started,
         policy,
@@ -167,6 +181,13 @@ fn judged(request: &Request, taken: Taken, mut claimed: std::fs::File) -> Result
         out,
     } = taken;
     let root = request.root;
+    teller.tell(&Step::Started {
+        head: change.head.clone(),
+        rev: change.rev.clone(),
+        merge_base: change.merge_base.clone(),
+        budget_secs: policy.budget_secs,
+        out: out.to_path_buf(),
+    });
     let budget = Duration::from_secs(policy.budget_secs);
     let left = || budget.saturating_sub(started.elapsed());
     let stop = request.stop;
@@ -196,6 +217,10 @@ fn judged(request: &Request, taken: Taken, mut claimed: std::fs::File) -> Result
     } else {
         run::listed(root, &policy, &changes_path, left(), stop)?
     };
+    teller.tell(&Step::Listed {
+        mutants: listed.len(),
+        files: scope.judged.len(),
+    });
     let memory = policy
         .memory_mb
         .map_or(capacity::MEMORY, |mib| mib.saturating_mul(1 << 20));
@@ -223,6 +248,7 @@ fn judged(request: &Request, taken: Taken, mut claimed: std::fs::File) -> Result
         cache,
         deadline: started + budget,
         stop,
+        tell: &|step| teller.tell(step),
     })?;
     receipt::written(receipt::Judged {
         root,

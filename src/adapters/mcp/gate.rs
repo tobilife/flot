@@ -72,6 +72,8 @@ impl Server {
             key: None,
             cache: None,
             stop,
+            // MCP has no progress here: a tool call answers once.
+            progress: None,
         })?;
         let verdict = gated.envelope.receipt.verdict;
         let mut value = serde_json::to_value(&gated.envelope)?;

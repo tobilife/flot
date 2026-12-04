@@ -66,6 +66,7 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
                 key: args.key.as_deref(),
                 cache: None,
                 stop: &Default::default(),
+                progress: Some(&|step| eprintln!("{}", terminal_safe(&step.to_string()))),
             };
             gate::gate(&request).map(|gated| {
                 if json {

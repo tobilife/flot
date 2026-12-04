@@ -57,10 +57,10 @@ src/lib.rs:3: replace is_adult -> bool with true
     +    true /* ~ changed by cargo-mutants ~ */
   no test catches this mutation
 
-output  /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369061612
-receipt  /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369061612/receipt.json  (unsigned)
+output  /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369107680
+receipt  /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369107680/receipt.json  (unsigned)
 next  write or tighten a test that fails on each mutation above and passes on the code as committed, and commit it
-      a mutant no test can tell apart from the code is a person's to allow: flot gate allow /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369061612/receipt.json 'src/lib.rs:3: replace is_adult -> bool with true' --reason '…'
+      a mutant no test can tell apart from the code is a person's to allow: flot gate allow /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369107680/receipt.json 'src/lib.rs:3: replace is_adult -> bool with true' --reason '…'
 ```
 
 종료 코드는 1입니다. 에이전트가 17과 18을 테스트하고 커밋하면, 게이트가 통과하고

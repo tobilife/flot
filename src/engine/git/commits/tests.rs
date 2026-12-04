@@ -122,3 +122,62 @@ fn the_default_base_is_the_first_name_of_a_commit_other_than_head() {
     git(root, &["push", "-q", "origin", "work:master"]);
     assert_eq!(base().unwrap_err(), none.replace("origin/HEAD, ", ""));
 }
+
+#[test]
+fn a_shallow_clone_is_told_to_fetch_more_history_not_that_none_is_shared() {
+    let dir = repo();
+    let root = dir.path();
+    git(root, &["switch", "-qc", "work"]);
+    std::fs::write(root.join("a.txt"), "a, on work\n").unwrap();
+    git(root, &["commit", "-qam", "work"]);
+    git(root, &["switch", "-q", "main"]);
+    std::fs::write(root.join("b.txt"), "b, on main\n").unwrap();
+    git(root, &["commit", "-qam", "main"]);
+    // As actions/checkout clones by default: one commit of one branch.
+    let clones = tempfile::tempdir().unwrap();
+    let from = root.to_str().unwrap();
+    let args = ["clone", "-q", "--no-local", "--depth", "1", "-b", "work"];
+    git(clones.path(), &[&args[..], &[from, "shallow"]].concat());
+    let shallow = clones.path().join("shallow");
+    let here = Git::open(&shallow).unwrap();
+    let said = |error: anyhow::Error| error.to_string();
+    let more = "fetch more history, as with `git fetch --unshallow`, or `fetch-depth: 0` in actions/checkout";
+    // Whether `origin/HEAD` names `origin/work` depends on git's version.
+    let none = said(here.default_base().unwrap_err());
+    assert!(
+        none.ends_with(&format!("origin/main, origin/master, main, master each name no commit here or HEAD's own; this clone is shallow: {more}, or name a base with --base")),
+        "{none}"
+    );
+    assert_eq!(
+        said(here.commit_of("main").unwrap_err()),
+        format!("`main` names no commit here; this clone is shallow: fetch it, or {more}")
+    );
+    // The base fetched, but not where HEAD left it.
+    git(
+        &shallow,
+        &["fetch", "-q", "--depth", "1", "origin", "main:main"],
+    );
+    let (head, main) = (
+        here.commit_of("HEAD").unwrap(),
+        here.commit_of("main").unwrap(),
+    );
+    assert_eq!(
+        said(here.merge_base(&main, &head).unwrap_err()),
+        format!("{main} and {head} share no history this shallow clone holds; {more}")
+    );
+
+    // A whole clone whose commits share none is told so.
+    git(root, &["switch", "-q", "--orphan", "lone"]);
+    git(root, &["commit", "-q", "--allow-empty", "-m", "lone"]);
+    let whole = Git::open(root).unwrap();
+    let lone = whole.commit_of("lone").unwrap();
+    let main = whole.commit_of("main").unwrap();
+    assert_eq!(
+        said(whole.merge_base(&lone, &main).unwrap_err()),
+        format!("{lone} and {main} share no history")
+    );
+    assert_eq!(
+        said(whole.commit_of("nothing").unwrap_err()),
+        "`nothing` names no commit here"
+    );
+}

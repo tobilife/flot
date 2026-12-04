@@ -5,12 +5,33 @@ use anyhow::{bail, Result};
 
 use super::{Git, DIFF};
 
+/// What a clone with too little history to judge a change in can do.
+const FETCH_MORE: &str =
+    "fetch more history, as with `git fetch --unshallow`, or `fetch-depth: 0` in actions/checkout";
+
 impl Git<'_> {
     /// The commit `rev` names.
     pub fn commit_of(&self, rev: &str) -> Result<String> {
+        self.named(rev).ok_or_else(|| match self.shallow() {
+            true => anyhow::anyhow!(
+                "`{rev}` names no commit here; this clone is shallow: fetch it, or {FETCH_MORE}"
+            ),
+            false => anyhow::anyhow!("`{rev}` names no commit here"),
+        })
+    }
+
+    /// The commit `rev` names, if it names one.
+    fn named(&self, rev: &str) -> Option<String> {
         let spec = format!("{rev}^{{commit}}");
         self.run(&["rev-parse", "--verify", "--quiet", &spec], None)
-            .map_err(|_| anyhow::anyhow!("`{rev}` names no commit here"))
+            .ok()
+    }
+
+    /// Whether this is a shallow clone, which lacks the history before
+    /// where it was cut.
+    fn shallow(&self) -> bool {
+        self.run(&["rev-parse", "--is-shallow-repository"], None)
+            .is_ok_and(|said| said == "true")
     }
 
     /// The base a change is judged since when none is named: the first of
@@ -34,15 +55,20 @@ impl Git<'_> {
             if tried.contains(&name) {
                 continue;
             }
-            if self.commit_of(&name).is_ok_and(|commit| commit != head) {
+            if self.named(&name).is_some_and(|commit| commit != head) {
                 return Ok(name);
             }
             tried.push(name);
         }
-        bail!(
-            "no base to judge HEAD's change since: {} each name no commit here or HEAD's own; name one with --base",
-            tried.join(", ")
-        )
+        let tried = tried.join(", ");
+        match self.shallow() {
+            true => bail!(
+                "no base to judge HEAD's change since: {tried} each name no commit here or HEAD's own; this clone is shallow: {FETCH_MORE}, or name a base with --base"
+            ),
+            false => bail!(
+                "no base to judge HEAD's change since: {tried} each name no commit here or HEAD's own; name one with --base"
+            ),
+        }
     }
 
     /// The tree of `commit`.
@@ -56,7 +82,12 @@ impl Git<'_> {
     /// Where `a` and `b` last were the same.
     pub fn merge_base(&self, a: &str, b: &str) -> Result<String> {
         self.run(&["merge-base", a, b], None)
-            .map_err(|_| anyhow::anyhow!("{a} and {b} share no history"))
+            .map_err(|_| match self.shallow() {
+                true => anyhow::anyhow!(
+                    "{a} and {b} share no history this shallow clone holds; {FETCH_MORE}"
+                ),
+                false => anyhow::anyhow!("{a} and {b} share no history"),
+            })
     }
 
     /// The top of the work tree, as git spells it.

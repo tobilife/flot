@@ -52,11 +52,7 @@ impl Workspace {
     /// Create the host signing key, or report the existing one.
     pub fn key_init() -> Result<KeyInfo> {
         let path = keys::default_path()?;
-        let (key, created) = if path.exists() {
-            (keys::load(&path)?, false)
-        } else {
-            (keys::generate(&path)?, true)
-        };
+        let (key, created) = keys::ensure(&path)?;
         Ok(KeyInfo {
             public_key: key.public_key(),
             path,
@@ -123,8 +119,7 @@ impl Workspace {
             }
             other => anyhow::anyhow!("{} is not a usable handover: {other}", path.display()),
         })?;
-        let store = self.store()?;
-        let mut trusted = store.trusted_keys()?;
+        self.store()?.edit_trusted_keys(|trusted| {
         let name = match (trusted.get(&from), trusted.get(&to)) {
             (Some(old), Some(new)) if old != new => bail!(
                 "{} is already trusted as {new}, not as {old}; remove one of them first",
@@ -140,13 +135,13 @@ impl Workspace {
         if revoke {
             trusted.remove(&from);
         }
-        store.save_trusted_keys(&trusted)?;
         Ok(TrustRotation {
             name,
             revoked: !trusted.contains_key(&from),
             from,
             to,
             added,
+        })
         })
     }
 
@@ -158,11 +153,11 @@ impl Workspace {
             bail!("a trusted signer needs a name");
         }
         let key = attest::canonical_key(key).context("cannot trust that key")?;
-        let store = self.store()?;
-        let mut trusted = store.trusted_keys()?;
-        trusted.retain(|_, existing| existing != name);
-        trusted.insert(key.clone(), name.to_string());
-        store.save_trusted_keys(&trusted)?;
+        self.store()?.edit_trusted_keys(|trusted| {
+            trusted.retain(|_, existing| existing != name);
+            trusted.insert(key.clone(), name.to_string());
+            Ok(())
+        })?;
         Ok(TrustEntry {
             name: name.to_string(),
             key,
@@ -171,31 +166,30 @@ impl Workspace {
 
     /// Stop believing a signer, by name or key.
     pub fn trust_remove(&self, name_or_key: &str) -> Result<TrustEntry> {
-        let store = self.store()?;
-        let mut trusted = store.trusted_keys()?;
-        let wanted = attest::canonical_key(name_or_key).ok();
-        let matches: Vec<TrustEntry> = trusted
-            .iter()
-            .filter(|(key, name)| *name == name_or_key || Some(*key) == wanted.as_ref())
-            .map(|(key, name)| TrustEntry {
-                name: name.clone(),
-                key: key.clone(),
-            })
-            .collect();
-        // After a rotation one name can stand for two keys; say which.
-        if matches.len() > 1 {
-            bail!(
-                "`{name_or_key}` names {} trusted keys; remove one by its key",
-                matches.len()
-            );
-        }
-        let found = matches
-            .into_iter()
-            .next()
-            .with_context(|| format!("no trusted signer matches `{name_or_key}`"))?;
-        trusted.remove(&found.key);
-        store.save_trusted_keys(&trusted)?;
-        Ok(found)
+        self.store()?.edit_trusted_keys(|trusted| {
+            let wanted = attest::canonical_key(name_or_key).ok();
+            let matches: Vec<TrustEntry> = trusted
+                .iter()
+                .filter(|(key, name)| *name == name_or_key || Some(*key) == wanted.as_ref())
+                .map(|(key, name)| TrustEntry {
+                    name: name.clone(),
+                    key: key.clone(),
+                })
+                .collect();
+            // After a rotation one name can stand for two keys; say which.
+            if matches.len() > 1 {
+                bail!(
+                    "`{name_or_key}` names {} trusted keys; remove one by its key",
+                    matches.len()
+                );
+            }
+            let found = matches
+                .into_iter()
+                .next()
+                .with_context(|| format!("no trusted signer matches `{name_or_key}`"))?;
+            trusted.remove(&found.key);
+            Ok(found)
+        })
     }
 
     pub fn trust_list(&self) -> Result<Vec<TrustEntry>> {

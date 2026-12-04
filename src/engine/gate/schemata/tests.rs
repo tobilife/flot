@@ -86,7 +86,7 @@ fn the_schemata_are_not_used_when_the_policy_passes_cargo_arguments_or_no_mutant
             cache: &outside.path().join("cache"),
             jobs: 1,
             memory: 1 << 30,
-            timeout: std::time::Duration::from_secs(5),
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(5),
             stop: &Default::default(),
         };
         let mut notes = Vec::new();

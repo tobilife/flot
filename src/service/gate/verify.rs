@@ -8,7 +8,8 @@ use serde::Serialize;
 
 use crate::core::attest;
 use crate::core::digest;
-use crate::core::gate::{Envelope, Verdict};
+use crate::core::gate::{self, Envelope, Verdict};
+use crate::core::mutants::Tested;
 use crate::engine::git::Git;
 
 /// A receipt read, and each way it does not hold of the repository here.
@@ -81,7 +82,8 @@ pub fn verify(
             )),
         }
     }
-    let (_, policy_digest) = super::policy(policy)?;
+    let named = policy.is_some();
+    let (policy, policy_digest) = super::policy(policy)?;
     let differs = |what: &str, judged: &str, here: &str| {
         (judged != here).then(|| {
             format!(
@@ -91,11 +93,42 @@ pub fn verify(
             )
         })
     };
-    refusals.extend(differs(
-        "the policy",
-        &receipt.policy_digest,
-        &policy_digest,
-    ));
+    refusals.extend(
+        differs("the policy", &receipt.policy_digest, &policy_digest).map(|refusal| match named {
+            true => refusal,
+            false => format!(
+                "{refusal}, the default policy's; name the policy it was judged by with --policy"
+            ),
+        }),
+    );
+    // What its own mutants come to, by the policy: a verdict they do not
+    // bear out, as a PASS with no mutant caught, was not the gate's.
+    for mutant in &receipt.mutants {
+        let unproved = !matches!(mutant.result, Tested::Caught | Tested::Unviable);
+        let allowed = unproved
+            .then(|| policy.allowed(&mutant.file, &mutant.mutation, &mutant.code))
+            .flatten();
+        if mutant.allowed.as_deref() != allowed {
+            refusals.push(format!(
+                "its mutant {}:{}: {} {}",
+                mutant.file,
+                mutant.line,
+                mutant.mutation,
+                match mutant.allowed {
+                    Some(_) => "says the policy allows it, which the policy does not",
+                    None => "does not say the policy allows it, which the policy does",
+                }
+            ));
+        }
+    }
+    let (verdict, reasons) = gate::judge(&receipt.mutants, &receipt.scope, policy.allow_timeouts);
+    if (verdict, &reasons) != (receipt.verdict, &receipt.reasons) {
+        refusals.push(format!(
+            "its verdict is {}, but its mutants and scope come to {}",
+            format!("{:?}", receipt.verdict).to_uppercase(),
+            format!("{verdict:?}").to_uppercase()
+        ));
+    }
 
     let git = Git::open(root)?;
     if let Err(error) = git.committed_only() {

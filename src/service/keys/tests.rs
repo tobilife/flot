@@ -141,3 +141,18 @@ fn concurrent_creators_never_see_a_torn_secret() {
     let leftovers = std::fs::read_dir(dir.path()).unwrap().count();
     assert_eq!(leftovers, 1, "no aside files are left behind");
 }
+
+#[test]
+fn keys_ensured_at_once_are_one_key_created_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("signing.key");
+    let ensured: Vec<_> = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..8).map(|_| scope.spawn(|| ensure(&path))).collect();
+        let ensured = threads.into_iter().map(|thread| thread.join().unwrap());
+        ensured.map(|ensured| ensured.unwrap()).collect()
+    });
+    assert_eq!(ensured.iter().filter(|(_, created)| *created).count(), 1);
+    let key = load(&path).unwrap().public_key();
+    assert!(ensured.iter().all(|(each, _)| each.public_key() == key));
+    assert!(!ensure(&path).unwrap().1);
+}

@@ -106,3 +106,48 @@ pub(super) fn cache(
     }
     Ok(dir.join("gate").join(repository(top)))
 }
+
+/// Take `out` for this gate alone: made, or there and empty, and its
+/// `changes.diff` made anew, which no other gate taking it at once can
+/// make too. Refused when it holds anything, or another gate took it.
+pub(super) fn claim(out: &Path) -> Result<std::fs::File> {
+    let taken = || {
+        anyhow!(
+            "{} is not empty; the gate writes into a directory of its own",
+            out.display()
+        )
+    };
+    std::fs::create_dir_all(out).with_context(|| format!("cannot create {}", out.display()))?;
+    if std::fs::read_dir(out)?.next().is_some() {
+        return Err(taken());
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(out.join("changes.diff"))
+        .map_err(|error| match error.kind() {
+            std::io::ErrorKind::AlreadyExists => taken(),
+            _ => anyhow!("cannot write in {}: {error}", out.display()),
+        })
+}
+
+/// A directory made for this gate alone: `named`, or, when another gate
+/// made that first, `named` with `-1`, `-2` and on after it.
+pub(super) fn fresh(named: &Path) -> Result<PathBuf> {
+    let parent = named.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(parent)
+        .with_context(|| format!("cannot create {}", parent.display()))?;
+    for n in 0u32.. {
+        let mut name = named.as_os_str().to_owned();
+        if n > 0 {
+            name.push(format!("-{n}"));
+        }
+        let path = PathBuf::from(name);
+        match std::fs::create_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => bail!("cannot create {}: {error}", path.display()),
+        }
+    }
+    unreachable!("a name is free before u32 runs out")
+}

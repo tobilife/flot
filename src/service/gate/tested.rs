@@ -37,7 +37,7 @@ pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
                 cache,
                 jobs: testing.jobs,
                 memory: testing.memory,
-                timeout: left(),
+                deadline: testing.deadline,
                 stop: testing.stop,
             };
             let mutants: Vec<_> = testing.listed.iter().map(|l| l.mutant.clone()).collect();
@@ -53,6 +53,16 @@ pub(super) fn tested(testing: &Testing) -> Result<(Vec<Outcome>, usize)> {
         }
         _ => Default::default(),
     };
+    if testing.stop.is_set() {
+        bail!("the gate was stopped");
+    }
+    if left().is_zero() {
+        bail!(
+            "the gate ran past its budget of {} s, the policy's `budget_secs`; what each step took is in {}",
+            testing.policy.budget_secs,
+            testing.out.join("schemata.log").display()
+        );
+    }
     let mut outcomes: Vec<Outcome> = caught
         .iter()
         .map(|&index| Outcome {

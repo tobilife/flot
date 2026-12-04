@@ -158,9 +158,13 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
     let text = std::fs::read_to_string(&passed.path).unwrap();
     std::fs::write(&edited, text.replacen("\"PASS\"", "\"FAIL\"", 1)).unwrap();
     let refused = check(&edited, &policy, None).refusals;
-    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert_eq!(refused.len(), 2, "{refused:?}");
     assert!(
         refused[0].starts_with("the receipt changed since it was written"),
+        "{refused:?}"
+    );
+    assert!(
+        refused[1].contains("its verdict is FAIL, but its mutants and scope come to PASS"),
         "{refused:?}"
     );
 

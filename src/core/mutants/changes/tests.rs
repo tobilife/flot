@@ -245,3 +245,12 @@ fn a_deleted_line_backs_one_move_at_most() {
         ]
     );
 }
+
+#[test]
+fn cargo_mutants_is_given_each_path_with_its_prefix_twice_and_the_hunks_as_they_are() {
+    let diff = "diff --git a/b/src/lib.rs b/b/src/lib.rs\n--- a/b/src/lib.rs\n+++ b/b/src/lib.rs\n@@ -1,2 +1,2 @@\n--- a/x\n+++ b/y\n diff --git\n";
+    assert_eq!(
+        super::in_diff(diff),
+        "diff --git a/b/src/lib.rs b/b/src/lib.rs\n--- a/a/b/src/lib.rs\n+++ b/b/b/src/lib.rs\n@@ -1,2 +1,2 @@\n--- a/x\n+++ b/y\n diff --git\n"
+    );
+}

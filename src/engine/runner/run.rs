@@ -72,6 +72,7 @@ impl<'a> Runner<'a> {
         });
 
         let assembly = self.assemble(&order, &settled, jobs, ceiling_micro_usd)?;
+        let _recording = self.store.record_lock()?;
         let report = self.report(assembly, started_at_ms, started)?;
         self.store.save_run(&report.manifest)?;
         Ok(report)

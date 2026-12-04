@@ -144,7 +144,7 @@ fn catches(
     args: &[String],
     mutant: u32,
 ) -> bool {
-    let timeout = timeout(fast.policy.rust.timeout_secs, reached.took[at]);
+    let timeout = timeout(fast.policy.rust.timeout_secs, reached.took[at]).min(fast.left());
     let mut env = env(binary);
     env.insert(MUTANT.into(), mutant.to_string());
     let stop = fast.stop.part();
@@ -195,6 +195,10 @@ pub(super) fn run_mutants(
         for _ in 0..fast.jobs {
             scope.spawn(|| {
                 while let Some(&(mutant, by)) = work.get(next.fetch_add(1, Ordering::SeqCst)) {
+                    // Past the budget, what is left is not tested here.
+                    if fast.left().is_zero() {
+                        break;
+                    }
                     let started = Instant::now();
                     let package = mutants[mutant as usize - 1].package.as_deref();
                     // The binary that took least unmutated first.

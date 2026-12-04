@@ -23,6 +23,10 @@ mod defaults;
 /// A mutant the policy allows, by the code it replaces.
 mod allowed;
 
+/// What QA found: a file under `b/`, a change with no mutant, an output
+/// directory two gates take, the budget on the schemata, a forged verdict.
+mod edges;
+
 /// What the schemata catch, and what they leave to cargo-mutants.
 #[cfg(unix)]
 mod schemata;

@@ -58,6 +58,33 @@ pub fn changes(diff: &str) -> Result<String> {
     Ok(out)
 }
 
+/// `changes`, a diff as [`changes`] gives it, as cargo-mutants'
+/// `--in-diff` reads it. Its reader takes one directory off each path the
+/// `+++` line names and then a `b` more, so a file under a directory `b`,
+/// as `b/src/lib.rs` in a workspace, would never be mutated: each header's
+/// prefix is doubled, the hunks left as they are.
+pub fn in_diff(changes: &str) -> String {
+    let mut out = String::with_capacity(changes.len() + 64);
+    let mut header = false;
+    for line in changes.split_inclusive('\n') {
+        if line.starts_with("diff ") {
+            header = true;
+        } else if line.starts_with("@@ ") {
+            header = false;
+        }
+        match (
+            header,
+            line.strip_prefix("--- a/"),
+            line.strip_prefix("+++ b/"),
+        ) {
+            (true, Some(path), _) => out.extend(["--- a/a/", path]),
+            (true, _, Some(path)) => out.extend(["+++ b/b/", path]),
+            _ => out.push_str(line),
+        }
+    }
+    out
+}
+
 /// A file a diff changes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Changed {

@@ -85,7 +85,14 @@ fn a_policy_that_cannot_be_held_is_refused() {
     for (text, said) in [
         ("skip = true", "not a gate policy"),
         // Rust's keys are in its table, not at the top.
-        ("schemata = false", "not a gate policy"),
+        (
+            "schemata = false",
+            "`schemata` is Rust's: move it under `[rust]`",
+        ),
+        (
+            "exclude_re = []",
+            "`exclude_re` is Rust's: move it under `[rust]`",
+        ),
         ("[rust]\nskip = true", "not a gate policy"),
         ("[rust]\ncode = []", "`rust.code` is empty"),
         ("[rust]\ncode = [\"[\"]", "`[` is not a glob"),

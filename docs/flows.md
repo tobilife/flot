@@ -854,7 +854,11 @@ removed, a call rustfmt reflowed, a blank line. A run that holds a raw
 string, a `'"'` or a string that does not close within it is left as it
 is, as is a comment after code on its line, a comma added, and any
 language whose line ends can end a statement. cargo-mutants takes it as
-is: `cargo mutants --in-diff "$FLOT_CHANGES"`. Of the shell reader's
+is: `cargo mutants --in-diff "$FLOT_CHANGES"`. Each file's `---` and
+`+++` lines name it with its prefix twice, `a/a/` and `b/b/`: cargo-mutants
+27.1.0 takes a `b` off a path after its prefix, so a file under a directory
+`b`, as `b/src/lib.rs` in a workspace, would otherwise never be mutated.
+Of the shell reader's
 split, 5464 lines changed; 268 are left, 35 mutants.
 
 On Linux each process `run` starts may hold 3 GiB of data

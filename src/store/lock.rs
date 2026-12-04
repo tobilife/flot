@@ -36,6 +36,18 @@ impl Store {
     }
 }
 
+impl Store {
+    /// Taken while a run is given its id and recorded, by one run at a
+    /// time: two that overlap read each other's start, so their ids differ
+    /// and `latest` is the last of them, whatever order they finish in.
+    pub fn record_lock(&self) -> Result<StoreLock> {
+        self.ensure()?;
+        let file = open_lock(&self.root.join("record.lock"))?;
+        file.lock().context("cannot lock the store's run list")?;
+        Ok(StoreLock { _file: file })
+    }
+}
+
 /// A lock file, created if it is not there yet.
 pub(super) fn open_lock(path: &Path) -> Result<fs::File> {
     fs::OpenOptions::new()

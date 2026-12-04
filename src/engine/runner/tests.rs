@@ -20,6 +20,27 @@ fn zero_jobs_is_refused_before_anything_runs() {
     assert!(store.list_runs().unwrap().is_empty());
 }
 
+#[test]
+fn runs_at_once_are_each_recorded_and_the_last_recorded_is_latest() {
+    let dir = tempfile::tempdir().unwrap();
+    let flow =
+        Flow::parse("[flow]\nname = \"j\"\n\n[[step]]\nid = \"s\"\nrun = \"true\"\n").unwrap();
+    let store = Store::open(dir.path(), HostSecret::from_bytes([7; 32])).unwrap();
+    // The same steps, so the same root: only the start tells them apart.
+    let ids: Vec<String> = std::thread::scope(|scope| {
+        let runs: Vec<_> = (0..6)
+            .map(|_| {
+                scope.spawn(|| Runner::new(&flow, dir.path(), &store).run(&RunOptions::default()))
+            })
+            .collect();
+        let runs = runs.into_iter().map(|run| run.join().unwrap().unwrap());
+        runs.map(|report| report.manifest.run_id).collect()
+    });
+    let listed = store.list_runs().unwrap();
+    assert_eq!(listed.len(), 6, "{ids:?}");
+    assert_eq!(store.resolve_run("latest").unwrap().run_id, listed[0]);
+}
+
 /// The runner end to end, pinned: which steps run, what each receipt,
 /// manifest and cache entry then holds, byte for byte. Its steps are
 /// shell commands, so it runs where `sh` is the shell.

@@ -47,6 +47,19 @@ impl Default for Rust {
     }
 }
 
+/// The keys of the `[rust]` table.
+pub(super) const KEYS: [&str; 9] = [
+    "code",
+    "exclude_re",
+    "all_features",
+    "features",
+    "cap_lints",
+    "timeout_secs",
+    "build_timeout_secs",
+    "test_args",
+    "schemata",
+];
+
 /// Rust's build files: a change to one changes what is built or how.
 pub(super) fn review() -> Vec<String> {
     [

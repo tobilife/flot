@@ -105,17 +105,11 @@ pub fn gate(request: &Request) -> Result<Gated> {
                 now,
             )?;
             outside(root, &out, "the output directory")?;
-            out
+            out::fresh(&out)?
         }
     };
     let out = out.as_path();
-    if out.exists() && std::fs::read_dir(out)?.next().is_some() {
-        bail!(
-            "{} is not empty; the gate writes into a directory of its own",
-            out.display()
-        );
-    }
-    std::fs::create_dir_all(out).with_context(|| format!("cannot create {}", out.display()))?;
+    let mut claimed = out::claim(out)?;
     let budget = Duration::from_secs(policy.budget_secs);
     let left = || budget.saturating_sub(started.elapsed());
     let stop = request.stop;
@@ -124,8 +118,9 @@ pub fn gate(request: &Request) -> Result<Gated> {
     let whole = mutants::files(&change.whole).context("cannot read the change git gives")?;
     let changes = mutants::changes(&change.whole).context("cannot read the change git gives")?;
     let changes_path = out.join("changes.diff");
-    std::fs::write(&changes_path, &changes)
+    std::io::Write::write_all(&mut claimed, mutants::in_diff(&changes).as_bytes())
         .with_context(|| format!("cannot write {}", changes_path.display()))?;
+    drop(claimed);
     let left_in = mutants::files(&changes)?;
     let visited = run::visited(root, &policy, left(), stop)?;
     let marked: BTreeSet<String> = left_in
@@ -246,8 +241,8 @@ pub fn gate(request: &Request) -> Result<Gated> {
     };
     let path = out.join("receipt.json");
     let text = serde_json::to_string_pretty(&envelope)?;
-    std::fs::write(&path, text + "\n")
-        .with_context(|| format!("cannot write {}", path.display()))?;
+    // Whole or not there: a receipt cut short by a full disk is none.
+    crate::store::write_atomic(&path, (text + "\n").as_bytes())?;
     Ok(Gated { envelope, path })
 }
 

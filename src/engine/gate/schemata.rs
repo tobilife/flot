@@ -10,7 +10,7 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 
 use crate::core::gate::schemata::{self, Function};
 use crate::core::gate::Policy;
@@ -73,8 +73,16 @@ pub struct Fast<'a> {
     pub jobs: usize,
     /// The bytes each process may hold, on Linux.
     pub memory: u64,
-    pub timeout: Duration,
+    /// When the gate's budget runs out: nothing runs past it.
+    pub deadline: Instant,
     pub stop: &'a StopSignal,
+}
+
+impl Fast<'_> {
+    /// The time left before the deadline.
+    fn left(&self) -> Duration {
+        self.deadline.saturating_duration_since(Instant::now())
+    }
 }
 
 /// A test binary cargo built.
@@ -120,7 +128,8 @@ pub fn caught(
     std::fs::create_dir_all(fast.cache)
         .with_context(|| format!("cannot create {}", fast.cache.display()))?;
     let lock = File::create(fast.cache.join("lock"))?;
-    lock.lock().context("cannot lock the gate's cache")?;
+    locked(&lock, fast)?;
+    note("the cache is this gate's".into());
     let copy = fast.cache.join("work");
     work::copy(root, &copy)?;
     note("copied".into());
@@ -160,7 +169,29 @@ fn run(
     env: &BTreeMap<String, String>,
     memory: Option<u64>,
 ) -> Result<exec::Outcome> {
-    watched(script, dir, env, (fast.timeout, memory), fast.stop, None)
+    watched(script, dir, env, (fast.left(), memory), fast.stop, None)
+}
+
+/// Hold `lock`, the cache's, once another gate of the same work tree lets
+/// go of it; refused when the gate is stopped or its budget runs out
+/// first.
+fn locked(lock: &File, fast: &Fast) -> Result<()> {
+    loop {
+        match lock.try_lock() {
+            Ok(()) => return Ok(()),
+            Err(std::fs::TryLockError::WouldBlock) => {}
+            Err(std::fs::TryLockError::Error(error)) => {
+                return Err(error).context("cannot lock the gate's cache")
+            }
+        }
+        if fast.stop.is_set() {
+            bail!("the gate was stopped");
+        }
+        if fast.left().is_zero() {
+            bail!("the gate's budget ran out while another gate of this work tree held its cache");
+        }
+        std::thread::sleep(Duration::from_millis(100).min(fast.left()));
+    }
 }
 
 /// [`run`], told each line it prints, and stopped by `stop`.

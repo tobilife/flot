@@ -63,7 +63,17 @@ fn budget() -> u64 {
 /// Read a policy, refusing one that names a key it does not have, a
 /// pattern that is not one, or settings that cannot hold together.
 pub fn parse(text: &str) -> Result<Policy> {
-    let policy: Policy = toml::from_str(text).context("the policy is not a gate policy")?;
+    let policy: Policy = toml::from_str(text).map_err(|error| {
+        // A key of Rust's at the top, as policies had them before `[rust]`.
+        let moved = rust::KEYS
+            .iter()
+            .find(|key| error.message().contains(&format!("unknown field `{key}`")));
+        let error = anyhow::Error::new(error).context("the policy is not a gate policy");
+        match moved {
+            Some(key) => error.context(format!("`{key}` is Rust's: move it under `[rust]`")),
+            None => error,
+        }
+    })?;
     for pattern in policy
         .review
         .iter()

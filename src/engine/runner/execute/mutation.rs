@@ -86,7 +86,7 @@ impl Runner<'_> {
                 let diff = mutants::changes(&whole)
                     .context("cannot read what git says changed since the proofs' commit")?;
                 moved = Some(estimate::moved(&whole, &diff));
-                std::fs::write(&changes, diff)
+                std::fs::write(&changes, mutants::in_diff(&diff))
                     .with_context(|| format!("cannot write {}", changes.display()))?;
                 extra.push(("FLOT_CHANGES", changes.to_string_lossy().into_owned()));
             }

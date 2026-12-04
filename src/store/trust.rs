@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 use super::{write_atomic, Store};
@@ -41,7 +41,24 @@ impl Store {
         Ok(file.keys)
     }
 
-    pub fn save_trusted_keys(&self, keys: &BTreeMap<String, String>) -> Result<()> {
+    /// Change the trust list with `change`, no other flot changing it
+    /// meanwhile, so two changes at once both hold and a removal is never
+    /// undone by an addition read before it. Saved only when `change` is
+    /// not refused.
+    pub fn edit_trusted_keys<T>(
+        &self,
+        change: impl FnOnce(&mut BTreeMap<String, String>) -> Result<T>,
+    ) -> Result<T> {
+        self.ensure()?;
+        let lock = super::lock::open_lock(&self.root.join("trust.lock"))?;
+        lock.lock().context("cannot lock the trust list")?;
+        let mut keys = self.trusted_keys()?;
+        let changed = change(&mut keys)?;
+        self.save_trusted_keys(&keys)?;
+        Ok(changed)
+    }
+
+    fn save_trusted_keys(&self, keys: &BTreeMap<String, String>) -> Result<()> {
         let file = TrustFile {
             keys: keys.clone(),
             seal: self

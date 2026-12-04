@@ -176,7 +176,12 @@ pub fn listed(
         "--json".into(),
         "--diff".into(),
     ]);
-    serde_json::from_slice(&printed(root, &args, timeout, stop)?)
+    let printed = printed(root, &args, timeout, stop)?;
+    // With `--in-diff` and no mutant in the diff, it prints nothing.
+    if printed.trim_ascii().is_empty() {
+        return Ok(Vec::new());
+    }
+    serde_json::from_slice(&printed)
         .context("cargo-mutants listed its mutants in a form flot does not read")
 }
 
@@ -256,7 +261,11 @@ pub fn test(root: &Path, run: &Run) -> Result<Vec<Outcome>> {
         bail!("the gate was stopped");
     }
     if ran.timed_out {
-        bail!("cargo-mutants ran past the gate's budget; {}", said());
+        let said = said();
+        bail!(
+            "the gate ran past its budget, the policy's `budget_secs`, while cargo-mutants tested the mutants{}{said}",
+            if said.is_empty() { "" } else { ":\n" }
+        );
     }
     let dir = run.out.join("mutants.out");
     let report = std::fs::read(dir.join("outcomes.json"))

@@ -115,7 +115,10 @@ fn a_cache_entry_or_trust_list_from_another_host_is_not_believed() {
     store.put_receipt(&receipt).unwrap();
     store.remember(&key, &receipt.receipt_id, &[]).unwrap();
     store
-        .save_trusted_keys(&BTreeMap::from([("ed25519:00".into(), "alice".into())]))
+        .edit_trusted_keys(|keys| {
+            *keys = BTreeMap::from([("ed25519:00".into(), "alice".into())]);
+            Ok(())
+        })
         .unwrap();
 
     // The same files, read by a host with another secret.
@@ -134,4 +137,26 @@ fn nothing_is_created_until_something_is_written() {
     assert!(store.list_runs().unwrap().is_empty());
     assert!(store.recall(&digest::bytes(b"k")).unwrap().is_none());
     assert!(!dir.path().join(STORE_DIR).exists());
+}
+
+#[test]
+fn trust_list_edits_at_once_each_keep_the_others() {
+    let (dir, _store) = store();
+    std::thread::scope(|scope| {
+        for writer in 0..8 {
+            let root = dir.path();
+            scope.spawn(move || {
+                // A store of its own, as each flot process opens one.
+                let store = Store::open(root, test_host()).unwrap();
+                for key in 0..5 {
+                    let (key, name) = (format!("ed25519:{writer}{key}"), format!("w{writer}"));
+                    store
+                        .edit_trusted_keys(|keys| Ok(keys.insert(key, name)))
+                        .unwrap();
+                }
+            });
+        }
+    });
+    let store = Store::open(dir.path(), test_host()).unwrap();
+    assert_eq!(store.trusted_keys().unwrap().len(), 40);
 }

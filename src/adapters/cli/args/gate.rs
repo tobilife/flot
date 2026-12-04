@@ -49,7 +49,8 @@ pub(in super::super) enum GateAction {
     /// Make a key to sign receipts with at PATH, outside any work tree, and
     /// print its public key.
     Key { path: PathBuf },
-    /// Print a receipt for a pull request, as it is, unchecked: a comment
+    /// Print a receipt for a pull request, not checked against the
+    /// repository but refused if it changed since it was written: a comment
     /// in Markdown, or GitHub workflow commands marking each line no test
     /// caught a mutant of.
     Report {

@@ -567,9 +567,9 @@ pub fn parse(text: &str) -> Result<Bundle> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::flow::Flow;
     use crate::engine::runner::{RunOptions, Runner};
-    use crate::store::HostSecret;
+    use crate::{core::flow::Flow, store::HostSecret};
+    use std::mem::take;
 
     const FLOW: &str = r#"
 [flow]
@@ -964,9 +964,9 @@ verify = "grep -q flot artifact.txt"
     const STRANGER: [u8; 32] = [4; 32];
 
     fn trust(store: &Store, secret: &[u8; 32], name: &str) {
-        let mut keys = store.trusted_keys().unwrap();
-        keys.insert(attest::public_key_of(secret), name.to_string());
-        store.save_trusted_keys(&keys).unwrap();
+        let (key, name) = (attest::public_key_of(secret), name.to_string());
+        let trusted = store.edit_trusted_keys(|keys| Ok(keys.insert(key, name)));
+        trusted.unwrap();
     }
 
     fn signed(store: &Store, manifest: &RunManifest, secret: &[u8; 32]) -> Bundle {
@@ -1031,7 +1031,7 @@ verify = "grep -q flot artifact.txt"
         let fresh = Store::open(target.path(), HostSecret::from_bytes([7; 32])).unwrap();
         trust(&fresh, &SIGNER, "alice");
         import(&fresh, &bundle, ImportPolicy::default()).unwrap();
-        fresh.save_trusted_keys(&BTreeMap::new()).unwrap();
+        fresh.edit_trusted_keys(|keys| Ok(take(keys))).unwrap();
 
         let flow = Flow::parse(FLOW).unwrap();
         let run = Runner::new(&flow, target.path(), &fresh)
@@ -1071,7 +1071,7 @@ verify = "grep -q flot artifact.txt"
         assert!(run().steps[0].cached);
 
         // Alice is revoked; Bob signed the same work.
-        fresh.save_trusted_keys(&BTreeMap::new()).unwrap();
+        fresh.edit_trusted_keys(|keys| Ok(take(keys))).unwrap();
         trust(&fresh, &STRANGER, "bob");
         import(
             &fresh,

@@ -76,7 +76,8 @@ led by `<!-- flot-gate -->` so a later run can find and update it, and
 `--annotations` as GitHub workflow commands: `::error` on the line of each
 mutant no test caught, `::warning` on each file unproven, with `%`, CR, LF,
 and in a property `:` and `,`, escaped as actions/toolkit escapes them. It
-does not check the receipt: `flot gate verify` does.
+does not check the receipt against the repository, `flot gate verify` does,
+but refuses one that changed since it was written.
 
 ## Verdicts
 
@@ -162,7 +163,7 @@ test_args = ["--", "--test-threads=4"]
 | `jobs` | one a core, as many as fit in memory, at most 8 | mutants tested at once, never more than 8 |
 | `memory_mb` | 3072 | the MiB each process may hold, on Linux |
 | `allow_timeouts` | `false` | whether a mutant whose tests timed out or ran out of memory may stand |
-| `budget_secs` | 3600 | the seconds the whole gate may take; past it, `ERROR` |
+| `budget_secs` | 3600 | the seconds the whole gate may take, waiting for another gate of the work tree included; past it, `ERROR` |
 | `allow` | `[]` | mutants no test caught that a person accepts, each with a reason ([Allowing a mutant](#allowing-a-mutant)) |
 | `rust.code` | `["**/*.rs"]` | the files that are Rust code |
 | `rust.exclude_re` | `[]` | mutants left untested, as `--exclude-re`: where a person accepts one no test can tell apart |
@@ -208,9 +209,11 @@ reason, and the report and the comment show each one with it:
 
 ## The receipt
 
-`--out` is a directory outside the work tree, empty or not there yet;
-without it, a new one under the state directory,
-`flot/gate/<work tree's digest, 12>/<HEAD, 12>-<unix ms>`, refused like a
+`--out` is a directory outside the work tree, empty or not there yet, that
+the gate claims as it starts: a second gate given the same one refuses it.
+Without it, a new one under the state directory,
+`flot/gate/<work tree's digest, 12>/<HEAD, 12>-<unix ms>`, with `-1`, `-2`
+after it when two gates start in the same millisecond, refused like a
 named one if it is inside the work tree. It
 holds `receipt.json`, the diff the mutants were made of (`changes.diff`),
 cargo-mutants' output (`mutants.out/`) and its log. The receipt:
@@ -262,7 +265,9 @@ anyone who can write the file could have written it.
 `--policy`, the default policy) refuses, exiting 4,
 a receipt that changed since it was written, a signature that does not
 verify, one by a key other than `--trust` (or none where `--trust` names
-one), a policy whose digest differs, and a repository where HEAD, its tree,
+one), a policy whose digest differs, a verdict its mutants and scope do not
+come to, a mutant marked allowed that the policy does not allow or the
+reverse, and a repository where HEAD, its tree,
 where HEAD left the base, or the change differs, or where the work tree
 holds what HEAD does not. A receipt that holds exits as its verdict.
 

@@ -1,0 +1,135 @@
+//! What QA found the gate got wrong, each as it is now: a file under a
+//! directory `b`, a change cargo-mutants makes no mutant of, an output
+//! directory two gates take at once, the budget while the schemata test,
+//! and a receipt whose verdict its own mutants do not bear out.
+
+use crate::core::gate::Verdict;
+use crate::service::gate::verify;
+
+use super::super::out;
+use super::Fixture;
+
+#[test]
+fn code_under_a_directory_b_is_mutated_and_a_change_with_no_mutant_is_unproven() {
+    // A workspace whose member is under `b/`, as `b/src/lib.rs`; the
+    // crate at the top is no member of it, so not built.
+    let fixture = Fixture::with(&[
+        (
+            "Cargo.toml",
+            "[workspace]\nmembers = [\"b\"]\nresolver = \"2\"\n",
+        ),
+        (
+            "b/Cargo.toml",
+            "[package]\nname = \"bee\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        ),
+        (
+            "b/src/lib.rs",
+            "pub fn one() -> u32 {\n    1\n}\n\n#[test]\nfn is_one() {\n    assert_eq!(one(), 1);\n}\n",
+        ),
+    ]);
+    // cargo-mutants 27.1.0 took `b/` off its path twice and so never
+    // mutated it: the gate said PASS of an untested function.
+    fixture.write(
+        "b/src/lib.rs",
+        "pub fn one() -> u32 {\n    1\n}\n\npub fn twice(a: u32) -> u32 {\n    a * 2\n}\n\n#[test]\nfn is_one() {\n    assert_eq!(one(), 1);\n}\n",
+    );
+    fixture.commit("twice, untested, under b/");
+    let gated = fixture.gate(&fixture.policy(""), None).unwrap();
+    let receipt = gated.envelope.receipt;
+    assert_eq!(receipt.verdict, Verdict::Fail, "{receipt:#?}");
+    let files: Vec<&str> = receipt.mutants.iter().map(|m| m.file.as_str()).collect();
+    assert_eq!(files, ["b/src/lib.rs"; 4]);
+    assert_eq!(receipt.scope.judged, ["b/src/lib.rs"]);
+
+    // A constant: code, but nothing cargo-mutants mutates. It printed no
+    // list at all, which the gate took for an error.
+    let fixture = Fixture::new();
+    fixture.edit("pub fn add", "pub const LIMIT: u32 = 5;\n\npub fn add");
+    fixture.commit("a constant");
+    let receipt = fixture
+        .gate(&fixture.policy(""), None)
+        .unwrap()
+        .envelope
+        .receipt;
+    assert_eq!(
+        (receipt.verdict, receipt.reasons),
+        (
+            Verdict::Unproven,
+            vec!["the changed lines hold no code cargo-mutants mutates".into()]
+        )
+    );
+}
+
+#[test]
+fn an_output_directory_is_one_gate_s_alone() {
+    let outside = tempfile::tempdir().unwrap();
+    let named = outside.path().join("out");
+    let _first = out::claim(&named).unwrap();
+    let error = out::claim(&named).unwrap_err().to_string();
+    assert!(error.ends_with("is not empty; the gate writes into a directory of its own"));
+    // Unnamed, a second gate of the same commit in the same millisecond
+    // gets a directory of its own.
+    let unnamed = outside.path().join("state/abc-42");
+    let made: Vec<_> = (0..3).map(|_| out::fresh(&unnamed).unwrap()).collect();
+    let names: Vec<_> = made
+        .iter()
+        .map(|p| p.file_name().unwrap().to_owned())
+        .collect();
+    assert_eq!(names, ["abc-42", "abc-42-1", "abc-42-2"]);
+    assert!(made.iter().all(|path| out::claim(path).is_ok()));
+}
+
+#[cfg(unix)]
+#[test]
+fn the_budget_holds_while_the_schemata_test_the_mutants() {
+    let fixture = Fixture::new();
+    fixture.edit(
+        "    a + b\n",
+        "    std::thread::sleep(std::time::Duration::from_secs(4));\n    a + b\n",
+    );
+    fixture.commit("slow");
+    let gated = fixture.gate(&fixture.policy("budget_secs = 3"), None);
+    let error = match gated {
+        Ok(gated) => panic!("{:#?}", gated.envelope.receipt),
+        Err(error) => error,
+    };
+    let error = format!("{error:#}");
+    assert!(error.starts_with("the gate ran past its budget"), "{error}");
+}
+
+#[test]
+fn a_receipt_whose_mutants_do_not_bear_out_its_verdict_is_refused() {
+    let fixture = Fixture::new();
+    fixture.edit(
+        "pub fn add",
+        "pub fn one() -> u32 {\n    1\n}\n\npub fn add",
+    );
+    fixture.commit("one, untested");
+    let policy = fixture.policy("");
+    let gated = fixture.gate(&policy, None).unwrap();
+    let mut forged = gated.envelope.receipt.clone();
+    assert_eq!(forged.verdict, Verdict::Fail);
+    // An unsigned receipt made to pass: no mutant left, the digest anew.
+    forged.verdict = Verdict::Pass;
+    forged.reasons.clear();
+    forged.mutants.clear();
+    let path = gated.path.with_file_name("forged.json");
+    let text = serde_json::to_string(&forged.unsigned()).unwrap();
+    std::fs::write(&path, text).unwrap();
+    let refused = verify(fixture.root(), &path, Some(&policy), None)
+        .unwrap()
+        .refusals;
+    assert_eq!(
+        refused,
+        ["its verdict is PASS, but its mutants and scope come to UNPROVEN"]
+    );
+    let held = verify(fixture.root(), &gated.path, Some(&policy), None).unwrap();
+    assert!(held.refusals.is_empty(), "{:?}", held.refusals);
+    let unnamed = verify(fixture.root(), &gated.path, None, None)
+        .unwrap()
+        .refusals;
+    assert!(
+        unnamed[0].ends_with("name the policy it was judged by with --policy"),
+        "{unnamed:?}"
+    );
+}

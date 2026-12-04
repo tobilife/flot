@@ -137,20 +137,35 @@ pub fn generate(path: &Path) -> Result<SigningKeyFile> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    write_owner_only(path, hex::encode(secret).as_bytes()).with_context(|| {
-        if path.exists() {
-            format!(
-                "{} already exists; flot will not replace a signing key",
-                path.display()
-            )
-        } else {
-            format!("cannot write {}", path.display())
-        }
+    write_owner_only(path, hex::encode(secret).as_bytes()).map_err(|error| match error.kind() {
+        std::io::ErrorKind::AlreadyExists => anyhow::Error::new(error).context(format!(
+            "{} already exists; flot will not replace a signing key",
+            path.display()
+        )),
+        _ => anyhow::Error::new(error).context(format!("cannot write {}", path.display())),
     })?;
     Ok(SigningKeyFile {
         path: path.to_path_buf(),
         secret,
     })
+}
+
+/// The key at `path`, created first when there is none, and whether this
+/// call created it. When another flot creates it at the same moment, theirs
+/// is the key, as if it had been there before.
+pub fn ensure(path: &Path) -> Result<(SigningKeyFile, bool)> {
+    if !path.exists() {
+        match generate(path) {
+            Ok(key) => return Ok((key, true)),
+            Err(error)
+                if error
+                    .downcast_ref::<std::io::Error>()
+                    .map(std::io::Error::kind)
+                    == Some(std::io::ErrorKind::AlreadyExists) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok((load(path)?, false))
 }
 
 pub fn load(path: &Path) -> Result<SigningKeyFile> {

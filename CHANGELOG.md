@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+Fixed, from testing the gate and the stores under load and interruption:
+
+- `flot gate` on a change of which cargo-mutants makes no mutant, such as
+  one to a constant or a test module, is `UNPROVEN` ("the changed lines hold
+  no code cargo-mutants mutates"), not an `ERROR` about its listing.
+- In a workspace with a member named `a` or `b`, the gate and a flow's
+  `$FLOT_CHANGES` mutated that member's changes: cargo-mutants took its
+  name for git's `a/`/`b/` prefix and judged nothing there.
+- `budget_secs` bounds the whole gate: the schemata step and the wait for
+  another gate of the same work tree stop at it too.
+- `flot gate verify` refuses a receipt whose verdict its mutants and scope do
+  not come to, or whose mutants are marked allowed other than the policy
+  allows, so an unsigned receipt edited with its digest anew to say `PASS`
+  is refused. `flot gate report` refuses a receipt that changed since it
+  was written.
+- Two gates given the same `--out` no longer write into each other; the
+  second refuses it. Two that start in the same millisecond each get a
+  directory of their own.
+- `flot trust add`, `remove` and `rotate` run at once each keep the others'
+  changes; before, most were lost and a revoked key could come back.
+- Two `flot run`s that finish at once are both recorded, and `latest` is
+  the last recorded; before, runs of the same steps could share an id.
+- `flot key init` run at once by several processes reports the one key
+  they made, exiting 0.
+- A policy with a key of Rust's at its top says to move it under `[rust]`.
+
 The gate's policy allows a mutant no test can tell apart from the code:
 an `[[allow]]` entry names its `file`, `mutation` and `code`, the digest of
 the code it replaces, with a `reason`, and the line is not asked. A mutant
@@ -34,8 +60,8 @@ The gate's policy keeps what holds for every language at its top (`review`,
 `exclude`, `jobs`, `memory_mb`, `allow_timeouts`, `budget_secs`) and what
 holds for Rust in a `[rust]` table: `code`, `exclude_re`, `all_features`,
 `features`, `cap_lints`, `timeout_secs`, `build_timeout_secs`, `test_args`
-and `schemata`. A policy that sets one of those at the top is refused as a
-key the gate does not know; move it under `[rust]`. An empty policy is the
+and `schemata`. A policy that sets one of those at the top is refused:
+"`schemata` is Rust's: move it under `[rust]`". An empty policy is the
 same as before.
 
 `flot gate` runs with no flags. Without `--base` it judges HEAD since the

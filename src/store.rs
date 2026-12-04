@@ -176,16 +176,18 @@ pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
         std::process::id(),
         WRITE_SEQUENCE.fetch_add(1, Ordering::Relaxed)
     ));
-    {
+    let written = (|| {
         use std::io::Write;
-        let mut file = fs::File::create(&temporary)
-            .with_context(|| format!("cannot write {}", temporary.display()))?;
-        file.write_all(data)
-            .with_context(|| format!("cannot write {}", temporary.display()))?;
+        let mut file = fs::File::create(&temporary)?;
+        file.write_all(data)?;
         // On disk before it has a name, so a crash never leaves a named file
         // with torn content.
         file.sync_all()
-            .with_context(|| format!("cannot write {}", temporary.display()))?;
+    })();
+    if let Err(error) = written {
+        // A full disk leaves no part of it behind.
+        let _ = fs::remove_file(&temporary);
+        return Err(error).with_context(|| format!("cannot write {}", path.display()));
     }
     fs::rename(&temporary, path).with_context(|| format!("cannot place {}", path.display()))?;
     Ok(())

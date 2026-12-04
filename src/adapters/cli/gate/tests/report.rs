@@ -140,6 +140,11 @@ fn a_report_is_of_a_receipt_read_and_an_unreadable_one_is_an_error() {
         ExitCode::from(3)
     );
     assert_eq!(report(&policy, true), ExitCode::from(3));
+    // Edited since the gate wrote it, it is not shown as the gate's.
+    let text = std::fs::read_to_string(&receipt).unwrap();
+    let edited = outside.path().join("edited.json");
+    std::fs::write(&edited, text.replacen("\"UNPROVEN\"", "\"PASS\"", 1)).unwrap();
+    assert_eq!(report(&edited, false), ExitCode::from(3));
 }
 
 #[test]

@@ -96,8 +96,14 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
 fn read(path: &Path) -> anyhow::Result<Envelope> {
     let text = std::fs::read(path)
         .map_err(|error| anyhow::anyhow!("cannot read the receipt {}: {error}", path.display()))?;
-    Envelope::parse(&text)
-        .map_err(|error| anyhow::anyhow!("{} is not a gate receipt: {error:#}", path.display()))
+    let envelope = Envelope::parse(&text)
+        .map_err(|error| anyhow::anyhow!("{} is not a gate receipt: {error:#}", path.display()))?;
+    // Not checked against the repository, but not shown as the gate's
+    // when it is not as the gate wrote it.
+    envelope
+        .signer()
+        .map_err(|error| anyhow::anyhow!("{}: {error}", path.display()))?;
+    Ok(envelope)
 }
 
 /// The lines of `diff` a mutation removes and adds.

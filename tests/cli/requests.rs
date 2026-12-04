@@ -79,3 +79,24 @@ fn a_missing_file_named_in_a_request_is_a_bad_request() {
     let output = project.flot(&["import", "absent.flotbundle.json"]);
     assert_eq!(output.code, 3, "stderr:\n{}", output.stderr);
 }
+
+#[test]
+fn the_gate_refuses_a_flow_file_it_would_not_read() {
+    let project = Project::new(TWO_STEPS);
+    for args in [
+        &[
+            "gate",
+            "report",
+            "receipt.json",
+            "--annotations",
+            "-f",
+            "/nonexistent/flot.toml",
+        ][..],
+        &["-f", "flot.toml", "gate", "--json"],
+    ] {
+        let output = project.flot(args);
+        assert_eq!(output.code, 3, "{args:?}: {}", output.stderr);
+        output.has("`flot gate` reads no flow file; drop -f");
+        assert!(output.stdout.is_empty(), "{}", output.stdout);
+    }
+}

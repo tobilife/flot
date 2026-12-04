@@ -8,7 +8,7 @@ use anyhow::{Context, Result};
 use crate::service::doctor::Status;
 use crate::service::{judge, Call, Guarded, Shell, Workspace};
 
-use super::args::{Cli, Command};
+use super::args::{Cli, Command, GuardArgs};
 use super::hook::answer_hook;
 use super::render::{emit, print_json, render_doctor, render_guard, render_init};
 use super::replay::replay_transcripts;
@@ -34,13 +34,13 @@ pub(super) fn dispatch(
                 ExitCode::SUCCESS
             })
         }
-        Command::Guard {
+        Command::Guard(GuardArgs {
             paths,
             command,
             powershell,
             hook,
             replay,
-        } => {
+        }) => {
             let cwd = std::env::current_dir().context("cannot read the current directory")?;
             if *replay {
                 return replay_transcripts(paths, cli.json);

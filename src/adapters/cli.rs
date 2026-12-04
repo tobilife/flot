@@ -13,7 +13,6 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::Result;
-use clap::Parser;
 
 use crate::service::audit::Outcome;
 use crate::service::{fault_kind, FaultKind, Workspace};
@@ -86,7 +85,7 @@ pub fn main(serve_mcp: fn(&Workspace) -> Result<()>) -> ExitCode {
     crate::service::install_interrupt_handlers();
     // clap exits 2 on a usage error, which would read as `unverified` to CI.
     // Map it onto this CLI's own invalid-request code.
-    let cli = match Cli::try_parse() {
+    let cli = match args::parse() {
         Ok(cli) => cli,
         Err(error) => {
             let informational = matches!(
@@ -103,6 +102,10 @@ pub fn main(serve_mcp: fn(&Workspace) -> Result<()>) -> ExitCode {
     };
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     if let Command::Gate(args) = &cli.command {
+        if cli.file.is_some() {
+            eprintln!("flot: `flot gate` reads no flow file; drop -f");
+            return ExitCode::from(INVALID_REQUEST);
+        }
         return gate::main(args, cli.json, &cwd);
     }
     let workspace = match &cli.command {
@@ -126,7 +129,7 @@ fn dispatch(
     match &cli.command {
         Command::Init { .. }
         | Command::Doctor
-        | Command::Guard { .. }
+        | Command::Guard(_)
         | Command::Mcp
         | Command::Gc { .. } => setup::dispatch(cli, workspace, serve_mcp),
         Command::Plan { .. } | Command::Run { .. } | Command::Sign { .. } => {

@@ -7,15 +7,20 @@ use clap::{Parser, Subcommand};
 
 mod actions;
 mod gate;
+mod guard;
+mod help;
 
 pub(super) use actions::{KeyAction, Progress, TrustAction};
 pub(super) use gate::{GateAction, GateArgs};
+pub(super) use guard::GuardArgs;
+pub(super) use help::parse;
 
 #[derive(Parser, Debug)]
 #[command(
     name = "flot",
     version,
-    about = "Verifiable agent flow runtime: every step emits a receipt, every claim needs proof."
+    about = "Verifiable agent flow runtime: every step emits a receipt, every claim needs proof.",
+    after_help = help::AFTER_HELP
 )]
 pub(super) struct Cli {
     /// Flow file to use, relative to the current directory. Without it, the
@@ -37,12 +42,12 @@ pub(super) enum Command {
         #[arg(long)]
         force: bool,
     },
-    /// Show what would run, what would be reused, and which claims lack proof.
+    /// Show what would run or be reused, and which claims lack proof.
     Plan {
-        /// Limit to one step and its dependencies.
-        #[arg(long)]
+        /// Only this step and the steps it needs.
+        #[arg(long, value_name = "STEP")]
         only: Option<String>,
-        /// Ignore cached receipts.
+        /// Ignore cached receipts: every step runs.
         #[arg(long)]
         force: bool,
         /// Check proofs against this git revision.
@@ -51,8 +56,11 @@ pub(super) enum Command {
     },
     /// Execute the flow and record receipts.
     Run {
-        #[arg(long)]
+        /// Only this step and the steps it needs. The run is then partial,
+        /// and exits 2 rather than 0 when they all pass.
+        #[arg(long, value_name = "STEP")]
         only: Option<String>,
+        /// Ignore cached receipts: every step runs.
         #[arg(long)]
         force: bool,
         /// Run up to this many steps at once, overriding the flow's
@@ -78,45 +86,32 @@ pub(super) enum Command {
         #[arg(long, value_enum, value_name = "WHEN", default_value_t = Progress::Auto)]
         progress: Progress,
     },
-    /// Check what this setup relies on: the flow, proofs held to a
-    /// revision, the store kept out of git, keys, trust, the sandbox, and
-    /// agent settings that would switch the guard off. Exits 1 when one
-    /// fails. Changes nothing.
+    /// Check what this setup relies on.
+    ///
+    /// It checks the flow, proofs held to a revision, the store kept out of
+    /// git, keys, trust, the sandbox, and agent settings that would switch
+    /// the guard off. Exits 1 when one fails. Changes nothing.
     Doctor,
-    /// Say whether changing these files would touch the flow's proofs or
-    /// decide whether they are checked, or whether reading them would hand
-    /// out the signing key. Exits 2 when one would. With
-    /// --command, reads a shell command line (a PowerShell one with
-    /// --powershell); with --hook, a Claude Code
-    /// PreToolUse payload on stdin, answering with a denial on stdout and
-    /// noting it in the store for the next run to record.
-    Guard {
-        paths: Vec<PathBuf>,
-        /// Also read a shell command line for the files it writes, the
-        /// scripts and interpreter code it runs, what it reads of the
-        /// signing key, and downloaded code piped into an interpreter.
-        #[arg(long)]
-        command: Option<String>,
-        /// Read --command as PowerShell, as the hook reads Claude Code's
-        /// PowerShell tool.
-        #[arg(long, requires = "command")]
-        powershell: bool,
-        #[arg(long)]
-        hook: bool,
-        /// Judge every edit and shell command in Claude Code transcripts
-        /// (the PATHS, files or directories; by default ~/.claude/projects)
-        /// as the hook would now, and list what it would refuse.
-        #[arg(long, conflicts_with_all = ["command", "hook"])]
-        replay: bool,
-    },
+    /// Say whether a change would touch the flow's proofs.
+    ///
+    /// It names the paths whose change would touch the flow's proofs or
+    /// decide whether they are checked, and those whose reading would hand
+    /// out the signing key, and exits 2 when there is one. With --command,
+    /// it reads a shell command line (a PowerShell one with --powershell);
+    /// with --hook, a Claude Code PreToolUse payload on stdin, answering
+    /// with a denial on stdout and noting it in the store for the next run
+    /// to record.
+    Guard(GuardArgs),
     /// Summarize a recorded run.
     Show {
         #[arg(default_value = "latest")]
         run: String,
     },
-    /// Say why a recorded run did not pass: for each step that did not
-    /// hold, what kept it from holding and the command to read next.
-    /// Proofs are held to the flow's `proofs_from`, as `verify` holds them.
+    /// Say why a recorded run did not pass.
+    ///
+    /// For each step that did not hold, it says what kept it from holding
+    /// and the command to read next. Proofs are held to the flow's
+    /// `proofs_from`, as `verify` holds them.
     Explain {
         /// Only this step, whether it held or not. Alone, one that names no
         /// step of the latest run is read as a run.
@@ -143,8 +138,9 @@ pub(super) enum Command {
         #[arg(default_value = "latest")]
         run: String,
     },
-    /// Compare two runs step by step: by default, the latest run against the
-    /// one before it.
+    /// Compare two runs step by step.
+    ///
+    /// By default it compares the latest run with the one before it.
     Diff {
         #[arg(default_value = "latest~1")]
         left: String,
@@ -153,10 +149,12 @@ pub(super) enum Command {
     },
     /// Print one receipt as JSON.
     Receipt { receipt_id: String },
-    /// Write a stored object (complete step output) to stdout.
+    /// Write a stored object, such as a step's complete output, to stdout.
     Cat { object: String },
-    /// Write the complete output one step of a run printed to stdout. Without
-    /// a step, name the steps of the latest run.
+    /// Print the complete output of one step of a run.
+    ///
+    /// By default it prints what the step printed on stdout; an option names
+    /// another stream. Without a step, it names the steps of the latest run.
     Log {
         step: Option<String>,
         #[arg(default_value = "latest")]
@@ -203,8 +201,10 @@ pub(super) enum Command {
         #[arg(long)]
         require_trusted: bool,
     },
-    /// Put a run on a git remote, in the ref refs/flot/runs, beside the runs
-    /// already there. Branches and the working tree are not touched.
+    /// Put a run on a git remote, in the ref refs/flot/runs.
+    ///
+    /// The run goes beside the runs already there. Branches and the working
+    /// tree are not touched.
     Push {
         #[arg(default_value = "latest")]
         run: String,
@@ -219,8 +219,9 @@ pub(super) enum Command {
         #[arg(long)]
         allow_secrets: bool,
     },
-    /// Import this flow's runs from a git remote's refs/flot/runs that this
-    /// store does not hold yet.
+    /// Import this flow's runs from a git remote's refs/flot/runs.
+    ///
+    /// Only the runs this store does not hold yet are imported.
     Pull {
         /// The git remote: a name such as origin, or a URL.
         #[arg(long, default_value = "origin")]
@@ -229,8 +230,10 @@ pub(super) enum Command {
         #[arg(long)]
         require_trusted: bool,
     },
-    /// Judge HEAD's change since a base by whether its tests catch the
-    /// mutants of it. Exits 0 PASS, 1 FAIL, 2 UNPROVEN, 3 ERROR.
+    /// Judge HEAD's change by whether its tests catch the mutants of it.
+    ///
+    /// The change is HEAD's since a base. Needs no flow. Exits 0 PASS, 1
+    /// FAIL, 2 UNPROVEN, 3 ERROR.
     Gate(GateArgs),
     /// Manage the host signing key.
     Key {
@@ -252,11 +255,14 @@ pub(super) enum Command {
     },
     /// List recorded runs, newest first.
     Runs {
+        /// How many of the newest runs to list.
         #[arg(long, default_value_t = 20)]
         limit: usize,
     },
-    /// Find text in what recorded runs printed, claimed and noted, newest
-    /// run first. The match is literal and ignores case.
+    /// Find text in what recorded runs printed, claimed and noted.
+    ///
+    /// Runs are searched newest first. The match is literal and ignores
+    /// case.
     Search {
         query: String,
         /// How many of the newest runs to search.
@@ -266,8 +272,9 @@ pub(super) enum Command {
         #[arg(long, default_value_t = 50)]
         limit: usize,
     },
-    /// Name the steps and proofs that gave different results on the same
-    /// inputs in runs executed here. Exits 2 when there is one.
+    /// Name the steps and proofs whose results differ on the same inputs.
+    ///
+    /// Only runs executed here are read. Exits 2 when there is one.
     Flaky {
         /// How many of the newest runs to read.
         #[arg(long, default_value_t = 50)]

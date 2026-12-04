@@ -7,6 +7,7 @@ use clap::{ArgGroup, Args, Subcommand};
 
 #[derive(Args, Debug)]
 #[command(args_conflicts_with_subcommands = true)]
+#[command(after_help = super::help::GATE_AFTER_HELP)]
 pub(in super::super) struct GateArgs {
     /// The revision HEAD's change is judged since, such as `origin/main`.
     /// Without it, the first of the branch `origin/HEAD` names,

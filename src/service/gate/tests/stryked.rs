@@ -64,23 +64,18 @@ fn fixture() -> Fixture {
 #[test]
 fn what_stryker_reports_is_judged_in_the_receipt_and_the_checkout_is_removed() {
     let fixture = fixture();
-    let out = fixture.outside("out");
-    let told = std::sync::Mutex::new(Vec::new());
-    let gated = gate(&Request {
-        root: fixture.root(),
-        base: Some("main"),
-        policy: Some(&fixture.policy(&installing("report"))),
-        out: Some(&out),
-        key: None,
-        cache: Some(&fixture.outside("cache")),
-        shard: None,
-        stop: &Default::default(),
-        progress: Some(&|step: &Step| told.lock().unwrap().push(step.to_string())),
-    })
-    .unwrap();
+    // Rust too, none of its mutants tested.
+    fixture.edit(
+        "pub fn add",
+        "pub fn one() -> u32 {\n    1\n}\n\npub fn add",
+    );
+    fixture.commit("one");
+    let policy = format!("{}[rust]\nexclude_re = [\".\"]\n", installing("report"));
+    let (gated, told) = told(&fixture, &policy);
+    let gated = gated.unwrap();
     let receipt = &gated.envelope.receipt;
     assert_eq!(receipt.verdict, Verdict::Fail, "{receipt:#?}");
-    assert_eq!(receipt.scope.judged, ["src/age.ts"]);
+    assert_eq!(receipt.scope.judged, ["src/age.ts", "src/lib.rs"]);
     assert!(receipt.engines.contains(&"StrykerJS 9.9.9".to_string()));
     let said: Vec<(u32, Tested, bool)> = receipt
         .mutants
@@ -97,6 +92,7 @@ fn what_stryker_reports_is_judged_in_the_receipt_and_the_checkout_is_removed() {
         Some("-    export function isAdult(age: number): boolean {\n+    true\n")
     );
     // The changed lines, and nothing of Rust, were what it was given.
+    let out = gated.path.parent().unwrap();
     let report: serde_json::Value =
         serde_json::from_slice(&std::fs::read(out.join("stryker-report.json")).unwrap()).unwrap();
     assert_eq!(
@@ -104,11 +100,39 @@ fn what_stryker_reports_is_judged_in_the_receipt_and_the_checkout_is_removed() {
         serde_json::json!(["src/age.ts:2-4"])
     );
     assert_eq!(report["config"]["testRunner"], "command");
+    let out = gated.path.parent().unwrap();
     assert!(!out.join("scratch").exists());
-    // StrykerJS lists no mutants before it tests them, so no `diff` line.
-    let told = told.into_inner().unwrap();
-    let led = |tag: &str| told.iter().any(|line| line.starts_with(tag));
-    assert!(led("stryker  ") && !led("diff  "), "{told:?}");
+    // cargo-mutants lists the Rust's mutants; StrykerJS lists none before
+    // it tests them, so a change to it alone has no `diff` line.
+    let led = |told: &[String], tag: &str| told.iter().any(|line| line.starts_with(tag));
+    assert!(led(&told, "stryker  ") && led(&told, "diff  "), "{told:?}");
+    fixture.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    let (_, told) = self::told(&fixture, &installing("report"));
+    assert!(led(&told, "stryker  ") && !led(&told, "diff  "), "{told:?}");
+    // A change to nothing: no mutant in it.
+    let (_, told) = self::told(&Fixture::new(), "");
+    assert!(
+        told.iter()
+            .any(|line| line == "diff  no mutant in the change"),
+        "{told:?}"
+    );
+}
+
+/// The gate on HEAD by `policy`, and each step it told.
+fn told(fixture: &Fixture, policy: &str) -> (anyhow::Result<super::super::Gated>, Vec<String>) {
+    let told = std::sync::Mutex::new(Vec::new());
+    let gated = gate(&Request {
+        root: fixture.root(),
+        base: Some("main"),
+        policy: Some(&fixture.policy(policy)),
+        out: Some(&fixture.outside("out")),
+        key: None,
+        cache: Some(&fixture.outside("cache")),
+        shard: None,
+        stop: &Default::default(),
+        progress: Some(&|step: &Step| told.lock().unwrap().push(step.to_string())),
+    });
+    (gated, told.into_inner().unwrap())
 }
 
 #[test]

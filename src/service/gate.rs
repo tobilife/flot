@@ -2,21 +2,19 @@
 //! mutants of it, by a policy and into a place outside the work, and
 //! write a receipt that binds the verdict to what it judged.
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{bail, Context, Result};
 
 use crate::core::digest;
 use crate::core::gate::{self, Envelope, Policy};
-use crate::core::mutants;
-use crate::engine::capacity;
 use crate::engine::exec::StopSignal;
 use crate::engine::gate as run;
 
 use super::keys;
 
+mod judged;
 mod merge;
 mod out;
 mod receipt;
@@ -25,6 +23,7 @@ mod told;
 mod verify;
 
 pub use crate::engine::gate::{Step, Told};
+use judged::Taken;
 pub use merge::{merge, Merging};
 use out::outside;
 use told::Teller;
@@ -118,8 +117,8 @@ pub fn gate(request: &Request) -> Result<Gated> {
         None => None,
     };
     let change = run::change(root, request.base)?;
-    if !root.join("Cargo.toml").is_file() {
-        bail!("flot gate judges Rust for now: no Cargo.toml at the top of the work tree");
+    if !root.join("Cargo.toml").is_file() && !root.join("package.json").is_file() {
+        bail!("flot gate judges Rust and JavaScript or TypeScript: the work tree has neither a Cargo.toml nor a package.json at its top");
     }
     let out = match request.out {
         Some(out) => out.to_path_buf(),
@@ -149,128 +148,12 @@ pub fn gate(request: &Request) -> Result<Gated> {
         out: &out,
     };
     let teller = Teller::new(request.progress, started);
-    let judged = teller.beating(|| judged(request, taken, claimed, &teller));
+    let judged = teller.beating(|| judged::judged(request, taken, claimed, &teller));
     judged.map_err(|error| {
         anyhow::Error::new(Failed {
             out: out.clone(),
             error,
         })
-    })
-}
-
-/// What the gate read before it took its output directory, and that
-/// directory.
-struct Taken<'a> {
-    started: Instant,
-    policy: Policy,
-    policy_digest: String,
-    key: Option<keys::SigningKeyFile>,
-    change: run::Change,
-    out: &'a Path,
-}
-
-/// Judge the change into the output directory `taken` names, whose
-/// `changes.diff` is `claimed`, telling `teller` each step.
-fn judged(
-    request: &Request,
-    taken: Taken,
-    mut claimed: std::fs::File,
-    teller: &Teller,
-) -> Result<Gated> {
-    let Taken {
-        started,
-        policy,
-        policy_digest,
-        key,
-        change,
-        out,
-    } = taken;
-    let root = request.root;
-    teller.tell(&Step::Started {
-        head: change.head.clone(),
-        rev: change.rev.clone(),
-        merge_base: change.merge_base.clone(),
-        budget_secs: policy.budget_secs,
-        out: out.to_path_buf(),
-    });
-    let budget = Duration::from_secs(policy.budget_secs);
-    let left = || budget.saturating_sub(started.elapsed());
-    let stop = request.stop;
-    let engine = run::engine(root, stop)?;
-
-    let whole = mutants::files(&change.whole).context("cannot read the change git gives")?;
-    let changes = mutants::changes(&change.whole).context("cannot read the change git gives")?;
-    let changes_path = out.join("changes.diff");
-    std::io::Write::write_all(&mut claimed, mutants::in_diff(&changes).as_bytes())
-        .with_context(|| format!("cannot write {}", changes_path.display()))?;
-    drop(claimed);
-    let left_in = mutants::files(&changes)?;
-    let visited = run::visited(root, &policy, left(), stop)?;
-    let marked: BTreeSet<String> = left_in
-        .iter()
-        .filter(|file| visited.contains(&file.path))
-        .filter(|file| {
-            std::fs::read_to_string(root.join(&file.path))
-                .is_ok_and(|text| gate::hides_mutants(&text))
-        })
-        .map(|file| file.path.clone())
-        .collect();
-    let scope = gate::scope(&whole, &left_in, &visited, &marked, &policy);
-
-    let listed = if scope.judged.is_empty() {
-        Vec::new()
-    } else {
-        run::listed(root, &policy, &changes_path, left(), stop)?
-    };
-    let (listed, shard) = tested::shard_of(listed, request.shard);
-    teller.tell(&Step::Listed {
-        mutants: listed.len(),
-        files: scope.judged.len(),
-    });
-    let memory = policy
-        .memory_mb
-        .map_or(capacity::MEMORY, |mib| mib.saturating_mul(1 << 20));
-    let cores = std::thread::available_parallelism().map_or(1, usize::from);
-    let jobs = policy
-        .jobs
-        .unwrap_or_else(|| capacity::jobs(cores, capacity::available(), memory))
-        .min(capacity::MOST_JOBS)
-        .min(listed.len())
-        .max(1);
-    let cache = match request.cache {
-        Some(cache) => Ok(cache.to_path_buf()),
-        None => std::fs::canonicalize(root)
-            .map_err(anyhow::Error::from)
-            .and_then(|top| out::cache(|name| std::env::var_os(name), cfg!(windows), &top)),
-    };
-    let found = tested::tested(&tested::Testing {
-        root,
-        policy: &policy,
-        listed: &listed,
-        whole: shard.is_none(),
-        changes: &changes_path,
-        out,
-        jobs,
-        memory,
-        cache,
-        deadline: started + budget,
-        stop,
-        tell: &|step| teller.tell(step),
-    })?;
-    receipt::written(receipt::Judged {
-        root,
-        policy: &policy,
-        policy_digest,
-        key: key.as_ref(),
-        change,
-        engine,
-        found,
-        listed: &listed,
-        scope,
-        shard,
-        jobs,
-        started,
-        out,
     })
 }
 

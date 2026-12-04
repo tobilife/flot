@@ -21,7 +21,9 @@ pub struct Unproven {
 /// Each file a change changed, by what the gate makes of it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Scope {
-    /// Rust files with lines cargo-mutants mutates.
+    /// Code files with changed lines a mutation tester mutates: Rust
+    /// files cargo-mutants mutates, JavaScript and TypeScript StrykerJS
+    /// does.
     pub judged: Vec<String>,
     /// Files no mutant can prove, each with why.
     pub unproven: Vec<Unproven>,
@@ -39,13 +41,14 @@ pub struct Scope {
 
 /// What the gate makes of each file of `whole`, the change as git has it,
 /// given `judged`, the files of it left once what no mutant could tell is
-/// left out; `visited`, the files cargo-mutants mutates; and `marked`, the
-/// files that hide code from it with `#[mutants::skip]`.
+/// left out; `visited`, the files cargo-mutants mutates; `marked`, the
+/// files that hide code from it with `#[mutants::skip]`; and `js`, whether
+/// the work tree has a `package.json` at its top, where StrykerJS runs.
 pub fn scope(
     whole: &[Changed],
     judged: &[Changed],
-    visited: &BTreeSet<String>,
-    marked: &BTreeSet<String>,
+    (visited, marked): (&BTreeSet<String>, &BTreeSet<String>),
+    js: bool,
     policy: &Policy,
 ) -> Scope {
     let mut scope = Scope::default();
@@ -60,10 +63,27 @@ pub fn scope(
             scope.unproven.push(unproven(
                 "the policy names it for review: it changes what is built or how, which no mutant shows the tests catch",
             ));
+        } else if Language::of(&path) == Some(Language::JavaScript)
+            && Policy::matches(&policy.js.code, &path)
+        {
+            if file.deleted || left.is_some_and(|left| left.added == 0) {
+                scope.deleted.push(path);
+            } else if Policy::matches(&policy.exclude, &path) {
+                scope.excluded.push(path);
+            } else if left.is_none() {
+                scope.left_out.push(path);
+            } else if !js {
+                scope.unproven.push(unproven(
+                    "the work tree has no package.json at its top, where the gate runs StrykerJS",
+                ));
+            } else {
+                scope.judged.push(path);
+            }
         } else if !Policy::matches(&policy.rust.code, &path) {
             match Language::of(&path) {
-                // Rust the policy does not name as code is left to it.
-                None | Some(Language::Rust) => scope.other.push(path),
+                // Rust, JavaScript or TypeScript the policy does not name
+                // as code is left to it.
+                None | Some(Language::Rust | Language::JavaScript) => scope.other.push(path),
                 Some(_) if file.deleted => scope.deleted.push(path),
                 Some(_) if Policy::matches(&policy.exclude, &path) => scope.excluded.push(path),
                 Some(language) => scope.unproven.push(unproven(&format!(

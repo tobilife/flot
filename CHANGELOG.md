@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+`flot gate` judges JavaScript and TypeScript in a work tree with a
+`package.json` at its top: the project's own StrykerJS tests the mutants of
+the changed lines in a checkout of HEAD outside the work tree, installed by
+the policy's `js.install` (`npm ci`), by a configuration the gate writes,
+not the repository's, mutating in place so a project on TypeScript 7 is
+judged too. The policy takes a `[js]` table (`code`, `install`, `runner`,
+`timeout_ms`), and its default `review` names `package.json`, lockfiles,
+`tsconfig*.json` and the test tools' configuration. A change to Rust and
+TypeScript is judged by both, in one receipt.
+
 `flot gate --shard k/n` tests every `n`th mutant of the change from the
 `k`th, and `flot gate merge` merges the shards' receipts into one whose
 verdict is the one a single gate would come to, refusing shards of another

@@ -38,6 +38,8 @@ mod unmutated;
 /// A gate past its budget once it tested a mutant: what it tested stands.
 mod budget;
 
+/// A change to TypeScript, judged by StrykerJS.
+mod scripts;
 /// A change judged in shards, and their receipts merged.
 mod sharded;
 

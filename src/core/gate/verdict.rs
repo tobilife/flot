@@ -106,7 +106,7 @@ pub fn judge(
         } else if !mutants.is_empty() {
             Some("the tests caught no mutant of the change".to_string())
         } else if !scope.judged.is_empty() {
-            Some("the changed lines hold no code cargo-mutants mutates".to_string())
+            Some("the changed lines hold no code the mutation testers mutate".to_string())
         } else if !scope.deleted.is_empty() && scope.left_out.is_empty() {
             Some("the change only deletes code; no mutant shows the tests catch a deletion".to_string())
         } else if !scope.left_out.is_empty() {
@@ -123,25 +123,32 @@ pub fn judge(
 }
 
 /// Why no mutant was made of a change with no file the gate judges: the
-/// policy leaves its Rust out of `rust.code` or excludes its code, or no
-/// code changed. None when its files no mutant can prove are why.
+/// policy leaves its Rust out of `rust.code`, its JavaScript or
+/// TypeScript out of `js.code`, or excludes its code, or no code changed.
+/// None when its files no mutant can prove are why.
 fn unjudged(scope: &Scope) -> Option<String> {
-    let outside: Vec<&String> = scope
-        .other
-        .iter()
-        .filter(|path| Language::of(path) == Some(Language::Rust))
-        .collect();
+    let outside = |language: Language| -> Vec<&String> {
+        scope
+            .other
+            .iter()
+            .filter(|path| Language::of(path) == Some(language))
+            .collect()
+    };
     let excluded: Vec<&String> = scope.excluded.iter().collect();
-    let why: Vec<String> = [(outside, "outside rust.code"), (excluded, "excluded")]
-        .into_iter()
-        .filter_map(|(paths, why)| {
-            let (first, rest) = paths.split_first()?;
-            Some(match rest.len() {
-                0 => format!("{first} is {why}"),
-                more => format!("{first} and {more} more are {why}"),
-            })
+    let why: Vec<String> = [
+        (outside(Language::Rust), "outside rust.code"),
+        (outside(Language::JavaScript), "outside js.code"),
+        (excluded, "excluded"),
+    ]
+    .into_iter()
+    .filter_map(|(paths, why)| {
+        let (first, rest) = paths.split_first()?;
+        Some(match rest.len() {
+            0 => format!("{first} is {why}"),
+            more => format!("{first} and {more} more are {why}"),
         })
-        .collect();
+    })
+    .collect();
     if !why.is_empty() {
         Some(format!(
             "no changed file is code the policy judges: {}",

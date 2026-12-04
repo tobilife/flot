@@ -83,12 +83,12 @@ fn a_change_none_of_whose_mutants_build_is_unproven() {
 fn a_build_file_code_hidden_from_the_mutants_or_with_no_tester_is_unproven_and_named() {
     let fixture = Fixture::new();
     fixture.write("build.rs", "fn main() {\n    let _ = 1 + 2;\n}\n");
-    fixture.write("web/app.ts", "export const two = 1 + 1;\n");
+    fixture.write("tools/gen.py", "two = 1 + 1\n");
     fixture.edit(
         "#[cfg(test)]",
         "#[mutants::skip]\npub fn hidden(a: u32) -> u32 {\n    a * 2\n}\n\n#[cfg(test)]",
     );
-    fixture.commit("a build script, code it skips, and TypeScript");
+    fixture.commit("a build script, code it skips, and Python");
     let (verdict, reasons, scope) = judged(&fixture, "");
     assert_eq!(verdict, Verdict::Unproven, "{reasons:?}");
     let named: Vec<(&str, &str)> = scope
@@ -101,12 +101,12 @@ fn a_build_file_code_hidden_from_the_mutants_or_with_no_tester_is_unproven_and_n
         [
             ("build.rs", "the policy names it "),
             ("src/lib.rs", "it has `#[mutants::s"),
-            ("web/app.ts", "flot gate has no mut"),
+            ("tools/gen.py", "flot gate has no mut"),
         ]
     );
     assert_eq!(
         reasons[0],
-        "3 changed files no mutant can prove: build.rs, src/lib.rs, web/app.ts"
+        "3 changed files no mutant can prove: build.rs, src/lib.rs, tools/gen.py"
     );
 }
 

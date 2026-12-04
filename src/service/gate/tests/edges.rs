@@ -56,7 +56,7 @@ fn code_under_a_directory_b_is_mutated_and_a_change_with_no_mutant_is_unproven()
         (receipt.verdict, receipt.reasons),
         (
             Verdict::Unproven,
-            vec!["the changed lines hold no code cargo-mutants mutates".into()]
+            vec!["the changed lines hold no code the mutation testers mutate".into()]
         )
     );
 }

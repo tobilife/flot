@@ -32,6 +32,8 @@ pub enum Step {
     /// cargo-mutants has tested `done` of `of` mutants; before any, it runs
     /// the tests unmutated.
     CargoMutants { done: usize, of: usize },
+    /// StrykerJS tests the mutants of `files` files.
+    Stryker { files: usize },
     /// `step` still runs, `secs` into the gate.
     Still { step: Box<Step>, secs: u64 },
 }
@@ -49,6 +51,7 @@ impl Step {
             Step::Unmutated => "baseline",
             Step::Schemata { .. } => "mutants",
             Step::CargoMutants { .. } => "cargo-mutants",
+            Step::Stryker { .. } => "stryker",
             Step::Still { step, .. } => step.tag(),
         }
     }
@@ -103,6 +106,11 @@ impl fmt::Display for Step {
                 write!(f, "{}, the tests unmutated first", counted(*of, "mutant"))
             }
             Step::CargoMutants { done, of } => write!(f, "{done}/{of}"),
+            Step::Stryker { files } => write!(
+                f,
+                "the mutants of {}, the tests unmutated first",
+                counted(*files, "file")
+            ),
             Step::Still { .. } => Ok(()),
         }
     }
@@ -124,6 +132,10 @@ mod tests {
         assert_eq!(
             started.to_string(),
             "gate  HEAD c0f66b89390d since it left main at 230a34d0e893, budget 3600 s, output /out"
+        );
+        assert_eq!(
+            Step::Stryker { files: 2 }.to_string(),
+            "stryker  the mutants of 2 files, the tests unmutated first"
         );
     }
 }

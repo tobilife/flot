@@ -74,7 +74,8 @@ receipt  /home/tobilife/.local/state/flot/gate/19230cfeabd7/b545277a8683-1796369
 退出码：`0` PASS，`1` FAIL，`2` UNPROVEN（没有任何证据表明测试能发现改动：没有 mutant、没有能
 构建的 mutant、只有删除、改动了构建文件、代码所用的语言没有对应的测试工具），`3` ERROR，每种
 都附带原因。**局限：** 它只说明测试能发现对改动代码的改动，不说明代码正确；固定了错误行为的
-测试也会捕获它的每个 mutant。mutant 由 cargo-mutants 生成，因此它评判的是 Rust。
+测试也会捕获它的每个 mutant。它评判 Rust（mutant 由 cargo-mutants 生成）以及 JavaScript 和
+TypeScript（mutant 由 StrykerJS 生成）。
 
 **在 pull request 上**，action 对每个提交运行门禁，按基准分支中的版本读取策略，并把报告写进
 作业摘要和一条评论，还会在每一行没有测试捕获其 mutant 的代码上加一条注解
@@ -377,9 +378,11 @@ flot 根据命令、每个输入的内容、证明命令以及上游步骤的收
 <details>
 <summary><strong>门禁评判哪些语言？</strong></summary>
 
-Rust，其 mutant 由 cargo-mutants 生成。门禁识别为 JavaScript、TypeScript、Python、Go、Java、
-Kotlin、C#、Scala、PHP、Ruby、Swift、C、C++、Dart 或 Elixir 的改动文件，会被标明尚无变异测试
-工具，因此该改动是 `UNPROVEN`，而不是只评判了其中 Rust 部分的 `PASS`。文档和配置被列为
+Rust 以及 JavaScript 和 TypeScript。Rust 的 mutant 由 cargo-mutants 生成；JavaScript 和
+TypeScript 的 mutant 由项目自己的 StrykerJS 在工作树之外检出的 HEAD 中、按门禁写出的配置生成
+（[JavaScript 和 TypeScript](../gate.md#javascript-and-typescript)）。门禁识别为 Python、Go、
+Java、Kotlin、C#、Scala、PHP、Ruby、Swift、C、C++、Dart 或 Elixir 的改动文件，会被标明尚无
+变异测试工具，因此该改动是 `UNPROVEN`，而不是只评判了其余部分的 `PASS`。文档和配置被列为
 `other`。流程的 `mutants` 步骤可以运行任何按变异测试报告格式（mutation testing report schema）
 输出结果的测试工具，StrykerJS 就是其中之一。
 

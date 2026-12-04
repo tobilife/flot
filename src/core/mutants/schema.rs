@@ -12,6 +12,10 @@ use super::{Report, Survivor};
 use crate::core::digest;
 use crate::core::flow::is_contained;
 
+mod each;
+
+pub use each::{each, Each};
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SchemaReport {

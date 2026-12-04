@@ -7,7 +7,7 @@ use crate::core::mutants::{Changed, Tested};
 
 use super::*;
 
-fn changed(path: &str, deleted: bool, added: usize) -> Changed {
+pub(super) fn changed(path: &str, deleted: bool, added: usize) -> Changed {
     Changed {
         path: path.into(),
         deleted,
@@ -61,7 +61,8 @@ fn each_changed_file_is_judged_proved_by_nothing_or_left_with_why() {
         changed("src/skipped.rs", false, 1),
     ];
     let visited = set(&["src/a.rs", "src/cut.rs", "src/moved.rs", "src/skipped.rs"]);
-    let scope = scope(&whole, &left, &visited, &set(&["src/skipped.rs"]), &policy);
+    let marked = set(&["src/skipped.rs"]);
+    let scope = scope(&whole, &left, (&visited, &marked), false, &policy);
     assert_eq!(scope.judged, ["src/a.rs"]);
     assert_eq!(scope.deleted, ["src/gone.rs", "src/cut.rs"]);
     assert_eq!(scope.left_out, ["src/moved.rs"]);
@@ -91,59 +92,13 @@ fn each_changed_file_is_judged_proved_by_nothing_or_left_with_why() {
     assert!(!hides_mutants("fn a() {}"));
 }
 
-#[test]
-fn code_in_a_language_with_no_tester_is_unproven_by_name() {
-    let policy =
-        parse_policy("exclude = [\"web/gen/**\"]\n[rust]\ncode = [\"src/**/*.rs\"]").unwrap();
-    let whole = [
-        changed("web/app.ts", false, 3),
-        changed("tools/gen.py", false, 1),
-        changed("native/a.h", false, 1),
-        changed("web/old.js", true, 0),
-        changed("web/gen/api.ts", false, 9),
-        // Rust the policy does not name as code, and files no language
-        // has: not code.
-        changed("tests/it.rs", false, 1),
-        changed("Makefile", false, 1),
-        changed(".ts", false, 1),
-        changed("web/style.css", false, 1),
-    ];
-    let scope = scope_of(&whole, &[], &BTreeSet::new(), &policy);
-    let unproven: Vec<(&str, &str)> = scope
-        .unproven
-        .iter()
-        .map(|u| (u.path.as_str(), u.reason.as_str()))
-        .collect();
-    assert_eq!(
-        unproven,
-        [
-            (
-                "web/app.ts",
-                "flot gate has no mutation tester for JavaScript and TypeScript yet"
-            ),
-            (
-                "tools/gen.py",
-                "flot gate has no mutation tester for Python yet"
-            ),
-            ("native/a.h", "flot gate has no mutation tester for C yet"),
-        ]
-    );
-    assert_eq!(scope.deleted, ["web/old.js"]);
-    assert_eq!(scope.excluded, ["web/gen/api.ts"]);
-    assert_eq!(
-        scope.other,
-        ["tests/it.rs", "Makefile", ".ts", "web/style.css"]
-    );
-    assert!(scope.judged.is_empty() && scope.left_out.is_empty());
-}
-
-fn scope_of(
+pub(super) fn scope_of(
     whole: &[Changed],
     left: &[Changed],
     visited: &BTreeSet<String>,
     policy: &Policy,
 ) -> Scope {
-    scope(whole, left, visited, &BTreeSet::new(), policy)
+    scope(whole, left, (visited, &BTreeSet::new()), false, policy)
 }
 
 #[test]
@@ -241,7 +196,7 @@ fn a_change_nothing_shows_the_tests_catch_is_unproven() {
     assert!(unproven(&[], deleted)[0].starts_with("the change only deletes code"));
     assert_eq!(
         unproven(&[], judged()),
-        ["the changed lines hold no code cargo-mutants mutates"]
+        ["the changed lines hold no code the mutation testers mutate"]
     );
     assert_eq!(
         unproven(

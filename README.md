@@ -80,7 +80,8 @@ the change: no mutant, none that built, only a deletion, a changed build
 file, code in a language it has no tester for), `3` ERROR, each with its
 reason. **The limits:** it shows the tests catch a change to the changed
 code, not that the code is right; a test that pins wrong behavior catches
-every mutant of it. The mutants are cargo-mutants', so it judges Rust.
+every mutant of it. It judges Rust, whose mutants cargo-mutants makes,
+and JavaScript and TypeScript, whose mutants StrykerJS makes.
 
 **On pull requests**, the action runs it on each commit, reads the policy as
 the base branch has it, and puts the report in the job summary, one comment
@@ -451,10 +452,14 @@ see [MCP server](docs/mcp.md) for the protocol details.
 <details>
 <summary><strong>Which languages does the gate judge?</strong></summary>
 
-Rust, whose mutants cargo-mutants makes. A changed file the gate knows as
-JavaScript, TypeScript, Python, Go, Java, Kotlin, C#, Scala, PHP, Ruby,
-Swift, C, C++, Dart or Elixir is named as having no mutation tester yet, so
-the change is `UNPROVEN` rather than a `PASS` that judged only its Rust.
+Rust, whose mutants cargo-mutants makes, and JavaScript and TypeScript,
+whose mutants the project's own StrykerJS makes in a checkout of HEAD
+outside the work tree, by a configuration the gate writes
+([JavaScript and TypeScript](docs/gate.md#javascript-and-typescript)). A
+changed file the gate knows as Python, Go, Java, Kotlin, C#, Scala, PHP,
+Ruby, Swift, C, C++, Dart or Elixir is named as having no mutation tester
+yet, so the change is `UNPROVEN` rather than a `PASS` that judged only the
+rest.
 Docs and configuration are listed as `other`. A flow's `mutants` step can run
 any tester that writes the mutation testing report schema, StrykerJS among
 them.

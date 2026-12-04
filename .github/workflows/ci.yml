@@ -164,6 +164,39 @@ jobs:
           echo "weak: $WEAK, strong: $STRONG, shards: $SHARDS, merged: $MERGED"
           [ "$WEAK" = FAIL ] && [ "$STRONG" = PASS ] && [ "$SHARDS" = "SHARD SHARD" ] && [ "$MERGED" = PASS ]
 
+  # The gate on TypeScript: StrykerJS in a checkout of HEAD, a weak test
+  # FAIL, a strong one PASS. The test is ignored where Node is not set up.
+  gate-js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: rust
+        name: The toolchain rust-toolchain.toml pins
+        shell: bash
+        run: echo "toolchain=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: StrykerJS and vitest, outside the repository
+        id: modules
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/js-modules"
+          mkdir -p "$dir" && cd "$dir"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @stryker-mutator/core@10 @stryker-mutator/vitest-runner@10 vitest@5
+          echo "modules=$dir/node_modules" >> "$GITHUB_OUTPUT"
+      - run: cargo test --locked --lib -- --ignored --exact service::gate::tests::scripts::a_change_to_typescript_fails_on_a_weak_test_and_passes_on_a_strong_one
+        env:
+          FLOT_GATE_JS_MODULES: ${{ steps.modules.outputs.modules }}
+
   msrv:
     runs-on: ubuntu-latest
     env:

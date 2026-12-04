@@ -11,6 +11,8 @@ fn timeouts(allowed: bool) -> Policy {
 
 /// What a change judges.
 mod judging;
+/// Code in each language, judged or named.
+mod languages;
 /// The receipt, signed or not.
 mod receipt;
 /// Which mutants a shard tests, and shards merged.
@@ -43,6 +45,41 @@ fn a_policy_left_empty_judges_rust_with_every_feature_and_reviews_build_files() 
     let some = parse_policy("[rust]\ntimeout_secs = 9").unwrap();
     assert_eq!(some.rust.code, ["**/*.rs"]);
     assert!(some.rust.all_features && some.rust.cap_lints && some.rust.schemata);
+    // JavaScript's build files are for review too, and its code is each
+    // of its extensions.
+    for file in [
+        "package.json",
+        "web/package.json",
+        "package-lock.json",
+        "tsconfig.build.json",
+        "stryker.config.mjs",
+        "vitest.config.ts",
+    ] {
+        assert!(Policy::matches(&policy.review, file), "{file}");
+    }
+    assert!(Policy::matches(&policy.js.code, "web/a.tsx"));
+    assert!(Policy::matches(&policy.js.code, "a.mjs"));
+    assert_eq!(
+        (
+            policy.js.install.as_str(),
+            &policy.js.runner,
+            policy.js.timeout_ms
+        ),
+        ("npm ci", &None, None)
+    );
+    let js = parse_policy(
+        "[js]
+install = \"pnpm i --frozen-lockfile\"\nrunner = \"jest\"\ntimeout_ms = 900",
+    )
+    .unwrap();
+    assert_eq!(
+        (
+            js.js.install.as_str(),
+            js.js.runner.as_deref(),
+            js.js.timeout_ms
+        ),
+        ("pnpm i --frozen-lockfile", Some("jest"), Some(900))
+    );
 }
 
 #[test]
@@ -117,6 +154,10 @@ fn a_policy_that_cannot_be_held_is_refused() {
         ("jobs = 0", "more than 0"),
         ("memory_mb = 0", "more than 0"),
         ("budget_secs = 0", "more than 0"),
+        ("[js]\ninstall = \" \"", "`js.install` is empty"),
+        ("[js]\ntimeout_ms = 0", "`js.timeout_ms` is more than 0"),
+        ("[js]\ncode = [\"[\"]", "`[` is not a glob"),
+        ("[js]\nskip = true", "not a gate policy"),
     ] {
         let error = format!("{:#}", parse_policy(text).unwrap_err());
         assert!(error.contains(said), "{text}: {error}");

@@ -143,33 +143,74 @@ Of that diff, what no mutant could tell is left out, as flot's own
 only moved, changes only to comments or layout, and files of tests. Each
 changed file then is one of these, all in the receipt's `scope`:
 
-- **judged**: code cargo-mutants mutates, its mutants tested;
+- **judged**: Rust cargo-mutants mutates, or JavaScript and TypeScript
+  in a work tree with a `package.json` at its top, which StrykerJS mutates
+  ([JavaScript and TypeScript](#javascript-and-typescript)), its mutants
+  tested;
 - **unproven**, with why: a file the policy names for review (by default
   `build.rs`, `.cargo/**`, `rust-toolchain*`: they change what is built
   without code a mutant changes), code cargo-mutants does not mutate (in no
   library, binary or proc-macro target, as an example or a build script),
-  a file with `#[mutants::skip]`, which hides code from the mutants, or code
-  in a language the gate has no mutation tester for yet, named with it
-  ("flot gate has no mutation tester for Python yet");
+  a file with `#[mutants::skip]`, which hides code from the mutants,
+  JavaScript or TypeScript with no `package.json` at the top of the work
+  tree, or code in a language the gate has no mutation tester for yet,
+  named with it ("flot gate has no mutation tester for Python yet");
 - **deleted**: deleted, or a file the change only deletes lines of. A
   change that only deletes is `UNPROVEN`: no mutant shows a test catches a
   deletion;
 - **left out**: changed only in what no mutant could tell;
 - **excluded**: by the policy's `exclude`;
 - **other**: not code, such as docs, styles or configuration, and Rust the
-  policy's `rust.code` does not name.
+  policy's `rust.code` does not name, or JavaScript and TypeScript its
+  `js.code` does not.
 
 A file's language is told by its extension: JavaScript and TypeScript
 (`.ts .tsx .mts .cts .js .jsx .mjs .cjs`), Python (`.py`), Go (`.go`), Java
 (`.java`), Kotlin (`.kt .kts`), C# (`.cs`), Scala (`.scala`), PHP (`.php`),
 Ruby (`.rb`), Swift (`.swift`), C (`.c .h`), C++ (`.cc .cpp .cxx .hpp
-.hh`), Dart (`.dart`) and Elixir (`.ex .exs`). Only Rust has a tester, so a
-change to any of the others that is not deleted or excluded is unproven.
+.hh`), Dart (`.dart`) and Elixir (`.ex .exs`). Rust, JavaScript and
+TypeScript have a tester, so a change to any of the others that is not
+deleted or excluded is unproven.
 
 A renamed file is a deletion and a new file: its new path is judged, what it
 only moved is left out. Code behind a feature is built and tested, since the
 policy builds with every feature unless it says otherwise; without, its
 mutants are never compiled and none is caught.
+
+## JavaScript and TypeScript
+
+A changed `.ts`, `.tsx`, `.js` or another of the language's files in a work
+tree with a `package.json` at its top is judged by
+[StrykerJS](https://stryker-mutator.io), the project's own: the project
+names `@stryker-mutator/core` and its runner's plugin, as
+`@stryker-mutator/vitest-runner`, in its `devDependencies`, and the gate
+does not install them for it, so the version that judged is the one in the
+lockfile and in the receipt's `engines` (`StrykerJS 10.1.1`).
+
+The gate checks HEAD out (`git archive`) into `scratch` in its output
+directory, runs the policy's `js.install` there (`npm ci`), and runs
+StrykerJS there with a configuration it writes, `stryker.config.json` in
+its output directory: the changed lines alone mutated (`mutate` with line
+ranges, as `src/age.ts:4-6`), in place, since the checkout is the gate's
+own, its JSON report written there too, nothing incremental, the policy's
+`jobs` at once. The repository's own
+`stryker.conf*` is not read, nor is the work tree's `node_modules`, and
+nothing is written to the work tree. The checkout is removed once
+StrykerJS is done.
+
+| StrykerJS | The gate |
+|---|---|
+| `Killed` | caught |
+| `Survived`, `NoCoverage` | missed: no test caught it, or none ran its code |
+| `Timeout` | timed out |
+| `CompileError`, `RuntimeError` | unviable |
+| `Ignored` | not counted |
+| `Pending`, or a status it does not know | an `ERROR` |
+
+Mutating in place also keeps StrykerJS from rewriting `tsconfig.json`
+through TypeScript's API, which TypeScript 7 no longer has, so a project on
+TypeScript 7 is judged too. The TypeScript checker is not run, for the same
+reason: a mutant that does not type-check is tested as it runs.
 
 ## The policy
 
@@ -197,7 +238,7 @@ test_args = ["--", "--test-threads=4"]
 
 | Key | Default | What |
 |---|---|---|
-| `review` | `build.rs`, `**/build.rs`, `.cargo/**`, `**/.cargo/**`, `rust-toolchain`, `rust-toolchain.toml` | files a change to which is unproven |
+| `review` | Rust's `build.rs`, `**/build.rs`, `.cargo/**`, `**/.cargo/**`, `rust-toolchain`, `rust-toolchain.toml`, and JavaScript's `package.json`, lockfiles, `.npmrc`, `tsconfig*.json` and the configuration of StrykerJS, vitest, vite, jest, mocha and babel | files a change to which is unproven |
 | `exclude` | `[]` | code files left unjudged (to cargo-mutants, `--exclude`) |
 | `jobs` | one a core, as many as fit in memory, at most 8 | mutants tested at once, never more than 8 |
 | `memory_mb` | 3072 | the MiB each process may hold, on Linux |
@@ -213,6 +254,10 @@ test_args = ["--", "--test-threads=4"]
 | `rust.build_timeout_secs` | none | the seconds each mutant may take to build |
 | `rust.test_args` | `[]` | passed on to `cargo test` after `--`, as `["--", "--test-threads=4"]` |
 | `rust.schemata` | `true` | find the mutants a test catches first on [schemata](#schemata), leaving the rest to cargo-mutants |
+| `js.code` | each of `.ts .tsx .mts .cts .js .jsx .mjs .cjs`, anywhere | the files that are JavaScript or TypeScript code |
+| `js.install` | `npm ci` | the command that installs the project in a checkout of HEAD outside the work tree |
+| `js.runner` | the one whose `@stryker-mutator/<runner>-runner` the `package.json` names, else `command` (`npm test`) | StrykerJS's test runner |
+| `js.timeout_ms` | StrykerJS's | the milliseconds each mutant's tests may take past what they took unmutated, as `timeoutMS` |
 
 An empty file is a policy of the defaults, and so is no `--policy`: the
 receipt then holds the digest of no bytes, the same as an empty file's. A key the gate does not know is
@@ -529,4 +574,9 @@ its own, and the schemata's tests, an endless mutant's among them
   ([Allowing a mutant](#allowing-a-mutant)).
 - Code for another platform than the one the gate runs on is not built
   there, so no test catches its mutants, as with a feature not built.
-- It judges Rust only; a change to code in another language is unproven.
+- It judges Rust, JavaScript and TypeScript; a change to code in another
+  language is unproven. JavaScript and TypeScript are judged only from a
+  `package.json` at the top of the work tree, not in a workspace's
+  packages below it, StrykerJS's report comes only once it has tested
+  every mutant, so a budget that runs out first is an `ERROR`, and
+  `--shard` judges Rust alone.

@@ -79,7 +79,8 @@ receipt  /home/tobilife/.local/state/flot/gate/19230cfeabd7/b545277a8683-1796369
 바뀌었거나, 뮤테이션 테스트 도구가 없는 언어의 코드인 경우), `3` ERROR이며, 각각 그
 이유를 함께 알립니다. **한계:** 게이트는 바뀐 코드의 변경을 테스트가 잡는다는 것을 보일
 뿐, 코드가 옳다는 것을 보이지는 않습니다. 틀린 동작을 고정한 테스트도 그 동작의 뮤턴트를
-모두 잡습니다. 뮤턴트는 cargo-mutants가 만들므로 Rust를 판정합니다.
+모두 잡습니다. Rust(뮤턴트는 cargo-mutants가 만듦)와 JavaScript·TypeScript(뮤턴트는
+StrykerJS가 만듦)를 판정합니다.
 
 **풀 리퀘스트에서는** 액션이 커밋마다 게이트를 돌리고, 정책은 기준 브랜치에 있는 그대로
 읽으며, 보고서를 잡 요약과 댓글 하나, 그리고 어떤 테스트도 뮤턴트를 잡지 못한 줄마다
@@ -421,10 +422,12 @@ CLI가 있는 모든 에이전트입니다. Claude Code와 Codex 등록 방법�
 <details>
 <summary><strong>게이트는 어떤 언어를 판정하나요?</strong></summary>
 
-Rust이며, 뮤턴트는 cargo-mutants가 만듭니다. 바뀐 파일이 게이트가 JavaScript,
-TypeScript, Python, Go, Java, Kotlin, C#, Scala, PHP, Ruby, Swift, C, C++, Dart, Elixir로
-알아보는 파일이면 아직 뮤테이션 테스트 도구가 없는 파일로 표시되므로, 그 변경은 Rust
-부분만 판정한 `PASS`가 아니라 `UNPROVEN`이 됩니다. 문서와 설정 파일은 `other`로
+Rust와 JavaScript·TypeScript입니다. Rust의 뮤턴트는 cargo-mutants가 만들고,
+JavaScript·TypeScript의 뮤턴트는 프로젝트의 StrykerJS가 워크트리 밖에 체크아웃한 HEAD에서
+게이트가 쓴 설정으로 만듭니다([JavaScript와 TypeScript](../gate.md#javascript-and-typescript)).
+바뀐 파일이 게이트가 Python, Go, Java, Kotlin, C#, Scala, PHP, Ruby, Swift, C, C++, Dart,
+Elixir로 알아보는 파일이면 아직 뮤테이션 테스트 도구가 없는 파일로 표시되므로, 그 변경은
+나머지만 판정한 `PASS`가 아니라 `UNPROVEN`이 됩니다. 문서와 설정 파일은 `other`로
 나열됩니다. 플로우의 `mutants` 단계는 뮤테이션 테스트 보고서 스키마(mutation testing
 report schema)를 쓰는 테스트 도구라면 무엇이든 실행할 수 있으며, StrykerJS도 그중
 하나입니다.

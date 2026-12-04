@@ -220,10 +220,12 @@ mod base;
 mod named;
 mod schemata;
 mod step;
+mod stryker;
 mod tested;
 
 pub use schemata::{caught, Fast};
 pub use step::{Step, Told};
+pub use stryker::{install as install_js, test as test_js, Scratch, Stryker};
 pub use tested::{test, Ran, Run};
 
 #[cfg(test)]

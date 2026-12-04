@@ -11,7 +11,7 @@ use crate::core::digest;
 use crate::core::gate::{
     self, Base, Head, Language, Mutant, Policy, Receipt, Scope, Sharded, SCHEMA,
 };
-use crate::core::mutants::Tested;
+use crate::core::mutants::{Each, Tested};
 use crate::engine::gate as run;
 
 use super::tested::Found;
@@ -24,9 +24,12 @@ pub(super) struct Judged<'a> {
     pub(super) policy_digest: String,
     pub(super) key: Option<&'a keys::SigningKeyFile>,
     pub(super) change: run::Change,
-    /// cargo-mutants' name and version.
-    pub(super) engine: String,
+    /// The name and version of each tester that ran, as `cargo-mutants
+    /// 27.1.0`.
+    pub(super) engines: Vec<String>,
     pub(super) found: Found,
+    /// Each mutant StrykerJS made of the JavaScript and TypeScript.
+    pub(super) scripts: Vec<Each>,
     pub(super) listed: &'a [run::Listed],
     pub(super) scope: Scope,
     pub(super) shard: Option<Sharded>,
@@ -43,8 +46,9 @@ pub(super) fn written(judged: Judged) -> Result<Gated> {
         policy_digest,
         key,
         change,
-        engine,
+        mut engines,
         found,
+        scripts,
         listed,
         scope,
         shard,
@@ -89,6 +93,22 @@ pub(super) fn written(judged: Judged) -> Result<Gated> {
             code,
         });
     }
+    for each in scripts {
+        let unproved = !matches!(each.tested, Tested::Caught | Tested::Unviable);
+        found.push(Mutant {
+            allowed: unproved
+                .then(|| policy.allowed(&each.file, &each.mutation, &each.code))
+                .flatten()
+                .map(String::from),
+            diff: unproved.then_some(each.diff),
+            file: each.file,
+            line: each.line,
+            mutation: each.mutation,
+            language: Language::JavaScript,
+            code: each.code,
+            result: each.tested,
+        });
+    }
     found.sort();
     let (verdict, reasons) = gate::judge(&found, untested.len(), &scope, policy);
     let named = |results: &[Tested]| -> Vec<String> {
@@ -101,9 +121,12 @@ pub(super) fn written(judged: Judged) -> Result<Gated> {
     let receipt = Receipt {
         schema: SCHEMA.into(),
         tool: format!("flot {}", env!("CARGO_PKG_VERSION")),
-        engines: match fast {
-            0 => vec![engine],
-            _ => vec![engine, "flot schemata".to_string()],
+        engines: {
+            if fast > 0 {
+                engines.push("flot schemata".to_string());
+            }
+            engines.sort();
+            engines
         },
         base: Base {
             rev: change.rev,

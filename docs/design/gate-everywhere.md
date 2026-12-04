@@ -784,6 +784,26 @@ install = "uv sync --frozen"
 **수용 기준**: TS 데모 저장소에서 `flot gate`가 FAIL과 PASS를 낸다. 영수증 `engines`에 Stryker
 버전이 있고, 워크트리에 아무 파일도 생기지 않는다(`git status --porcelain`이 비어 있음).
 
+구현 기록 (PR #99, 2026-12-04): StrykerJS 10.1.1로 확인한 것과 계획과 다른 점.
+- `mutate`의 줄 범위 문법 `"src/a.ts:12-20"`, 설정 파일 경로를 `stryker run <path>`로 주면 저장소의
+  `stryker.config.json`을 읽지 않는 것, `jsonReporter.fileName` 절대경로를 확인했다.
+- 스크래치는 `git worktree`가 아니라 `git archive HEAD | tar -x`로 `<out>/scratch`에 만든다: 저장소에
+  worktree 기록을 남기지 않고 `Drop`에서 디렉터리만 지우면 된다.
+- Stryker를 `inPlace: true`로 돌린다. 스크래치가 게이트 소유라 제자리 변이가 안전하고, 샌드박스 복사가
+  없어 빠르며(데모 5.0 s → 2.1 s), TypeScript 7에서 core의 `TSConfigPreprocessor`가
+  `ts.parseConfigFileTextToJson`이 없어 죽는 문제(stryker-js #6110, #6231)를 피한다. 같은 이유로
+  typescript-checker는 켜지 않는다.
+- 계획(`plan`) 단계는 없다: 뮤턴트 목록은 리포트에서 얻고, 완결성은 `Pending`/모르는 상태를 ERROR로
+  본다. `Ignored`는 세지 않는다. 그래서 예산은 부분 판정 없이 넘으면 ERROR이고, `--shard`는 JS가
+  판정 대상이면 거부한다.
+- Tester trait은 아직 만들지 않았다: 엔진이 둘뿐이라 `service/gate/judged.rs`가 언어별로 부른다.
+  세 번째 엔진(M10) 때 공통 계약을 뽑는다.
+- 러너는 정책 `js.runner`, 없으면 `package.json`이 이름을 댄 `@stryker-mutator/<runner>-runner`,
+  없으면 `command`(`npm test`).
+- 통합 테스트는 `#[ignore]`이고 CI `gate-js` job이 `FLOT_GATE_JS_MODULES`(저장소 밖에 설치한
+  node_modules)를 `js.install = "ln -s …"`로 연결해 돌린다. 저장소의 `stryker.config.json`에
+  `mutate: []`를 심어도 FAIL→PASS가 나오고 `git status --ignored`가 비어 있다.
+
 ### 6.3 P3c: 자체 엔진 (tree-sitter), Python 먼저 (M10), Go (M12)
 
 **왜 직접 만드는가**

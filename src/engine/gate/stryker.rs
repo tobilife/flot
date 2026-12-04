@@ -195,18 +195,11 @@ pub fn version(
 /// The `package.json` of each directory from `project` up to the top of
 /// the checkout, nearest first.
 fn packages(scratch: &Scratch, project: &str) -> Vec<Value> {
-    let mut found = Vec::new();
-    let mut dir = project;
-    loop {
-        let read = std::fs::read(scratch.at(dir).join("package.json")).ok();
-        if let Some(package) = read.and_then(|bytes| serde_json::from_slice(&bytes).ok()) {
-            found.push(package);
-        }
-        if dir.is_empty() {
-            return found;
-        }
-        dir = dir.rsplit_once('/').map_or("", |(up, _)| up);
-    }
+    crate::core::gate::ancestors(project)
+        .iter()
+        .filter_map(|dir| std::fs::read(scratch.at(dir).join("package.json")).ok())
+        .filter_map(|bytes| serde_json::from_slice(&bytes).ok())
+        .collect()
 }
 
 /// What testing each mutant StrykerJS made of the changed lines came to,

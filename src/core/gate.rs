@@ -16,7 +16,7 @@ mod verdict;
 
 pub use language::Language;
 pub use policy::{parse as parse_policy, Js, Policy, BUDGET_SECS};
-pub use projects::{in_project, installed_at, project_of, Package, LOCKFILES};
+pub use projects::{ancestors, in_project, installed_at, project_of, Package, LOCKFILES};
 pub use ranges::ranges;
 pub use receipt::{Base, Envelope, Head, Mutant, Receipt, Signature, Signed, Unsigned, SCHEMA};
 pub use scope::{hides_mutants, scope, skips, Scope, Unproven};

@@ -25,7 +25,7 @@ fn what_stryker_tested_before_the_budget_stopped_it_is_judged() {
 #[test]
 fn a_file_is_judged_in_the_nearest_project_above_it_that_names_stryker() {
     let package =
-        "{ \"name\": \"web\", \"devDependencies\": { \"@stryker-mutator/core\": \"9\" } }\n";
+        "{ \"name\": \"web\", \"devDependencies\": { \"@stryker-mutator/core\": \"9\", \"@stryker-mutator/vitest-runner\": \"9\" } }\n";
     let fixture = Fixture::with(&[
         ("package.json", "{ \"name\": \"top\", \"private\": true }\n"),
         ("web/package.json", package),
@@ -65,5 +65,85 @@ fn a_file_is_judged_in_the_nearest_project_above_it_that_names_stryker() {
         report["config"]["mutate"],
         serde_json::json!(["src/age.ts:2-4"])
     );
+    // Its runner is the one its own package.json names.
+    assert_eq!(report["config"]["testRunner"], "vitest");
     assert!(out.join("install-web.log").is_file());
+}
+
+/// A fake StrykerJS that does as `fakemode`, committed in its project,
+/// says: an install of each project.
+const EACH: &str = "budget_secs = 10\n[js]\ninstall = \"mkdir -p node_modules/.bin && cp ../fake.cjs node_modules/.bin/stryker && chmod +x node_modules/.bin/stryker && cp fakemode mode\"\n";
+
+/// A work tree with no Cargo.toml and no package.json at its top, and the
+/// projects `api` and `web`, whose StrykerJS does as `modes` say; its
+/// commit adds `isAdult` to each.
+fn two(modes: [&str; 2]) -> Fixture {
+    let fixture = Fixture::with(&[
+        ("fake.cjs", FAKE),
+        ("api/package.json", "{ \"name\": \"api\" }\n"),
+        ("api/fakemode", modes[0]),
+        ("api/src/age.ts", "export const ADULT = 18;\n"),
+        ("web/package.json", "{ \"name\": \"web\" }\n"),
+        ("web/fakemode", modes[1]),
+        ("web/src/age.ts", "export const ADULT = 18;\n"),
+    ]);
+    std::fs::remove_file(fixture.root().join("Cargo.toml")).unwrap();
+    for project in ["api", "web"] {
+        fixture.write(
+            &format!("{project}/src/age.ts"),
+            "export const ADULT = 18;\nexport function isAdult(age: number): boolean {\n  return age >= ADULT;\n}\n",
+        );
+    }
+    fixture.commit("isAdult");
+    fixture
+}
+
+#[test]
+fn each_project_is_judged_and_the_last_one_the_budget_stopped_is_judged_in_part() {
+    let fixture = two(["report", "partial"]);
+    let gated = fixture.gate(&fixture.policy(EACH), None);
+    let receipt = gated.unwrap().envelope.receipt;
+    assert_eq!(receipt.verdict, Verdict::Fail, "{receipt:#?}");
+    let said: Vec<(&str, Tested)> = receipt
+        .mutants
+        .iter()
+        .map(|m| (m.file.as_str(), m.result))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("api/src/age.ts", Tested::Caught),
+            ("api/src/age.ts", Tested::Missed),
+            ("web/src/age.ts", Tested::Caught)
+        ]
+    );
+    assert_eq!(receipt.untested, ["web/src/age.ts:2: Fake: true"]);
+}
+
+#[test]
+fn a_project_the_budget_left_unstarted_is_an_error() {
+    let fixture = two(["partial", "report"]);
+    let failed = fixture.gate(&fixture.policy(EACH), None).err().unwrap();
+    assert!(
+        format!("{failed:#}").ends_with("ran out before StrykerJS tested the projects in web"),
+        "{failed:#}"
+    );
+}
+
+#[test]
+fn only_a_change_to_javascript_with_a_project_above_it_needs_no_crate_or_package_at_the_top() {
+    let fixture = two(["report", "report"]);
+    assert!(fixture.gate(&fixture.policy(EACH), None).is_ok());
+    // A change to another file of a project, with neither at the top.
+    let fixture = Fixture::with(&[("web/package.json", "{ \"name\": \"web\" }\n")]);
+    std::fs::remove_file(fixture.root().join("Cargo.toml")).unwrap();
+    fixture.write("web/notes.md", "notes\n");
+    fixture.commit("notes");
+    let failed = fixture.gate(&fixture.policy(EACH), None).err().unwrap();
+    assert!(
+        format!("{failed:#}").contains(
+            "no package.json at its top or above a changed JavaScript or TypeScript file"
+        ),
+        "{failed:#}"
+    );
 }

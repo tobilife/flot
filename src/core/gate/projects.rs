@@ -22,6 +22,16 @@ pub const LOCKFILES: [&str; 6] = [
     "bun.lockb",
 ];
 
+/// Each directory from `dir` up to the top of the work tree, `""`, nearest
+/// first.
+pub fn ancestors(dir: &str) -> Vec<String> {
+    let parts: Vec<&str> = dir.split('/').filter(|part| !part.is_empty()).collect();
+    (0..=parts.len())
+        .rev()
+        .map(|n| parts[..n].join("/"))
+        .collect()
+}
+
 /// The directory a path is in, or `""` at the top of the work tree.
 fn parent(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(dir, _)| dir)
@@ -33,33 +43,23 @@ fn parent(path: &str) -> &str {
 /// with a `package.json`; none when no directory above it has one.
 pub fn project_of(path: &str, package: impl Fn(&str) -> Option<Package>) -> Option<String> {
     let mut nearest = None;
-    let mut dir = parent(path);
-    loop {
-        match package(dir) {
-            Some(Package::Stryker) => return Some(dir.to_string()),
-            Some(Package::Other) if nearest.is_none() => nearest = Some(dir.to_string()),
+    for dir in ancestors(parent(path)) {
+        match package(&dir) {
+            Some(Package::Stryker) => return Some(dir),
+            Some(Package::Other) if nearest.is_none() => nearest = Some(dir),
             _ => {}
         }
-        if dir.is_empty() {
-            return nearest;
-        }
-        dir = parent(dir);
     }
+    nearest
 }
 
 /// Where the project at `project` is installed: the nearest directory, it
 /// or one above it, that `locked` says holds a lockfile, else the project.
 pub fn installed_at(project: &str, locked: impl Fn(&str) -> bool) -> String {
-    let mut dir = project;
-    loop {
-        if locked(dir) {
-            return dir.to_string();
-        }
-        if dir.is_empty() {
-            return project.to_string();
-        }
-        dir = parent(dir);
-    }
+    ancestors(project)
+        .into_iter()
+        .find(|dir| locked(dir))
+        .unwrap_or_else(|| project.to_string())
 }
 
 /// `path`, relative to the project at `project`, as the work tree names it.
@@ -115,6 +115,12 @@ mod tests {
         );
         assert_eq!(installed_at("web", at(&[])), "web");
         assert_eq!(installed_at("", at(&[])), "");
+    }
+
+    #[test]
+    fn the_ancestors_of_a_directory_run_from_it_to_the_top() {
+        assert_eq!(super::ancestors("a/b"), ["a/b", "a", ""]);
+        assert_eq!(super::ancestors(""), [""]);
     }
 
     #[test]

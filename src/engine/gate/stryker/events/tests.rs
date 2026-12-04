@@ -35,11 +35,16 @@ fn what_was_tested_is_a_report_and_what_was_planned_and_not_is_untested() {
     .unwrap();
     let mut ignored = mutant(&project, "2", 1);
     ignored["status"] = json!("Ignored");
+    // Known before it runs, but reported only as it is: untested until.
+    let mut uncovered = mutant(&project, "3", 0);
+    uncovered["status"] = json!("NoCoverage");
+    uncovered["replacement"] = json!("true");
     // A plan's lines count from 0.
     let plan = json!({ "mutantPlans": [
         { "plan": "Run", "mutant": mutant(&project, "0", 0) },
         { "plan": "Run", "mutant": mutant(&project, "1", 1) },
         { "plan": "EarlyResult", "mutant": ignored },
+        { "plan": "EarlyResult", "mutant": uncovered },
     ]});
     let mut killed = mutant(&project, "0", 1);
     killed["status"] = json!("Killed");
@@ -58,11 +63,18 @@ fn what_was_tested_is_a_report_and_what_was_planned_and_not_is_untested() {
     let partial = partial(&events, &project, &sources).unwrap().unwrap();
     assert_eq!(
         partial.untested,
-        [(
-            "src/a.ts".to_string(),
-            2,
-            "BooleanLiteral: false".to_string()
-        )]
+        [
+            (
+                "src/a.ts".to_string(),
+                2,
+                "BooleanLiteral: false".to_string()
+            ),
+            (
+                "src/a.ts".to_string(),
+                1,
+                "BooleanLiteral: true".to_string()
+            )
+        ]
     );
     let each = each_of_report(partial.report).unwrap();
     let said: Vec<(&str, u32, &str, Tested)> = each

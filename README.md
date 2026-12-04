@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-Latest release **0.3.0**: `flot gate` runs with no flags, as a GitHub action on pull requests and as MCP tools and a skill for agents, with a policy that allows a mutant no test can tell apart; a flot killed outright no longer leaves what it ran running, and concurrent trust edits, runs and pushes no longer lose each other's work · [changelog](CHANGELOG.md)
+Latest release **0.4.0**: `flot gate` judges TypeScript and JavaScript with the project's own StrykerJS, gives a verdict on what it tested when its budget runs out, and splits a large change across CI runners with `--shard` and `flot gate merge` · [changelog](CHANGELOG.md)
 
 </div>
 
@@ -92,7 +92,7 @@ and an annotation on each line no test caught a mutant of
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # where HEAD left the base
-      - uses: tobilife/flot/gate@v0.3.0
+      - uses: tobilife/flot/gate@v0.4.0
         with:
           policy: .github/flot-gate.toml   # optional
 ```

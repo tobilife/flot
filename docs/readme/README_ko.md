@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-최신 릴리스 **0.3.0**: `flot gate`가 옵션 없이 돌고, pull request용 GitHub action과 에이전트용 MCP 도구·skill이 생겼으며, 어떤 테스트로도 구별할 수 없는 mutant를 policy로 허용할 수 있습니다. flot이 강제 종료돼도 실행하던 것이 남지 않고, 동시에 한 trust 편집·run·push가 서로를 지우지 않습니다 · [변경 기록](../../CHANGELOG.md)
+최신 릴리스 **0.4.0**: `flot gate`가 프로젝트의 StrykerJS로 TypeScript와 JavaScript를 판정하고, 예산이 다하면 테스트한 것만으로 판정을 내리며, 큰 변경은 `--shard`와 `flot gate merge`로 CI 러너 여럿에 나눠 돌립니다 · [변경 기록](../../CHANGELOG.md)
 
 </div>
 
@@ -90,7 +90,7 @@ StrykerJS가 만듦)를 판정합니다.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # where HEAD left the base
-      - uses: tobilife/flot/gate@v0.3.0
+      - uses: tobilife/flot/gate@v0.4.0
         with:
           policy: .github/flot-gate.toml   # optional
 ```

@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
+
+`flot gate` judges more than Rust and holds to its budget: JavaScript and
+TypeScript with the project's own StrykerJS, a verdict on what it tested
+when the budget runs out instead of an ERROR, and a change too large for
+one runner judged in shards and merged. Each language's tester runs the
+same way in the gate, so the next one is one more tester.
 
 `flot gate` judges JavaScript and TypeScript in a work tree with a
 `package.json` at its top: the project's own StrykerJS tests the mutants of

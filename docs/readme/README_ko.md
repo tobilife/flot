@@ -205,7 +205,8 @@ flot gate verify /tmp/gate-42/receipt.json --policy ~/gate/policy.toml --trust e
 출력합니다.
 
 **러너 하나로는 버거운 변경**은 샤드로 나눠 러너마다 돌리고, 전체를 게이트 하나로 돌렸을 때와
-같은 판정으로 합칩니다(지금은 Rust만, [샤드](../gate.md#shards)):
+같은 판정으로 합칩니다(Rust와 Python은 뮤턴트로, JavaScript와 TypeScript는 바뀐 줄의 묶음으로
+나눕니다, [샤드](../gate.md#shards)):
 
 ```bash
 flot gate --shard 0/4 --out shard-0     # 러너 넷에서 각각 0/4부터 3/4까지. 영수증을 쓰면 0으로 끝남

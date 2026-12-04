@@ -263,7 +263,7 @@ mod step;
 mod stryker;
 mod tested;
 
-pub use mutmut::{test as test_py, version as mutmut_version, Mutmut};
+pub use mutmut::{test as test_py, version as mutmut_version, Mutmut, Mutmutted};
 pub use schemata::{caught, Fast};
 pub use scratch::{checkout, install, Scratch};
 pub use step::{Step, Told};

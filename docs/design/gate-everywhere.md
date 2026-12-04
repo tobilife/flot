@@ -1159,6 +1159,15 @@ cargo-mutants에는 그 shard의 이름만 `--re`로 넘긴다(전체일 때만 
 끝난다: matrix job이 FAIL shard에서 멈춰 업로드를 놓치지 않게 하고, 판정은 merge가 한다. 게이트
 action에 `shard`/`merge` 입력을 더했고 CI `gate-action` job이 2개 shard를 merge해 PASS를 확인한다.
 
+구현 기록 (PR #111, 2026-12-05): shard가 모든 언어를 나눈다. Python은 프로젝트 차례대로 mutmut이 나열한
+바뀐 줄의 뮤턴트 이름(meta의 `BTreeMap` 순서) 전체에서 `index % n == k`를 고른다. 나열은 shard마다
+다시 하고(첫 mutmut 실행), 둘째 실행에 고른 이름만 넘긴다. StrykerJS는 테스트하기 전에 뮤턴트를
+내놓지 않으므로 JavaScript/TypeScript는 바뀐 줄의 연속 구간(`mutate`의 `file:a-b` 하나)을 단위로
+나눈다. StrykerJS는 구간 하나 안에 든 뮤턴트만 만들므로 구간으로 나눠도 전체와 같은 집합이다.
+구간이 없는 shard는 checkout도 설치도 하지 않는다. `planned`는 Rust와 Python의 뮤턴트 수만 세고,
+merge도 JavaScript 파일의 mutant와 untested를 빼고 센다. `planned_digest`는 테스터가 하나면 그
+테스터의 것, 여럿이면 (JS 구간, Python 이름, Rust 이름) 순서의 digest들을 다시 digest한 것이다.
+
 ### 7.4 속도 레버 (각각 측정 뒤 채택)
 
 같은 대표 diff로 측정한다. 대표 diff는 PR #79의 `2e9c281..d59a947`로, 뮤턴트 199개, 기준값

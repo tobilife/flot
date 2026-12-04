@@ -190,7 +190,8 @@ flot gate verify /tmp/gate-42/receipt.json --policy ~/gate/policy.toml --trust e
 `--annotations` 打印在每个测试未发现 mutant 的行上做标记的 GitHub 工作流命令。
 
 **一个 runner 跑不完的改动**可以分片，每片在各自的 runner 上运行，再合并成与整体运行一次门禁相同
-的判定（目前仅限 Rust，[分片](../gate.md#shards)）：
+的判定（Rust 和 Python 按变异体分片，JavaScript 和 TypeScript 按改动行的连续段分片，
+[分片](../gate.md#shards)）：
 
 ```bash
 flot gate --shard 0/4 --out shard-0     # 四个 runner 上分别运行 0/4 到 3/4；写出收据后以 0 退出

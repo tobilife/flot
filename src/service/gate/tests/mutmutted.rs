@@ -8,14 +8,16 @@ use crate::core::mutants::Tested;
 
 use super::Fixture;
 
+mod sharded;
+
 /// A mutmut that does as the file `mode` in its project says. Asked for
 /// no mutant by name, it makes two of each `return` of each file under
 /// `src`, returning `None` and its negation, writes them as mutmut 3.10
 /// does, and says nothing matches, unless `mode` is `fail`, when it fails,
 /// or `sleep`, when it sleeps past any budget; `dirmeta` makes each `.meta`
-/// a directory. Asked for mutants by name,
-/// it says the first was caught and the rest were not, unless `mode` is
-/// `partial`, when it says the first was caught and sleeps past any budget.
+/// a directory. Asked for mutants by name, it says each returning `None`
+/// was caught and each negation was not, unless `mode` is `partial`, when
+/// it says the first was caught and sleeps past any budget.
 const FAKE: &str = r#"import json, os, sys, time
 if sys.argv[1] == "--version":
     print("mutmut, version 9.9.9")
@@ -60,7 +62,7 @@ for top, _, files in os.walk("mutants"):
         meta = json.load(open(path))
         for key in meta["exit_code_by_key"]:
             if key in names:
-                meta["exit_code_by_key"][key] = 1 if key == names[0] else 0
+                meta["exit_code_by_key"][key] = 1 if key.endswith("__mutmut_1") else 0
                 if mode == "partial" and key != names[0]:
                     meta["exit_code_by_key"][key] = None
         json.dump(meta, open(path, "w"))
@@ -218,11 +220,6 @@ fn mutmut_not_installed_failing_or_past_the_budget_is_an_error() {
         said.ends_with("the gate ran past its budget of 8 s, the policy's `budget_secs`, while mutmut made the mutants and ran the tests unmutated"),
         "{said}"
     );
-    // mutmut is asked for mutants by name, not by a shard yet.
-    let shard = Some(crate::core::gate::Shard { k: 0, n: 2 });
-    let (gated, _) = super::stryked::told_of(&fixture, &policy("report", 60), shard);
-    let said = format!("{:#}", gated.err().unwrap());
-    assert!(said.ends_with("--shard judges Rust alone for now, and the change has Python the gate judges: run it whole"), "{said}");
 }
 
 #[test]

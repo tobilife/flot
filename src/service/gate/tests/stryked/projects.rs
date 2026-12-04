@@ -150,3 +150,43 @@ fn only_a_change_to_javascript_with_a_project_above_it_needs_no_crate_or_package
         "{failed:#}"
     );
 }
+
+/// StrykerJS takes no list of mutants: a shard is every `n`th run of
+/// changed lines, which may leave one none, and the shards merged come to
+/// what one gate comes to.
+#[test]
+fn javascript_is_judged_in_shards_of_its_runs_of_changed_lines() {
+    let fixture = two(["report", "report"]);
+    let policy = fixture.policy(&EACH.replace("budget_secs = 6", "budget_secs = 60"));
+    let (whole, shards, merged) = super::super::sharded::whole_shards_merged(&fixture, &policy, 3);
+    assert_eq!(whole.mutants.len(), 4, "{whole:#?}");
+    let files: Vec<Vec<&str>> = shards
+        .iter()
+        .map(|shard| shard.mutants.iter().map(|m| m.file.as_str()).collect())
+        .collect();
+    assert_eq!(
+        files,
+        [
+            vec!["api/src/age.ts", "api/src/age.ts"],
+            vec!["web/src/age.ts", "web/src/age.ts"],
+            vec![]
+        ]
+    );
+    // No mutant of JavaScript is counted before it is tested.
+    assert_eq!(shards[2].shard.as_ref().unwrap().planned, 0);
+    assert!(shards[2].engines.is_empty(), "{:?}", shards[2].engines);
+    assert_eq!(
+        (
+            &merged.verdict,
+            &merged.mutants,
+            &merged.untested,
+            &merged.scope
+        ),
+        (
+            &whole.verdict,
+            &whole.mutants,
+            &whole.untested,
+            &whole.scope
+        )
+    );
+}

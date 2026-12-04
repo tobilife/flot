@@ -36,11 +36,19 @@ impl Tester for StrykerJs {
     }
 
     fn test(&self, job: &Job) -> Result<Tried> {
-        // StrykerJS takes no list of mutants to test.
-        if job.shard.is_some() {
-            bail!("--shard judges Rust alone for now, and the change has JavaScript or TypeScript the gate judges: run it whole");
-        }
         let projects = job.by_project(|dir| js_package(job.root, dir));
+        // StrykerJS takes no list of mutants to test: a shard is every
+        // `n`th run of changed lines, which may leave it none.
+        let (projects, shard) = match job.shard {
+            Some(shard) => {
+                let (taken, sharded) = gate::runs_of(projects, shard);
+                (taken, Some(sharded))
+            }
+            None => (projects, None),
+        };
+        if projects.is_empty() {
+            return Ok(Tried::none(shard));
+        }
         let scratch = run::checkout(job.root, job.out, job.left(), job.stop)?;
         let jobs = job.jobs.max(1);
         let (mut installed, mut engines) = (BTreeSet::new(), BTreeSet::new());
@@ -112,7 +120,7 @@ impl Tester for StrykerJs {
             untested,
             engines: engines.into_iter().collect(),
             jobs,
-            shard: None,
+            shard,
             unproven: Vec::new(),
         })
     }

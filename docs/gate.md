@@ -374,9 +374,14 @@ an `ERROR` that says which step it ran out in.
 
 `flot gate --shard k/n` tests only every `n`th of the change's mutants,
 from the `k`th (counted from 0), as cargo-mutants lists them, so each shard
-has mutants of every file. Its receipt says which shard it is in `shard`
-(`k`, `n`, how many mutants the change has, `planned`, and the digest of
-their names, `planned_digest`), and its first line is led by `SHARD 0/4`.
+has mutants of every file; of Python, every `n`th of those mutmut lists of
+the changed lines, across the projects in turn. StrykerJS lists none before
+it tests them, so of JavaScript and TypeScript a shard is every `n`th run
+of changed lines, which may leave a shard none. Its receipt says which
+shard it is in `shard` (`k`, `n`, how many mutants of Rust and Python the
+change has, `planned`, and the digest of their names and of the runs of
+JavaScript and TypeScript, `planned_digest`), and its first line is led by
+`SHARD 0/4`.
 It is no verdict on the change: the run exits 0 once the receipt is
 written, and `flot gate verify` refuses it, saying to merge the shards.
 
@@ -387,7 +392,8 @@ from all their mutants: the verdict one gate of them all would come to. It
 refuses a receipt that changed since it was written, one not signed by
 `--trust`, one judged by another policy than the one given, and shards that
 are not of one judgment, as of another HEAD, base, change, policy, flot or
-number of shards, or that miss a shard or give one twice. The merged
+number of shards, or that miss a shard or give one twice, or whose mutants
+of Rust and Python, tested or not, are not as many as the change has. The merged
 receipt holds the digests of the shards' receipts in `merged_from`, and
 `jobs` and `duration_ms` as all the shards together ran: their jobs summed,
 the longest shard's time. [In CI](ci.md#the-gate-action), the gate action
@@ -663,8 +669,8 @@ its own, and the schemata's tests, an endless mutant's among them
 - Code for another platform than the one the gate runs on is not built
   there, so no test catches its mutants, as with a feature not built.
 - It judges Rust, JavaScript, TypeScript and Python; a change to code in
-  another language is unproven. `--shard` judges Rust alone: StrykerJS
-  takes no list of mutants to test, and mutmut is not given one by shard
-  yet. When the budget runs out while StrykerJS or mutmut tests one
-  project, the gate judges what it tested there, but a project it has not
-  started then is an `ERROR`.
+  another language is unproven. When the budget runs out while StrykerJS
+  or mutmut tests one project, the gate judges what it tested there, but a
+  project it has not started then is an `ERROR`. A shard of JavaScript and
+  TypeScript is of runs of changed lines, not of mutants, so shards may
+  hold very different numbers of them ([Shards](#shards)).

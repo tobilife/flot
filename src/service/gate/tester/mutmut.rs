@@ -6,7 +6,7 @@ use std::path::Path;
 
 use anyhow::{bail, Result};
 
-use crate::core::gate::{self, Language, Package, Unproven, PY_LOCKFILES, PY_PROJECT};
+use crate::core::gate::{self, Language, Package, Sharded, Unproven, PY_LOCKFILES, PY_PROJECT};
 use crate::engine::gate as run;
 
 use super::{Job, Made, Tester, Tried};
@@ -29,15 +29,13 @@ impl Tester for Mutmut {
     }
 
     fn test(&self, job: &Job) -> Result<Tried> {
-        // The gate names the mutants mutmut tests, but not by a shard yet.
-        if job.shard.is_some() {
-            bail!("--shard judges Rust alone for now, and the change has Python the gate judges: run it whole");
-        }
         let projects = job.by_project(|dir| python_project(job.root, dir));
         let scratch = run::checkout(job.root, job.out, job.left(), job.stop)?;
         let jobs = job.jobs.max(1);
         let (mut installed, mut engines) = (BTreeSet::new(), BTreeSet::new());
         let (mut mutants, mut untested, mut unproven) = (Vec::new(), Vec::new(), Vec::new());
+        // Every mutant of the changed lines, as `project/name`, for a shard.
+        let mut listed = Vec::new();
         let names: Vec<&String> = projects.keys().collect();
         for (at, (project, ranges)) in projects.iter().enumerate() {
             let dir = gate::installed_at(project, |dir| {
@@ -71,11 +69,17 @@ impl Tester for Mutmut {
                 ranges,
                 out: job.out,
                 jobs,
+                shard: job.shard.map(|shard| (shard, listed.len())),
                 deadline: job.deadline,
                 stop: job.stop,
                 tell: job.tell,
             };
-            let (tested, unmutated) = run::test_py(&mutmut, &scratch)?;
+            let run::Mutmutted {
+                tested,
+                unmutated,
+                listed: names_of,
+            } = run::test_py(&mutmut, &scratch)?;
+            listed.extend(names_of.iter().map(|name| gate::in_project(project, name)));
             if !tested.untested.is_empty() && at + 1 < names.len() {
                 let rest: Vec<&str> = names[at + 1..].iter().map(|name| name.as_str()).collect();
                 bail!(
@@ -110,7 +114,15 @@ impl Tester for Mutmut {
             untested,
             engines: engines.into_iter().collect(),
             jobs,
-            shard: None,
+            shard: job.shard.map(|shard| {
+                let names: Vec<&str> = listed.iter().map(String::as_str).collect();
+                Sharded {
+                    k: shard.k,
+                    n: shard.n,
+                    planned: listed.len(),
+                    planned_digest: gate::planned_digest(&names),
+                }
+            }),
             unproven,
         })
     }

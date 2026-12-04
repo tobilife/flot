@@ -2,7 +2,7 @@
 //! receipts into one: which mutants a shard tests, and what makes shards
 //! of the same judgment.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::str::FromStr;
 
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::digest;
 
-use super::{judge, Policy, Receipt, SCHEMA};
+use super::{in_project, judge, Language, Policy, Receipt, SCHEMA};
 
 /// One of `n` shards, the `k`th, counted from 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,10 +54,60 @@ impl Shard {
 pub struct Sharded {
     pub k: usize,
     pub n: usize,
-    /// How many mutants the change has, in every shard.
+    /// How many mutants of Rust and Python the change has, in every
+    /// shard. StrykerJS lists none before it tests them, so a shard of
+    /// JavaScript and TypeScript is every `n`th run of changed lines, and
+    /// their mutants are not counted.
     pub planned: usize,
-    /// Digest of their names, as cargo-mutants listed them.
+    /// Digest of their names, as cargo-mutants and mutmut listed them, and
+    /// of the runs of changed lines of JavaScript and TypeScript.
     pub planned_digest: String,
+}
+
+/// The changed lines a tester runs on, by project, then file in it, as
+/// runs of first and last line.
+pub type Runs = BTreeMap<String, BTreeMap<String, Vec<(u32, u32)>>>;
+
+/// The runs of changed lines of `projects` that `shard` tests: every `n`th
+/// of them all, from the `k`th, and what the receipt says of the shard: no
+/// mutant counted, and the digest of every run's name, as `web/a.ts:2-4`.
+pub fn runs_of(projects: Runs, shard: Shard) -> (Runs, Sharded) {
+    let (mut names, mut taken) = (Vec::new(), Runs::new());
+    for (project, files) in projects {
+        for (file, runs) in files {
+            for (from, to) in runs {
+                if shard.takes(names.len()) {
+                    let file_runs = taken.entry(project.clone()).or_default();
+                    file_runs.entry(file.clone()).or_default().push((from, to));
+                }
+                names.push(format!("{}:{from}-{to}", in_project(&project, &file)));
+            }
+        }
+    }
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let sharded = Sharded {
+        k: shard.k,
+        n: shard.n,
+        planned: 0,
+        planned_digest: planned_digest(&names),
+    };
+    (taken, sharded)
+}
+
+/// What the receipt says of a shard whose testers each said what their
+/// language's shard is: one's as it said; of more, the mutants they listed
+/// summed and the digest of their digests, in turn.
+pub fn combined(each: Vec<Sharded>) -> Option<Sharded> {
+    if each.len() < 2 {
+        return each.into_iter().next();
+    }
+    let digests: Vec<&str> = each.iter().map(|s| s.planned_digest.as_str()).collect();
+    Some(Sharded {
+        k: each[0].k,
+        n: each[0].n,
+        planned: each.iter().map(|s| s.planned).sum(),
+        planned_digest: planned_digest(&digests),
+    })
 }
 
 /// The digest of the names of a change's mutants, in the order listed.
@@ -125,10 +175,16 @@ pub fn merge(receipts: &[Receipt], digests: &[String], policy: &Policy) -> Resul
     let mut mutants: Vec<_> = receipts.iter().flat_map(|r| r.mutants.clone()).collect();
     mutants.sort();
     let untested = all(|r| &r.untested);
-    if mutants.len() + untested.len() != one.planned {
+    // StrykerJS's mutants are known only once tested: not counted.
+    let counted = |file: &str| Language::of(file) != Some(Language::JavaScript);
+    let listed = mutants.iter().filter(|m| counted(&m.file)).count()
+        + untested
+            .iter()
+            .filter(|u| counted(u.split_once(':').map_or(u.as_str(), |(file, _)| file)))
+            .count();
+    if listed != one.planned {
         bail!(
-            "the shards hold {} mutants, tested or not, but the change has {}",
-            mutants.len() + untested.len(),
+            "the shards hold {listed} mutants of Rust and Python, tested or not, but the change has {}",
             one.planned
         );
     }

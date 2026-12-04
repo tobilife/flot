@@ -216,7 +216,8 @@ workflow commands that mark each line no test caught a mutant of.
 
 **A change too large for one runner** is judged in shards, each on its
 own runner, and merged into the verdict one gate of it all comes to
-(Rust only, for now; [Shards](docs/gate.md#shards)):
+(Rust and Python by their mutants, JavaScript and TypeScript by runs of
+changed lines; [Shards](docs/gate.md#shards)):
 
 ```bash
 flot gate --shard 0/4 --out shard-0     # on each of four runners, 0/4 to 3/4; exits 0 once written

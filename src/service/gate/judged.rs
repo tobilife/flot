@@ -97,8 +97,6 @@ pub(super) fn judged(
         .jobs
         .unwrap_or_else(|| capacity::jobs(cores, capacity::available(), memory))
         .min(capacity::MOST_JOBS);
-    // StrykerJS and mutmut first: they refuse a shard before any time is
-    // spent.
     let mut testers: Vec<Box<dyn Tester>> = vec![Box::new(StrykerJs), Box::new(Mutmut)];
     if let Some(engine) = cargo {
         testers.push(Box::new(CargoMutants { engine, nextest }));
@@ -136,9 +134,7 @@ pub(super) fn judged(
         });
     }
     let shard = match request.shard {
-        Some(_) => tried
-            .iter()
-            .find_map(|tried| tried.shard.clone())
+        Some(_) => gate::combined(tried.iter().filter_map(|t| t.shard.clone()).collect())
             .or_else(|| tested::shard_of(Vec::new(), request.shard).1),
         None => None,
     };

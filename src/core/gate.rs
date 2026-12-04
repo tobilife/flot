@@ -23,7 +23,7 @@ pub use projects::{
 pub use ranges::ranges;
 pub use receipt::{Base, Envelope, Head, Mutant, Receipt, Signature, Signed, Unsigned, SCHEMA};
 pub use scope::{hides_mutants, scope, skips, Scope, Unproven};
-pub use shard::{merge, planned_digest, Shard, Sharded};
+pub use shard::{combined, merge, planned_digest, runs_of, Runs, Shard, Sharded};
 pub use verdict::{judge, Verdict};
 
 #[cfg(test)]

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+`flot gate --shard k/n` judges JavaScript, TypeScript and Python too:
+Python by every `n`th mutant mutmut lists of the changed lines, across the
+projects in turn, and JavaScript and TypeScript, whose mutants StrykerJS
+lists only as it tests them, by every `n`th run of changed lines. A shard's
+`planned` counts the mutants of Rust and Python, and `flot gate merge`
+checks that many against them; `planned_digest` covers the runs of
+JavaScript and TypeScript as well.
+
 `rust.nextest = true` in the gate's policy has cargo-mutants run the
 tests with cargo-nextest (`--test-tool=nextest`); the receipt's `engines`
 names its version. On flot's own `d59a947` since `2e9c281` (199 mutants, 4

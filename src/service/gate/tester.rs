@@ -96,6 +96,20 @@ pub(super) struct Tried {
     pub(super) unproven: Vec<Unproven>,
 }
 
+impl Tried {
+    /// A run of a shard that left the tester nothing to test.
+    pub(super) fn none(shard: Option<Sharded>) -> Tried {
+        Tried {
+            mutants: Vec::new(),
+            untested: Vec::new(),
+            engines: Vec::new(),
+            jobs: 1,
+            shard,
+            unproven: Vec::new(),
+        }
+    }
+}
+
 /// A mutation tester of one language.
 pub(super) trait Tester {
     /// The language whose code it tests.

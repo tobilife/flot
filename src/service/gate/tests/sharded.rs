@@ -31,6 +31,29 @@ fn sharded(
     (gated.envelope.receipt, gated.path)
 }
 
+/// The receipt of one gate of the change by `policy`, the receipt of each
+/// of `n` shards of it, and the one `flot gate merge` makes of them.
+#[cfg(unix)]
+pub(super) fn whole_shards_merged(
+    fixture: &Fixture,
+    policy: &Path,
+    n: usize,
+) -> (Receipt, Vec<Receipt>, Receipt) {
+    let (whole, _) = sharded(fixture, policy, None, None);
+    let (shards, paths): (Vec<Receipt>, Vec<PathBuf>) = (0..n)
+        .map(|k| sharded(fixture, policy, Some(Shard { k, n }), None))
+        .unzip();
+    let merged = merge(&Merging {
+        receipts: &paths,
+        policy: Some(policy),
+        out: &fixture.outside("merged"),
+        key: None,
+        trust: None,
+    })
+    .unwrap();
+    (whole, shards, merged.envelope.receipt)
+}
+
 #[test]
 fn a_change_judged_in_shards_and_merged_comes_to_what_one_gate_comes_to() {
     let fixture = Fixture::new();

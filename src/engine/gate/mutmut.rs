@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use anyhow::{bail, Context, Result};
 
-use crate::core::gate::Policy;
+use crate::core::gate::{Policy, Shard};
 use crate::core::mutants::mutmut::{self, Meta};
 use crate::engine::exec::StopSignal;
 
@@ -29,10 +29,24 @@ pub struct Mutmut<'a> {
     /// Where it writes its logs.
     pub out: &'a Path,
     pub jobs: usize,
+    /// The shard of the change's mutants to test, and how many the
+    /// projects before this one listed.
+    pub shard: Option<(Shard, usize)>,
     /// When the gate's budget runs out.
     pub deadline: Instant,
     pub stop: &'a StopSignal,
     pub tell: &'a Told<'a>,
+}
+
+/// What mutmut's testing of a project came to.
+pub struct Mutmutted {
+    /// Each mutant tested of the shard, or of all, and each the budget left.
+    pub tested: Tested,
+    /// Each changed file mutmut did not mutate.
+    pub unmutated: Vec<String>,
+    /// The name of every mutant of the changed lines, in a shard too, as
+    /// mutmut names them, in order.
+    pub listed: Vec<String>,
 }
 
 impl Mutmut<'_> {
@@ -94,10 +108,10 @@ fn mutated(dir: &Path, file: &str) -> PathBuf {
     dir.join("mutants").join(file)
 }
 
-/// What testing each mutant of the changed lines came to, in the
-/// checkout's project, and each changed file mutmut did not mutate: once
-/// the budget stops it, what it had tested.
-pub fn test(mutmut: &Mutmut, scratch: &Scratch) -> Result<(Tested, Vec<String>)> {
+/// What testing each mutant of the changed lines, or of the shard of them,
+/// came to, in the checkout's project, and each changed file mutmut did not
+/// mutate: once the budget stops it, what it had tested.
+pub fn test(mutmut: &Mutmut, scratch: &Scratch) -> Result<Mutmutted> {
     let (policy, out, project) = (mutmut.policy, mutmut.out, mutmut.project);
     let dir = scratch.at(project);
     (mutmut.tell)(&Step::Mutmut {
@@ -126,13 +140,28 @@ pub fn test(mutmut: &Mutmut, scratch: &Scratch) -> Result<(Tested, Vec<String>)>
             None => unmutated.push(file.clone()),
         }
     }
+    let listed: Vec<String> = chosen.values().flatten().cloned().collect();
+    if let Some((shard, before)) = mutmut.shard {
+        let mut index = before;
+        for names in chosen.values_mut() {
+            names.retain(|_| {
+                let taken = shard.takes(index);
+                index += 1;
+                taken
+            });
+        }
+    }
     let names: Vec<String> = chosen.values().flatten().map(|name| quoted(name)).collect();
     let mut tested = Tested {
         each: Vec::new(),
         untested: Vec::new(),
     };
     if names.is_empty() {
-        return Ok((tested, unmutated));
+        return Ok(Mutmutted {
+            tested,
+            unmutated,
+            listed,
+        });
     }
     let log = named(out, project, "mutmut.log");
     let jobs = mutmut.jobs;
@@ -170,5 +199,9 @@ pub fn test(mutmut: &Mutmut, scratch: &Scratch) -> Result<(Tested, Vec<String>)>
             tail(&log)
         );
     }
-    Ok((tested, unmutated))
+    Ok(Mutmutted {
+        tested,
+        unmutated,
+        listed,
+    })
 }

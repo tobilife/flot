@@ -1,5 +1,7 @@
 //! Shards: which mutants each tests, and their receipts merged.
 
+use std::collections::BTreeMap;
+
 use crate::core::mutants::Tested;
 
 use super::judging::mutant;
@@ -127,6 +129,67 @@ fn shards_not_of_one_judgment_or_not_all_of_it_are_not_merged() {
     let short = shard(1, 2, 2, Vec::new(), &[]);
     assert_eq!(
         refused(vec![zero(), short]),
-        "the shards hold 1 mutants, tested or not, but the change has 2"
+        "the shards hold 1 mutants of Rust and Python, tested or not, but the change has 2"
     );
+}
+
+#[test]
+fn javascript_is_sharded_by_runs_of_changed_lines_and_its_mutants_are_not_counted() {
+    let file = |name: &str, runs: Vec<(u32, u32)>| BTreeMap::from([(name.to_string(), runs)]);
+    let runs: Runs = BTreeMap::from([
+        (String::new(), file("a.ts", vec![(1, 2), (5, 5)])),
+        ("web".to_string(), file("b.ts", vec![(3, 4)])),
+    ]);
+    let (zero, sharded) = runs_of(runs.clone(), Shard { k: 0, n: 2 });
+    let wanted = BTreeMap::from([
+        (String::new(), file("a.ts", vec![(1, 2)])),
+        ("web".to_string(), file("b.ts", vec![(3, 4)])),
+    ]);
+    assert_eq!(zero, wanted);
+    let (one, other) = runs_of(runs.clone(), Shard { k: 1, n: 2 });
+    assert_eq!(
+        one,
+        BTreeMap::from([(String::new(), file("a.ts", vec![(5, 5)]))])
+    );
+    let names = ["a.ts:1-2", "a.ts:5-5", "web/b.ts:3-4"];
+    assert_eq!(sharded.planned_digest, planned_digest(&names));
+    assert_eq!(
+        (sharded.planned, &other.planned_digest),
+        (0, &sharded.planned_digest)
+    );
+    assert!(runs_of(runs, Shard { k: 3, n: 4 }).0.is_empty());
+
+    // Of one tester, its shard as it said; of more, summed and digested.
+    let rust = Sharded {
+        k: 0,
+        n: 2,
+        planned: 3,
+        planned_digest: "sha256:r".into(),
+    };
+    assert_eq!(combined(Vec::new()), None);
+    assert_eq!(combined(vec![rust.clone()]), Some(rust.clone()));
+    let both = combined(vec![sharded.clone(), rust]).unwrap();
+    assert_eq!((both.k, both.n, both.planned), (0, 2, 3));
+    let digests_of = [sharded.planned_digest.as_str(), "sha256:r"];
+    assert_eq!(both.planned_digest, planned_digest(&digests_of));
+
+    // What a shard tested of JavaScript is not counted against what the
+    // change listed.
+    let policy = parse_policy("").unwrap();
+    let js = Mutant {
+        file: "web/b.ts".into(),
+        language: Language::JavaScript,
+        ..at(3, Tested::Caught)
+    };
+    let zero = shard(0, 2, 2, vec![at(1, Tested::Caught), js], &["web/b.ts:4: m"]);
+    let one = shard(1, 2, 2, vec![at(2, Tested::Caught)], &["src/b.rs:9: m"]);
+    let said = merge(&[zero.clone(), one], &digests(2), &policy).unwrap_err();
+    assert_eq!(
+        said.to_string(),
+        "the shards hold 3 mutants of Rust and Python, tested or not, but the change has 2"
+    );
+    let one = shard(1, 2, 2, vec![at(2, Tested::Caught)], &[]);
+    let merged = merge(&[zero, one], &digests(2), &policy).unwrap();
+    assert_eq!(merged.mutants.len(), 3);
+    assert_eq!(merged.untested, ["web/b.ts:4: m"]);
 }

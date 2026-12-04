@@ -107,6 +107,7 @@ fn a_binary_is_counted_for_each_mutant_of_its_package_no_named_test_reached() {
 
 /// A test binary that traces function 1 as reached, then exits as
 /// `code`.
+#[cfg(unix)]
 fn script(dir: &Path, code: i32) -> PathBuf {
     let path = dir.join(format!("bin-{code}"));
     std::fs::write(
@@ -114,11 +115,8 @@ fn script(dir: &Path, code: i32) -> PathBuf {
         format!("#!/bin/sh\necho '1 main' >> \"$FLOT_SCHEMATA_TRACE/1\"\nexit {code}\n"),
     )
     .unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     path
 }
 

@@ -1260,6 +1260,15 @@ liveness, deadlock freedom, linearizability, vacuous truth)로 검은 상자 시
 - 하지 않은 것: 예산이 다 됐을 때 찾은 survivor 남기기(M6), MCP 진행 알림(서버→클라이언트
   스트리밍이 없음), 기록되는 limitation 안의 문서 링크를 전체 URL로(해시되는 영수증에 URL이 박힘).
 
+릴리스 PR #94의 `action` 실패 원인(PR #96에서 고침): 같은 커밋 `c7a1c42`가 PR에서는 UNVERIFIED,
+main push에서는 PASSED였다. PR에서는 base(`7cbca55`) 이후 `Cargo.toml`, `Cargo.lock`,
+`plugin.json`이 바뀌었고 셋 다 mutants step의 inputs라 cargo-mutants가 돌았지만 뮤턴트가 0개였다
+(`none_caught` → 미검증). push에서는 base가 자기 자신이라 `Unchanged`였다. 0.2.15는 PR 없이 push만
+했기 때문에 회귀가 아니라 처음 드러난 것이다. 수정: 뮤턴트가 0개이고 step이 읽는 바뀐 파일 중
+소스(`core::gate::Language`)가 없으면 claim이 서고, 그 파일들을 이름으로 대는 limitation이 붙는다.
+소스가 있는데 뮤턴트가 0개면 여전히 미검증이다. CI self-check가 `n > 3` 경계의 missed mutant를
+잡아 테스트를 더했다.
+
 교훈: 병렬 lane이 `CARGO_TARGET_DIR`를 나눠 쓰면 cargo가 다른 worktree의 빌드를 최신으로 보고
 그 바이너리로 테스트한다. 바꾼 파일을 `touch`하거나 "Compiling flot" 줄을 확인한다.
 

@@ -76,21 +76,34 @@ mod tests {
         let workflows = top.path().join(".github").join("workflows");
         std::fs::create_dir_all(&workflows).unwrap();
         std::fs::write(workflows.join("ci.yml"), "steps:\n  - run: cargo test\n").unwrap();
-        assert!(Gated::at(top.path()).is_none());
-        std::fs::write(
-            workflows.join("gate.yml"),
-            "steps:\n  - uses: tobilife/flot/gate@v0.3.0\n    with:\n      policy: \"./.github/flot-gate.toml\"   # optional\n      base: ${{ github.base_ref }}\n",
-        )
-        .unwrap();
         // Not a workflow, though it names the action.
         std::fs::write(
             workflows.join("notes.md"),
-            "policy: notes.toml tobilife/flot/gate",
+            "tobilife/flot/gate\npolicy: notes.toml\n",
+        )
+        .unwrap();
+        assert!(Gated::at(top.path()).is_none());
+        // A workflow past the largest read is not read; one as large is.
+        let sized = |size: u64| {
+            let mut text = String::from("uses: tobilife/flot/gate\n");
+            text.push_str(&"#".repeat(size as usize - text.len()));
+            text
+        };
+        std::fs::write(workflows.join("big.yml"), sized(LARGEST + 1)).unwrap();
+        assert!(Gated::at(top.path()).is_none());
+        std::fs::write(workflows.join("big.yml"), sized(LARGEST)).unwrap();
+        assert!(Gated::at(top.path()).is_some());
+
+        let top = tempfile::tempdir().unwrap();
+        let workflows = top.path().join(".github").join("workflows");
+        std::fs::create_dir_all(&workflows).unwrap();
+        std::fs::write(
+            workflows.join("gate.yaml"),
+            "steps:\n  - uses: tobilife/flot/gate@v0.3.0\n    with:\n      policy: \"./.github/flot-gate.toml\"   # optional\n      base: ${{ github.base_ref }}\n",
         )
         .unwrap();
         let gated = Gated::at(top.path()).unwrap();
         assert!(gated.policy(".github/flot-gate.toml").is_some());
-        assert!(gated.policy("notes.toml").is_none());
         assert!(gated.policy(".github/other.toml").is_none());
         assert_eq!(policy_of("      policy: ${{ inputs.policy }}"), None);
         assert_eq!(policy_of("      policy:"), None);

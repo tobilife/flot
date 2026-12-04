@@ -64,9 +64,18 @@ fn code_under_a_directory_b_is_mutated_and_a_change_with_no_mutant_is_unproven()
 fn an_output_directory_is_one_gate_s_alone() {
     let outside = tempfile::tempdir().unwrap();
     let named = outside.path().join("out");
+    let taken = |out: &std::path::Path| {
+        let error = out::claim(out).unwrap_err().to_string();
+        assert!(error.ends_with("is not empty; the gate writes into a directory of its own"));
+    };
     let _first = out::claim(&named).unwrap();
-    let error = out::claim(&named).unwrap_err().to_string();
-    assert!(error.ends_with("is not empty; the gate writes into a directory of its own"));
+    taken(&named);
+    // Holding something else, it is refused and left as it was.
+    let other = outside.path().join("other");
+    std::fs::create_dir(&other).unwrap();
+    std::fs::write(other.join("notes"), "").unwrap();
+    taken(&other);
+    assert_eq!(std::fs::read_dir(&other).unwrap().count(), 1);
     // Unnamed, a second gate of the same commit in the same millisecond
     // gets a directory of its own.
     let unnamed = outside.path().join("state/abc-42");
@@ -77,6 +86,9 @@ fn an_output_directory_is_one_gate_s_alone() {
         .collect();
     assert_eq!(names, ["abc-42", "abc-42-1", "abc-42-2"]);
     assert!(made.iter().all(|path| out::claim(path).is_ok()));
+    // Where none can be made, the error is why.
+    let error = out::fresh(&outside.path().join("x".repeat(300))).unwrap_err();
+    assert!(error.to_string().starts_with("cannot create "), "{error}");
 }
 
 #[cfg(unix)]

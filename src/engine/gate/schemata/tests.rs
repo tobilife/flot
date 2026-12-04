@@ -2,9 +2,9 @@
 
 use super::trace::{failed, failed_line, timeout};
 use super::work::package;
-use super::{caught, Fast};
+use super::{caught, locked, Fast};
 use crate::core::gate::parse_policy;
-use crate::engine::exec::Outcome;
+use crate::engine::exec::{Outcome, StopSignal};
 
 #[test]
 fn a_package_is_named_from_its_id_as_cargo_spells_it() {
@@ -114,4 +114,32 @@ fn a_mutant_may_run_five_times_as_long_as_its_tests_did_and_20_s_at_least_unless
     assert_eq!(timeout(None, secs(5)), secs(25));
     assert_eq!(timeout(None, secs(10)), secs(50));
     assert_eq!(timeout(Some(3), secs(10)), secs(3));
+}
+
+#[test]
+fn the_cache_another_gate_holds_is_waited_for_until_the_budget_or_a_stop() {
+    let outside = tempfile::tempdir().unwrap();
+    let path = outside.path().join("lock");
+    let open = || std::fs::File::create(&path).unwrap();
+    let held = open();
+    held.lock().unwrap();
+    let policy = parse_policy("").unwrap();
+    let stop = StopSignal::default();
+    let waited = |millis: u64| {
+        let fast = Fast {
+            policy: &policy,
+            cache: outside.path(),
+            jobs: 1,
+            memory: 1 << 30,
+            deadline: std::time::Instant::now() + std::time::Duration::from_millis(millis),
+            stop: &stop,
+        };
+        locked(&open(), &fast).map_err(|error| error.to_string())
+    };
+    let ran_out = "the gate's budget ran out while another gate of this work tree held its cache";
+    assert_eq!(waited(300), Err(ran_out.into()));
+    stop.stop();
+    assert_eq!(waited(60_000), Err("the gate was stopped".into()));
+    drop(held);
+    assert_eq!(waited(0), Ok(()));
 }

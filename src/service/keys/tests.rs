@@ -155,4 +155,8 @@ fn keys_ensured_at_once_are_one_key_created_once() {
     let key = load(&path).unwrap().public_key();
     assert!(ensured.iter().all(|(each, _)| each.public_key() == key));
     assert!(!ensure(&path).unwrap().1);
+    // Where none can be made, the error is why, not that there is none.
+    let blocked = dir.path().join("signing.key/inner.key");
+    let error = format!("{:#}", ensure(&blocked).err().unwrap());
+    assert!(error.starts_with("cannot create "), "{error}");
 }

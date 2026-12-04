@@ -135,14 +135,18 @@ pub fn generate(path: &Path) -> Result<SigningKeyFile> {
     getrandom::fill(&mut secret)
         .map_err(|error| anyhow::anyhow!("the OS random source failed: {error}"))?;
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("cannot create {}", parent.display()))?;
     }
-    write_owner_only(path, hex::encode(secret).as_bytes()).map_err(|error| match error.kind() {
-        std::io::ErrorKind::AlreadyExists => anyhow::Error::new(error).context(format!(
-            "{} already exists; flot will not replace a signing key",
-            path.display()
-        )),
-        _ => anyhow::Error::new(error).context(format!("cannot write {}", path.display())),
+    write_owner_only(path, hex::encode(secret).as_bytes()).with_context(|| {
+        if path.exists() {
+            format!(
+                "{} already exists; flot will not replace a signing key",
+                path.display()
+            )
+        } else {
+            format!("cannot write {}", path.display())
+        }
     })?;
     Ok(SigningKeyFile {
         path: path.to_path_buf(),
@@ -154,18 +158,12 @@ pub fn generate(path: &Path) -> Result<SigningKeyFile> {
 /// call created it. When another flot creates it at the same moment, theirs
 /// is the key, as if it had been there before.
 pub fn ensure(path: &Path) -> Result<(SigningKeyFile, bool)> {
-    if !path.exists() {
-        match generate(path) {
-            Ok(key) => return Ok((key, true)),
-            Err(error)
-                if error
-                    .downcast_ref::<std::io::Error>()
-                    .map(std::io::Error::kind)
-                    == Some(std::io::ErrorKind::AlreadyExists) => {}
-            Err(error) => return Err(error),
-        }
+    match generate(path) {
+        Ok(key) => Ok((key, true)),
+        // Not made here, but there: it was before, or another flot made it.
+        Err(_) if path.exists() => Ok((load(path)?, false)),
+        Err(error) => Err(error),
     }
-    Ok((load(path)?, false))
 }
 
 pub fn load(path: &Path) -> Result<SigningKeyFile> {

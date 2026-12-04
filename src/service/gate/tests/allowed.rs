@@ -54,7 +54,8 @@ fn a_mutant_the_policy_allows_by_its_code_lets_the_change_pass() {
         "[[allow]]\nfile = \"src/lib.rs\"\nmutation = \"{}\"\ncode = \"{}\"\nreason = \"{reason}\"\n",
         missed.mutation, missed.code
     ));
-    let passed = fixture.gate(&policy, None).unwrap().envelope.receipt;
+    let passed = fixture.gate(&policy, None).unwrap();
+    let (passed, passed_path) = (passed.envelope.receipt, passed.path);
     assert_eq!(
         (passed.verdict, &passed.reasons[..]),
         (Verdict::Pass, &[][..]),
@@ -66,6 +67,21 @@ fn a_mutant_the_policy_allows_by_its_code_lets_the_change_pass() {
         .filter_map(|mutant| Some((mutant.mutation.as_str(), mutant.allowed.as_deref()?)))
         .collect();
     assert_eq!(allowed, [("replace > with >= in larger", reason)]);
+    let checked = |policy: &std::path::Path| {
+        let checked = super::super::verify(fixture.root(), &passed_path, Some(policy), None);
+        checked.unwrap().refusals
+    };
+    assert_eq!(checked(&policy), Vec::<String>::new());
+    // By a policy without the entry, the mark is not the policy's.
+    let plain = fixture.outside("plain.toml");
+    std::fs::write(&plain, "jobs = 1\n").unwrap();
+    let refused = checked(&plain);
+    let not_allowed =
+        "replace > with >= in larger says the policy allows it, which the policy does not";
+    assert!(
+        refused.iter().any(|refusal| refusal.ends_with(not_allowed)),
+        "{refused:?}"
+    );
 
     // The comparison written the other way round: its mutant is another,
     // which the policy does not allow.

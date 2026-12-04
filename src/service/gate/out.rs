@@ -118,17 +118,20 @@ pub(super) fn claim(out: &Path) -> Result<std::fs::File> {
         )
     };
     std::fs::create_dir_all(out).with_context(|| format!("cannot create {}", out.display()))?;
-    if std::fs::read_dir(out)?.next().is_some() {
-        return Err(taken());
-    }
-    std::fs::OpenOptions::new()
+    let diff = out.join("changes.diff");
+    let file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
-        .open(out.join("changes.diff"))
+        .open(&diff)
         .map_err(|error| match error.kind() {
             std::io::ErrorKind::AlreadyExists => taken(),
             _ => anyhow!("cannot write in {}: {error}", out.display()),
-        })
+        })?;
+    if std::fs::read_dir(out)?.count() > 1 {
+        let _ = std::fs::remove_file(&diff);
+        return Err(taken());
+    }
+    Ok(file)
 }
 
 /// A directory made for this gate alone: `named`, or, when another gate
@@ -137,11 +140,12 @@ pub(super) fn fresh(named: &Path) -> Result<PathBuf> {
     let parent = named.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(parent)
         .with_context(|| format!("cannot create {}", parent.display()))?;
-    for n in 0u32.. {
+    let names = std::iter::once(named.as_os_str().to_owned()).chain((1..1000).map(|n| {
         let mut name = named.as_os_str().to_owned();
-        if n > 0 {
-            name.push(format!("-{n}"));
-        }
+        name.push(format!("-{n}"));
+        name
+    }));
+    for name in names {
         let path = PathBuf::from(name);
         match std::fs::create_dir(&path) {
             Ok(()) => return Ok(path),
@@ -149,5 +153,5 @@ pub(super) fn fresh(named: &Path) -> Result<PathBuf> {
             Err(error) => bail!("cannot create {}: {error}", path.display()),
         }
     }
-    unreachable!("a name is free before u32 runs out")
+    bail!("{} and the 999 names after it are taken", named.display())
 }

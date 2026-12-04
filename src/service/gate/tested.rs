@@ -126,34 +126,49 @@ pub(super) fn tested(testing: &Testing) -> Result<Found> {
             done: 0,
             of: rest.len(),
         });
-        // cargo-mutants' `--re` does not leave out every kind of mutant:
-        // one it tests again stays as the schemata found it.
         let ran = run::test(testing.root, &tested)?;
-        let again: Vec<Outcome> = ran
-            .outcomes
-            .into_iter()
-            .filter(|outcome| rest.contains(&outcome.mutant.name))
-            .collect();
-        match ran.cut {
-            // Nothing tested shows nothing: the gate could not judge.
-            Some(cut) if caught.is_empty() && again.is_empty() => return Err(cut.into()),
-            Some(_) => untested = rest_of(testing.listed, &caught, &again),
-            None => {
-                if let Some(lost) = rest
-                    .iter()
-                    .find(|name| !again.iter().any(|outcome| outcome.mutant.name == **name))
-                {
-                    bail!("cargo-mutants did not test {lost}");
-                }
-            }
-        }
+        let (again, left_out) = after(testing.listed, &caught, &rest, ran)?;
         outcomes.extend(again);
+        untested = left_out;
     }
     Ok(Found {
         outcomes,
         fast: caught.len(),
         untested,
     })
+}
+
+/// What cargo-mutants' run of `rest`, the mutants `listed` the schemata
+/// did not catch, came to: each it tested, and the indexes of those the
+/// budget left untested. Refused when the budget cut it short before any
+/// mutant was tested, which shows nothing, or it left one out unasked.
+fn after(
+    listed: &[run::Listed],
+    caught: &BTreeSet<usize>,
+    rest: &[String],
+    ran: run::Ran,
+) -> Result<(Vec<Outcome>, Vec<usize>)> {
+    // cargo-mutants' `--re` does not leave out every kind of mutant: one
+    // it tests again stays as the schemata found it.
+    let again: Vec<Outcome> = ran
+        .outcomes
+        .into_iter()
+        .filter(|outcome| rest.contains(&outcome.mutant.name))
+        .collect();
+    match ran.cut {
+        Some(cut) if caught.is_empty() && again.is_empty() => Err(cut.into()),
+        Some(_) => {
+            let untested = rest_of(listed, caught, &again);
+            Ok((again, untested))
+        }
+        None => match rest
+            .iter()
+            .find(|name| !again.iter().any(|outcome| outcome.mutant.name == **name))
+        {
+            Some(lost) => bail!("cargo-mutants did not test {lost}"),
+            None => Ok((again, Vec::new())),
+        },
+    }
 }
 
 /// The indexes of the mutants `listed` that are neither `caught` by the
@@ -167,3 +182,6 @@ fn rest_of(listed: &[run::Listed], caught: &BTreeSet<usize>, tested: &[Outcome])
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

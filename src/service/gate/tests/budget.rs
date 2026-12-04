@@ -38,7 +38,7 @@ fn waiting() -> Fixture {
 
 /// The budget these gates run out of: the tests unmutated end well before
 /// it on a slow, busy runner, and each test waits it out, mostly asleep.
-const BUDGET: u64 = 120;
+const BUDGET: u64 = 90;
 
 /// The gate on [`waiting`] by the policy of [`BUDGET`] with
 /// `way` in its `[rust]`, past its budget once it tested what `is_one`
@@ -85,36 +85,4 @@ fn a_gate_past_its_budget_on_the_schemata_judges_what_it_tested() {
 #[test]
 fn a_gate_past_its_budget_in_cargo_mutants_judges_what_it_tested() {
     judged_past_the_budget("schemata = false\n");
-}
-
-/// Past the budget with the tests passed unmutated but no mutant tested,
-/// nothing shows anything: the gate could not judge, and says where it
-/// ran out.
-#[test]
-fn a_gate_past_its_budget_before_any_mutant_is_tested_is_an_error() {
-    let fixture = Fixture::new();
-    fixture.edit(
-        "#[cfg(test)]",
-        "pub fn seven() -> u32 {\n    7\n}\n\n#[cfg(test)]",
-    );
-    fixture.edit(
-        "        assert_eq!(super::add(2, 3), 5);\n    }",
-        "        assert_eq!(super::add(2, 3), 5);
-    }
-
-    #[test]
-    fn seven() {
-        while super::seven() != 7 {
-            std::thread::sleep(std::time::Duration::from_secs(1));
-        }
-    }",
-    );
-    fixture.commit("seven, whose test waits");
-    let policy = format!("budget_secs = {BUDGET}\n[rust]\ntimeout_secs = 600\nschemata = false\n");
-    let error = match fixture.gate(&fixture.policy(&policy), None) {
-        Ok(gated) => panic!("{:#?}", gated.envelope.receipt),
-        Err(error) => format!("{error:#}"),
-    };
-    let said = format!("the gate ran past its budget of {BUDGET} s, the policy's `budget_secs`, while cargo-mutants tested the mutants, 0 of 2 tested; cargo-mutants' log is ");
-    assert!(error.starts_with(&said), "{error}");
 }

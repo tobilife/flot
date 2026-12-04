@@ -796,13 +796,24 @@ install = "uv sync --frozen"
 - 계획(`plan`) 단계는 없다: 뮤턴트 목록은 리포트에서 얻고, 완결성은 `Pending`/모르는 상태를 ERROR로
   본다. `Ignored`는 세지 않는다. 그래서 예산은 부분 판정 없이 넘으면 ERROR이고, `--shard`는 JS가
   판정 대상이면 거부한다.
-- Tester trait은 아직 만들지 않았다: 엔진이 둘뿐이라 `service/gate/judged.rs`가 언어별로 부른다.
-  세 번째 엔진(M10) 때 공통 계약을 뽑는다.
+- Tester trait은 다음 PR(#100)에서 만들었다(아래 기록).
 - 러너는 정책 `js.runner`, 없으면 `package.json`이 이름을 댄 `@stryker-mutator/<runner>-runner`,
   없으면 `command`(`npm test`).
 - 통합 테스트는 `#[ignore]`이고 CI `gate-js` job이 `FLOT_GATE_JS_MODULES`(저장소 밖에 설치한
   node_modules)를 `js.install = "ln -s …"`로 연결해 돌린다. 저장소의 `stryker.config.json`에
   `mutate: []`를 심어도 FAIL→PASS가 나오고 `git status --ignored`가 비어 있다.
+
+구현 기록 (PR #100, 2026-12-04): `Tester` trait. §6.1의 `plan`/`test(ids)` 모양이 아니라
+`service/gate/tester.rs`의 `language()`와 `test(&Job) -> Tried`다.
+- 이유: StrykerJS에는 목록만 내는 모드가 없고 id 부분집합을 받지 못한다. cargo-mutants 쪽은 스키마타
+  빠른 길, 예산 부분 판정, shard가 목록과 얽혀 있다. 두 엔진이 실제로 공유하는 계약은 "판정할 파일과
+  예산을 받아 영수증 모양의 `Mutant`, `untested`, `engines`, `jobs`, `shard`를 낸다"이다.
+- 위치: 스키마타와 예산 조율이 service에 있으므로 trait도 service에 두고, 구현 `CargoMutants`와
+  `StrykerJs`는 engine 함수를 부른다(어댑터→service→engine 방향 유지).
+- `judged.rs`는 언어별 분기 없이 testers를 돌며 `scope.judged`에서 그 언어 파일이 있는 것만 실행한다.
+  StrykerJS를 먼저 돌려 shard 거부가 cargo-mutants 시간을 쓰기 전에 나게 했다.
+- 영수증 쪽 변환(놓친 뮤턴트만 diff와 허용 이유를 갖는다)은 `Made::mutant` 하나로 합쳤다.
+- 다음 언어(M10 Python)는 `Tester` 구현 하나와 `Language`별 `code`/`review` 정책을 더하면 된다.
 
 ### 6.3 P3c: 자체 엔진 (tree-sitter), Python 먼저 (M10), Go (M12)
 

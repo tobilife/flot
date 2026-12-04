@@ -19,6 +19,7 @@ mod merge;
 mod out;
 mod receipt;
 mod tested;
+mod tester;
 mod told;
 mod verify;
 

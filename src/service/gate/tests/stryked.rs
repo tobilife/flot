@@ -118,8 +118,29 @@ fn what_stryker_reports_is_judged_in_the_receipt_and_the_checkout_is_removed() {
     );
 }
 
+/// The first of two shards of the gate on HEAD by `policy`, and each step
+/// it told.
+fn told_shard(
+    fixture: &Fixture,
+    policy: &str,
+) -> (anyhow::Result<super::super::Gated>, Vec<String>) {
+    told_of(
+        fixture,
+        policy,
+        Some(crate::core::gate::Shard { k: 0, n: 2 }),
+    )
+}
+
 /// The gate on HEAD by `policy`, and each step it told.
 fn told(fixture: &Fixture, policy: &str) -> (anyhow::Result<super::super::Gated>, Vec<String>) {
+    told_of(fixture, policy, None)
+}
+
+fn told_of(
+    fixture: &Fixture,
+    policy: &str,
+    shard: Option<crate::core::gate::Shard>,
+) -> (anyhow::Result<super::super::Gated>, Vec<String>) {
     let told = std::sync::Mutex::new(Vec::new());
     let gated = gate(&Request {
         root: fixture.root(),
@@ -128,7 +149,7 @@ fn told(fixture: &Fixture, policy: &str) -> (anyhow::Result<super::super::Gated>
         out: Some(&fixture.outside("out")),
         key: None,
         cache: Some(&fixture.outside("cache")),
-        shard: None,
+        shard,
         stop: &Default::default(),
         progress: Some(&|step: &Step| told.lock().unwrap().push(step.to_string())),
     });
@@ -155,6 +176,14 @@ fn stryker_not_installed_failing_or_past_the_budget_is_an_error() {
         said.contains("StrykerJS failed; its log, ")
             && said.ends_with("one line\nthe last line said"),
         "{said}"
+    );
+    // StrykerJS takes no shard: refused before anything is tested.
+    let (gated, told) = self::told_shard(&fixture, &installing("report"));
+    let said = format!("{:#}", gated.err().unwrap());
+    assert!(said.ends_with("--shard judges Rust alone for now, and the change has JavaScript or TypeScript the gate judges: run it whole"), "{said}");
+    assert!(
+        !told.iter().any(|line| line.starts_with("stryker  ")),
+        "{told:?}"
     );
     let said = error(&installing("sleep"));
     assert!(

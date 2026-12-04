@@ -1,19 +1,20 @@
 //! Judging a change into the output directory the gate took: what of it
 //! each tester judges, testing their mutants, and the receipt.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 
 use crate::core::gate::{self, Language, Policy};
 use crate::core::mutants;
 use crate::engine::capacity;
 use crate::engine::gate::{self as run, Step};
 
+use super::tester::{CargoMutants, Job, StrykerJs, Tester};
 use super::told::Teller;
-use super::{keys, out, receipt, tested, Gated, Request};
+use super::{keys, receipt, tested, Gated, Request};
 
 /// What the gate read before it took its output directory, and that
 /// directory.
@@ -57,10 +58,10 @@ pub(super) fn judged(
         root.join("Cargo.toml").is_file(),
         root.join("package.json").is_file(),
     );
-    let mut engines = Vec::new();
-    if rust {
-        engines.push(run::engine(root, stop)?);
-    }
+    let cargo = match rust {
+        true => Some(run::engine(root, stop)?),
+        false => None,
+    };
 
     let whole = mutants::files(&change.whole).context("cannot read the change git gives")?;
     let changes = mutants::changes(&change.whole).context("cannot read the change git gives")?;
@@ -83,31 +84,6 @@ pub(super) fn judged(
         .map(|file| file.path.clone())
         .collect();
     let scope = gate::scope(&whole, &left_in, (&visited, &marked), js, &policy);
-    let of = |language: Language| -> Vec<&String> {
-        let judged = scope.judged.iter();
-        judged
-            .filter(|path| Language::of(path) == Some(language))
-            .collect()
-    };
-    let scripts = of(Language::JavaScript);
-    if request.shard.is_some() && !scripts.is_empty() {
-        bail!("--shard judges Rust alone for now, and the change has JavaScript or TypeScript the gate judges: run it whole");
-    }
-
-    let listed = if of(Language::Rust).is_empty() {
-        Vec::new()
-    } else {
-        run::listed(root, &policy, &changes_path, left(), stop)?
-    };
-    let (listed, shard) = tested::shard_of(listed, request.shard);
-    // StrykerJS lists its mutants only as it tests them.
-    let rusts = of(Language::Rust).len();
-    if rusts > 0 || scripts.is_empty() {
-        teller.tell(&Step::Listed {
-            mutants: listed.len(),
-            files: rusts,
-        });
-    }
     let memory = policy
         .memory_mb
         .map_or(capacity::MEMORY, |mib| mib.saturating_mul(1 << 20));
@@ -116,61 +92,58 @@ pub(super) fn judged(
         .jobs
         .unwrap_or_else(|| capacity::jobs(cores, capacity::available(), memory))
         .min(capacity::MOST_JOBS);
-    let jobs = most.min(listed.len()).max(1);
-    let cache = match request.cache {
-        Some(cache) => Ok(cache.to_path_buf()),
-        None => std::fs::canonicalize(root)
-            .map_err(anyhow::Error::from)
-            .and_then(|top| out::cache(|name| std::env::var_os(name), cfg!(windows), &top)),
-    };
-    let found = tested::tested(&tested::Testing {
-        root,
-        policy: &policy,
-        listed: &listed,
-        whole: shard.is_none(),
-        changes: &changes_path,
-        out,
-        jobs,
-        memory,
-        cache,
-        deadline: started + budget,
-        stop,
-        tell: &|step| teller.tell(step),
-    })?;
-    let ranges: BTreeMap<String, Vec<(u32, u32)>> = gate::ranges(&changes)
-        .into_iter()
-        .filter(|(path, _)| scripts.contains(&path))
-        .collect();
-    let scripts = match ranges.is_empty() {
-        true => Vec::new(),
-        false => {
-            let (scratch, engine) = run::install_js(root, &policy, out, left(), stop)?;
-            engines.push(engine);
-            let stryker = run::Stryker {
-                policy: &policy,
-                ranges: &ranges,
-                out,
-                jobs: most.max(1),
-                timeout: left(),
-                stop,
-                tell: &|step| teller.tell(step),
-            };
-            run::test_js(&stryker, &scratch)?
+    // StrykerJS first: it refuses a shard before any time is spent.
+    let mut testers: Vec<Box<dyn Tester>> = vec![Box::new(StrykerJs)];
+    if let Some(engine) = cargo {
+        testers.push(Box::new(CargoMutants { engine }));
+    }
+    let mut tried = Vec::new();
+    for tester in &testers {
+        let files: Vec<&String> = scope
+            .judged
+            .iter()
+            .filter(|path| Language::of(path) == Some(tester.language()))
+            .collect();
+        if files.is_empty() {
+            continue;
         }
+        tried.push(tester.test(&Job {
+            root,
+            policy: &policy,
+            changes: &changes,
+            changes_path: &changes_path,
+            files: &files,
+            out,
+            shard: request.shard,
+            jobs: most,
+            memory,
+            cache: request.cache,
+            deadline: started + budget,
+            stop,
+            tell: &|step| teller.tell(step),
+        })?);
+    }
+    if tried.is_empty() {
+        teller.tell(&Step::Listed {
+            mutants: 0,
+            files: 0,
+        });
+    }
+    let shard = match request.shard {
+        Some(_) => tried
+            .iter()
+            .find_map(|tried| tried.shard.clone())
+            .or_else(|| tested::shard_of(Vec::new(), request.shard).1),
+        None => None,
     };
     receipt::written(receipt::Judged {
-        root,
         policy: &policy,
         policy_digest,
         key: key.as_ref(),
         change,
-        engines,
-        found,
-        scripts,
-        listed: &listed,
+        tried,
         scope,
         shard,
-        jobs,
         started,
         out,
     })

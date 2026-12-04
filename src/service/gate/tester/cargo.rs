@@ -1,0 +1,112 @@
+//! Rust's tester: cargo-mutants lists the mutants of the change, the
+//! schemata test them first, and cargo-mutants each they did not catch.
+
+use std::collections::BTreeMap;
+
+use anyhow::{Context, Result};
+
+use crate::core::gate::{Language, Policy};
+use crate::engine::gate::{self as run, Step};
+
+use super::super::{out, tested};
+use super::{Job, Made, Tester, Tried};
+
+/// cargo-mutants, by its name and version.
+pub(in super::super) struct CargoMutants {
+    pub(in super::super) engine: String,
+}
+
+impl Tester for CargoMutants {
+    fn language(&self) -> Language {
+        Language::Rust
+    }
+
+    fn test(&self, job: &Job) -> Result<Tried> {
+        let listed = run::listed(job.root, job.policy, job.changes_path, job.left(), job.stop)?;
+        let (listed, shard) = tested::shard_of(listed, job.shard);
+        (job.tell)(&Step::Listed {
+            mutants: listed.len(),
+            files: job.files.len(),
+        });
+        let jobs = job.jobs.min(listed.len()).max(1);
+        let cache = match job.cache {
+            Some(cache) => Ok(cache.to_path_buf()),
+            None => std::fs::canonicalize(job.root)
+                .map_err(anyhow::Error::from)
+                .and_then(|top| out::cache(|name| std::env::var_os(name), cfg!(windows), &top)),
+        };
+        let found = tested::tested(&tested::Testing {
+            root: job.root,
+            policy: job.policy,
+            listed: &listed,
+            whole: shard.is_none(),
+            changes: job.changes_path,
+            out: job.out,
+            jobs,
+            memory: job.memory,
+            cache,
+            deadline: job.deadline,
+            stop: job.stop,
+            tell: job.tell,
+        })?;
+        let mut engines = vec![self.engine.clone()];
+        if found.fast > 0 {
+            engines.push("flot schemata".to_string());
+        }
+        Ok(Tried {
+            mutants: mutants(job.root, job.policy, &listed, found.outcomes)?,
+            untested: found
+                .untested
+                .iter()
+                .map(|&index| {
+                    let mutant = &listed[index].mutant;
+                    format!("{}:{}: {}", mutant.file, mutant.line(), mutant.mutation())
+                })
+                .collect(),
+            engines,
+            jobs,
+            shard,
+        })
+    }
+}
+
+/// Each of `outcomes` as the receipt holds it, the code it replaces read
+/// from the work tree at `root`.
+fn mutants(
+    root: &std::path::Path,
+    policy: &Policy,
+    listed: &[run::Listed],
+    outcomes: Vec<crate::core::mutants::Outcome>,
+) -> Result<Vec<crate::core::gate::Mutant>> {
+    let mut texts = BTreeMap::new();
+    let mut found = Vec::new();
+    for outcome in outcomes {
+        let file = &outcome.mutant.file;
+        if !texts.contains_key(file) {
+            let text = std::fs::read_to_string(root.join(file))
+                .with_context(|| format!("cannot read {file}, which a mutant is of"))?;
+            texts.insert(file.clone(), text);
+        }
+        let code = outcome
+            .mutant
+            .code(&texts[file])
+            .with_context(|| format!("{} is placed outside {file}", outcome.mutant.name))?;
+        let name = &outcome.mutant.name;
+        let diff = || {
+            listed
+                .iter()
+                .find(|l| l.mutant.name == *name)
+                .map(|l| l.diff.clone())
+        };
+        let made = Made {
+            file: file.clone(),
+            line: outcome.mutant.line(),
+            mutation: outcome.mutant.mutation().to_string(),
+            code,
+            result: outcome.tested,
+            diff: &diff,
+        };
+        found.push(made.mutant(Language::Rust, policy));
+    }
+    Ok(found)
+}

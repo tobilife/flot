@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use crate::core::gate::Verdict;
 use crate::service::Workspace;
 
-use super::super::gate::next;
+use super::super::gate::{next, UNCHECKED};
 use super::super::Server;
 use super::call;
 
@@ -107,14 +107,22 @@ fn what_the_gate_cannot_judge_is_an_error_it_names_not_a_protocol_error() {
         assert_eq!(result["isError"], true, "{result}");
         let said = &result["structuredContent"];
         assert_eq!(said["verdict"], "ERROR", "{said}");
-        assert_eq!(said["next"], next(Verdict::Error));
+        if name == "flot_gate_verify" {
+            // A receipt that could not be checked does not hold, and what
+            // to do is about the receipt, not about what is uncommitted.
+            assert_eq!(said["verified"], false, "{said}");
+            assert_eq!(said["next"], UNCHECKED);
+        } else {
+            assert_eq!(said.get("verified"), None, "{said}");
+            assert_eq!(said["next"], next(Verdict::Error));
+        }
         said["error"].as_str().unwrap().to_string()
     };
     let nowhere = tempfile::tempdir().unwrap();
     let said = erred(&server(nowhere.path()), "flot_gate", json!({}));
     assert!(said.contains("not in a git repository"), "{said}");
 
-    let (repo, _outside) = repository();
+    let (repo, outside) = repository();
     let server = server(repo.path());
     // A path is from the top of the work tree, not where the server runs.
     let said = erred(&server, "flot_gate", json!({ "policy": "policy.toml" }));
@@ -125,6 +133,14 @@ fn what_the_gate_cannot_judge_is_an_error_it_names_not_a_protocol_error() {
         json!({ "receipt": "../no-receipt.json" }),
     );
     assert!(said.contains("cannot read the receipt"), "{said}");
+    let old = outside.path().join("old-receipt.json");
+    std::fs::write(&old, r#"{"schema": "flot-gate-receipt-v1"}"#).unwrap();
+    let said = erred(
+        &server,
+        "flot_gate_verify",
+        json!({ "receipt": old.to_str().unwrap() }),
+    );
+    assert!(said.contains("is not a gate receipt"), "{said}");
     std::fs::write(repo.path().join("loose.rs"), "").unwrap();
     let said = erred(&server, "flot_gate", json!({}));
     assert!(said.contains("loose.rs"), "{said}");

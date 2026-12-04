@@ -24,12 +24,25 @@ pub(super) fn next(verdict: Verdict) -> &'static str {
     }
 }
 
+/// What an agent does when a receipt could not be checked at all.
+pub(super) const UNCHECKED: &str = "The receipt could not be checked, so it does not hold: report `error` to the user as it is, and rely on no verdict it states. If `receipt` did not name the receipt flot_gate wrote, its `receipt_path`, call flot_gate_verify again with that; anything else is for the user to fix.";
+
 /// The gate's answer when it could not judge, as `flot gate --json` gives it.
 fn failed(error: &anyhow::Error) -> Value {
     json!({
         "verdict": Verdict::Error,
         "error": format!("{error:#}"),
         "next": next(Verdict::Error),
+    })
+}
+
+/// A receipt's check when it could not be made: one that does not hold.
+fn unchecked(error: &anyhow::Error) -> Value {
+    json!({
+        "verified": false,
+        "verdict": Verdict::Error,
+        "error": format!("{error:#}"),
+        "next": UNCHECKED,
     })
 }
 
@@ -42,11 +55,15 @@ impl Server {
         arguments: &Value,
         stop: &StopSignal,
     ) -> (Value, bool) {
-        let answered = match name {
-            "flot_gate" => self.gate(arguments, stop).map(|value| (value, false)),
-            _ => self.gate_verify(arguments),
-        };
-        answered.unwrap_or_else(|error| (failed(&error), true))
+        match name {
+            "flot_gate" => self
+                .gate(arguments, stop)
+                .map(|value| (value, false))
+                .unwrap_or_else(|error| (failed(&error), true)),
+            _ => self
+                .gate_verify(arguments)
+                .unwrap_or_else(|error| (unchecked(&error), true)),
+        }
     }
 
     /// `arguments[key]` as a path from the top of the work tree, `top`.

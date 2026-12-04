@@ -178,6 +178,9 @@ never change the policy, exclude code or add `#[mutants::skip]`; on
 `UNPROVEN` are verdicts, not tool errors. When the gate cannot judge (an
 uncommitted or untracked file, no base, no `Cargo.toml`, no cargo-mutants),
 the reply is `{"verdict": "ERROR", "error": …, "next": …}` with `isError`.
+When `flot_gate_verify` cannot check a receipt at all (no such file, not a
+gate receipt, not in a git repository), it replies the same with
+`"verified": false`, and its `next` is about the receipt it was given.
 Paths in its arguments are from the top of the work tree.
 
 ## Arguments, ping and cancellation

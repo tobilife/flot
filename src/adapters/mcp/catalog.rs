@@ -219,7 +219,7 @@ pub(super) fn tool_catalog() -> Vec<Value> {
         tool(
             "flot_gate_verify",
             Effect::Reads,
-            "Check a gate receipt against HEAD of the work tree here and a policy, as `flot gate verify --json` does. `verified` is false, and `isError` set, when it does not hold, each way under `refusals`: the receipt changed since it was written, its signature does not verify or is not by `trust`, the policy, HEAD, its tree, where HEAD left the base or the change differ, or the work tree holds what HEAD does not. Its `verdict` is the receipt's when it holds, and `REFUSED` when it does not.",
+            "Check a gate receipt against HEAD of the work tree here and a policy, as `flot gate verify --json` does. `verified` is false, and `isError` set, when it does not hold, each way under `refusals`: the receipt changed since it was written, its signature does not verify or is not by `trust`, the policy, HEAD, its tree, where HEAD left the base or the change differ, or the work tree holds what HEAD does not; or under `error`, with `next`, when it could not be checked at all. Its `verdict` is the receipt's when it holds, `REFUSED` when it does not, and `ERROR` when it could not be checked.",
             json!({
                 "receipt": { "type": "string", "description": "The receipt, from the top of the work tree." },
                 "policy": { "type": "string", "description": "The policy it was judged by, from the top of the work tree; defaults to the policy an empty file is." },

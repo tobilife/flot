@@ -12,7 +12,8 @@ use super::Fixture;
 /// no mutant by name, it makes two of each `return` of each file under
 /// `src`, returning `None` and its negation, writes them as mutmut 3.10
 /// does, and says nothing matches, unless `mode` is `fail`, when it fails,
-/// or `sleep`, when it sleeps past any budget. Asked for mutants by name,
+/// or `sleep`, when it sleeps past any budget; `dirmeta` makes each `.meta`
+/// a directory. Asked for mutants by name,
 /// it says the first was caught and the rest were not, unless `mode` is
 /// `partial`, when it says the first was caught and sleeps past any budget.
 const FAKE: &str = r#"import json, os, sys, time
@@ -47,6 +48,9 @@ if names == ["flot-gate-lists-the-mutants"]:
             os.makedirs(os.path.join("mutants", top), exist_ok=True)
             open(os.path.join("mutants", path), "w").write("\n".join(out))
             json.dump(meta, open(os.path.join("mutants", path + ".meta"), "w"))
+            if mode == "dirmeta":
+                os.remove(os.path.join("mutants", path + ".meta"))
+                os.makedirs(os.path.join("mutants", path + ".meta"))
     print("AssertionError: Filtered for specific mutants, but nothing matches")
     sys.exit(1)
 print("asked for", " ".join(names))
@@ -187,6 +191,19 @@ fn mutmut_not_installed_failing_or_past_the_budget_is_an_error() {
     );
     let said = error("[python]\ninstall = \"true\"\nmutmut = \"echo mutmut\"");
     assert!(said.ends_with("mutmut is not installed in the project: add mutmut to its development dependencies, or name how to run it in the policy's `python.mutmut`"), "{said}");
+    // One that says its version and fails is none either.
+    let said =
+        error("[python]\ninstall = \"true\"\nmutmut = \"echo 'mutmut, version 1'; exit 3; true\"");
+    assert!(
+        said.ends_with("or name how to run it in the policy's `python.mutmut`"),
+        "{said}"
+    );
+    let said = error(&policy("dirmeta", 60));
+    assert!(
+        said.contains("cannot read ")
+            && said.ends_with("mutants/src/age.py.meta: Is a directory (os error 21)"),
+        "{said}"
+    );
     let said = error(&policy("fail", 60));
     assert!(
         said.contains("mutmut failed making the mutants or running the tests unmutated; its log, ")
@@ -239,4 +256,17 @@ fn what_mutmut_tested_before_the_budget_stopped_it_is_judged_and_a_project_it_ne
         .map(|u| u.path.as_str())
         .collect();
     assert_eq!(unproven, ["api/tools/gen.py"]);
+}
+
+#[test]
+fn only_a_change_to_python_with_a_project_above_it_needs_nothing_at_the_top() {
+    let fixture = fixture(&["api"]);
+    std::fs::remove_file(fixture.root().join("Cargo.toml")).unwrap();
+    fixture.commit("no crate");
+    let receipt = fixture
+        .gate(&fixture.policy(&policy("report", 60)), None)
+        .unwrap()
+        .envelope
+        .receipt;
+    assert_eq!(receipt.scope.judged, ["api/src/age.py"]);
 }

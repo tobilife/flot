@@ -83,6 +83,39 @@ install = \"pnpm i --frozen-lockfile\"\nrunner = \"jest\"\ntimeout_ms = 900",
 }
 
 #[test]
+fn a_policy_left_empty_judges_python_with_uv_and_its_mutmut_and_reviews_its_build_files() {
+    let policy = parse_policy("").unwrap();
+    for file in [
+        "pyproject.toml",
+        "api/pyproject.toml",
+        "setup.py",
+        "setup.cfg",
+        "requirements-dev.txt",
+        "conftest.py",
+        "tests/conftest.py",
+        "uv.lock",
+        "poetry.lock",
+        ".python-version",
+    ] {
+        assert!(Policy::matches(&policy.review, file), "{file}");
+    }
+    assert!(!Policy::matches(&policy.review, "src/setup_db.py"));
+    assert!(Policy::matches(&policy.python.code, "src/a/b.py"));
+    assert!(Policy::matches(&policy.python.code, "a.py"));
+    assert_eq!(
+        (
+            policy.python.install.as_str(),
+            policy.python.mutmut.as_str()
+        ),
+        ("uv sync", "uv run --no-sync mutmut")
+    );
+    let pip =
+        parse_policy("[python]\ninstall = \"pip install -e .\"\nmutmut = \".venv/bin/mutmut\"")
+            .unwrap();
+    assert_eq!(pip.python.mutmut, ".venv/bin/mutmut");
+}
+
+#[test]
 fn a_policy_says_how_the_gate_and_cargo_mutants_run() {
     let policy = parse_policy(
         r#"
@@ -158,6 +191,15 @@ fn a_policy_that_cannot_be_held_is_refused() {
         ("[js]\ntimeout_ms = 0", "`js.timeout_ms` is more than 0"),
         ("[js]\ncode = [\"[\"]", "`[` is not a glob"),
         ("[js]\nskip = true", "not a gate policy"),
+        (
+            "[python]\ninstall = \" \"",
+            "`python.install` and `python.mutmut` are each a command",
+        ),
+        (
+            "[python]\nmutmut = \"\"",
+            "`python.install` and `python.mutmut` are each a command",
+        ),
+        ("[python]\ncode = [\"[\"]", "`[` is not a glob"),
     ] {
         let error = format!("{:#}", parse_policy(text).unwrap_err());
         assert!(error.contains(said), "{text}: {error}");

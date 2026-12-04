@@ -99,6 +99,7 @@ fn the_next_run_records_what_the_guard_refused() {
     let call = |id: &str, name: &str, input: serde_json::Value, cwd: &str| {
         serde_json::json!({
             "type": "assistant",
+            "sessionId": "s",
             "cwd": cwd,
             "timestamp": "2026-11-20T10:00:00.000Z",
             "message": { "content": [
@@ -163,4 +164,50 @@ fn the_next_run_records_what_the_guard_refused() {
     assert_eq!(replay["refused"][0]["tool"], "Edit");
     // Nothing was noted: a replay judges, it does not refuse.
     project.flot(&["run"]).ok().lacks("refused by the guard");
+}
+
+/// A replay that finds no transcript, or no call it can judge, says so and
+/// exits 2: pointed at the wrong place, it does not read as a clean one.
+#[test]
+fn a_replay_that_judges_nothing_says_so_and_exits_2() {
+    let project = crate::support::Project::new(crate::support::PROVEN);
+    let corpus = tempfile::tempdir().unwrap();
+    let at = |name: &str| corpus.path().join(name).to_str().unwrap().to_string();
+    std::fs::create_dir(at("empty")).unwrap();
+    std::fs::write(at("empty.jsonl"), "").unwrap();
+    std::fs::write(at("other.jsonl"), "{\"type\": \"event\"}\nnot json\n").unwrap();
+    let flow = project
+        .path()
+        .join("flot.toml")
+        .to_str()
+        .unwrap()
+        .to_string();
+    for path in [at("empty"), at("empty.jsonl"), at("other.jsonl"), flow] {
+        let replay = project.flot(&["guard", "--replay", &path]);
+        assert_eq!(replay.code, 2, "{path}: {}", replay.stdout);
+        replay
+            .has(&format!(
+                "no Claude Code transcript in {path}, so nothing was judged"
+            ))
+            .lacks("0 transcripts");
+        let replay = project.flot(&["guard", "--replay", "--json", &path]);
+        assert_eq!(replay.code, 2, "{path}: {}", replay.stdout);
+        assert_eq!(replay.json()["transcripts"], 0);
+    }
+
+    // A transcript whose one call cannot be judged, its directory gone.
+    let call = serde_json::json!({
+        "type": "assistant",
+        "sessionId": "s",
+        "cwd": "/no/such/dir",
+        "message": { "content": [
+            { "type": "tool_use", "id": "t1", "name": "Write", "input": { "file_path": "a.txt" } },
+        ] },
+    });
+    std::fs::write(at("gone.jsonl"), call.to_string()).unwrap();
+    let replay = project.flot(&["guard", "--replay", &at("gone.jsonl")]);
+    assert_eq!(replay.code, 2, "{}", replay.stdout);
+    replay
+        .has("1 transcripts, 1 edits and commands: 0 where a flow is, 0 refused, 1 not judged")
+        .has("no call was judged, so this shows nothing of what the guard would refuse");
 }

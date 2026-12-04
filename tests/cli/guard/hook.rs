@@ -168,6 +168,7 @@ fn the_hook_judges_every_tool_that_names_a_path() {
     let call = |id: &str, name: &str, input: serde_json::Value| {
         serde_json::json!({
             "type": "assistant",
+            "sessionId": "s",
             "cwd": cwd,
             "timestamp": "2026-11-20T10:00:00.000Z",
             "message": { "content": [

@@ -1310,7 +1310,11 @@ or directories holding them; by default `~/.claude/projects`) and judges
 every call in them the hook would see (edits, shell commands, and other
 tools that name a path) as it would now, against the flows as they are now,
 listing what it would refuse. It notes nothing. A call whose directory is gone is counted, not
-judged. Over this machine's transcripts (real output):
+judged. A file counts as a transcript only when a line of it is a record of
+a Claude Code session (a JSON object with a `type` and a `sessionId`); when
+none does, or no call in them can be judged, the replay says so and exits 2,
+so a replay pointed at the wrong directory is not read as a clean one. Over
+this machine's transcripts (real output):
 
 ```text
 $ flot guard --replay

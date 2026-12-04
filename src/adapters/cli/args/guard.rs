@@ -25,7 +25,8 @@ pub(in super::super) struct GuardArgs {
     pub(in super::super) hook: bool,
     /// Judge every edit and shell command in Claude Code transcripts
     /// (the PATHS, files or directories; by default ~/.claude/projects)
-    /// as the hook would now, and list what it would refuse.
+    /// as the hook would now, and list what it would refuse. Exits 2
+    /// when it finds no transcript or can judge no call.
     #[arg(long, conflicts_with_all = ["command", "hook"])]
     pub(in super::super) replay: bool,
 }

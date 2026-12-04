@@ -38,7 +38,8 @@ struct Replay {
 /// Judge every edit, shell command and other call naming a path in Claude
 /// Code transcripts (JSONL files, or directories holding them; by default
 /// `~/.claude/projects`) as the hook would today, against the flows as they
-/// are now.
+/// are now. Exits 2 when no file there is a transcript, or no call in them
+/// could be judged: a replay that judged nothing shows nothing.
 pub(super) fn replay_transcripts(paths: &[PathBuf], json: bool) -> Result<ExitCode> {
     let roots: Vec<PathBuf> = if paths.is_empty() {
         let home = std::env::var_os("HOME")
@@ -54,18 +55,25 @@ pub(super) fn replay_transcripts(paths: &[PathBuf], json: bool) -> Result<ExitCo
             .with_context(|| format!("cannot read {}", root.display()))?;
     }
     files.sort();
-    let mut replay = Replay {
-        transcripts: files.len(),
-        ..Replay::default()
-    };
+    let mut replay = Replay::default();
     let mut seen = std::collections::HashSet::new();
     for file in &files {
         let text =
             std::fs::read(file).with_context(|| format!("cannot read {}", file.display()))?;
-        for line in text.split(|&byte| byte == b'\n') {
-            let Ok(entry) = serde_json::from_slice::<serde_json::Value>(line) else {
-                continue;
-            };
+        let entries: Vec<serde_json::Value> = text
+            .split(|&byte| byte == b'\n')
+            .filter_map(|line| serde_json::from_slice(line).ok())
+            .collect();
+        // Every message of a Claude Code session, and most other records,
+        // name the session; a file with none is not a transcript.
+        if !entries
+            .iter()
+            .any(|entry| entry["type"].is_string() && entry["sessionId"].is_string())
+        {
+            continue;
+        }
+        replay.transcripts += 1;
+        for entry in entries {
             if entry["type"] != "assistant" {
                 continue;
             }
@@ -131,8 +139,18 @@ pub(super) fn replay_transcripts(paths: &[PathBuf], json: bool) -> Result<ExitCo
             }
         }
     }
+    let judged = replay.calls - replay.unjudged;
     if json {
         print_json(&replay)?;
+    } else if replay.transcripts == 0 {
+        let roots: Vec<String> = roots
+            .iter()
+            .map(|root| root.display().to_string())
+            .collect();
+        say!(
+            "no Claude Code transcript in {}, so nothing was judged; name the transcripts, or the directories that hold them",
+            roots.join(", ")
+        );
     } else {
         for found in &replay.refused {
             say!(
@@ -151,11 +169,19 @@ pub(super) fn replay_transcripts(paths: &[PathBuf], json: bool) -> Result<ExitCo
             replay.refused.len(),
             replay.unjudged
         );
+        if judged == 0 {
+            say!("no call was judged, so this shows nothing of what the guard would refuse");
+        }
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(if judged == 0 {
+        ExitCode::from(2)
+    } else {
+        ExitCode::SUCCESS
+    })
 }
 
-/// The `.jsonl` files at `path`: the file itself, or those beneath it.
+/// The files at `path` that may be transcripts: the file itself, or the
+/// `.jsonl` files beneath it.
 fn transcripts_in(path: &Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
     if !path.is_dir() {
         std::fs::metadata(path)?;

@@ -156,6 +156,7 @@ fn guard_reads_a_powershell_command_for_the_files_it_names() {
     // And read back from a transcript.
     let transcript = serde_json::json!({
         "type": "assistant",
+        "sessionId": "s",
         "cwd": project.path(),
         "timestamp": "2026-11-20T10:00:00.000Z",
         "message": { "content": [

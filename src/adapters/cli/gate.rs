@@ -41,6 +41,27 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
             }
             0
         }),
+        Some(GateAction::Merge {
+            receipts,
+            policy,
+            out,
+            key,
+            trust,
+        }) => gate::merge(&gate::Merging {
+            receipts,
+            policy: policy.as_deref(),
+            out,
+            key: key.as_deref(),
+            trust: trust.as_deref(),
+        })
+        .map(|gated| {
+            if json {
+                println!("{}", json::gated(&gated.envelope, &gated.path));
+            } else {
+                say!("{}", text::gated(&gated.envelope, &gated.path));
+            }
+            gated.envelope.receipt.verdict.exit_code()
+        }),
         Some(GateAction::Report {
             receipt,
             annotations,
@@ -67,6 +88,7 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
                 out: args.out.as_deref(),
                 key: args.key.as_deref(),
                 cache: None,
+                shard: args.shard,
                 stop: &Default::default(),
                 progress: Some(&|step| eprintln!("{}", terminal_safe(&step.to_string()))),
             };
@@ -76,7 +98,11 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
                 } else {
                     say!("{}", text::gated(&gated.envelope, &gated.path));
                 }
-                gated.envelope.receipt.verdict.exit_code()
+                // A shard is no verdict on the change: merging them is.
+                match gated.envelope.receipt.shard {
+                    Some(_) => 0,
+                    None => gated.envelope.receipt.verdict.exit_code(),
+                }
             })
         }
     };

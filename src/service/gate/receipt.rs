@@ -8,7 +8,9 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 
 use crate::core::digest;
-use crate::core::gate::{self, Base, Head, Language, Mutant, Policy, Receipt, Scope, SCHEMA};
+use crate::core::gate::{
+    self, Base, Head, Language, Mutant, Policy, Receipt, Scope, Sharded, SCHEMA,
+};
 use crate::core::mutants::Tested;
 use crate::engine::gate as run;
 
@@ -27,6 +29,7 @@ pub(super) struct Judged<'a> {
     pub(super) found: Found,
     pub(super) listed: &'a [run::Listed],
     pub(super) scope: Scope,
+    pub(super) shard: Option<Sharded>,
     pub(super) jobs: usize,
     pub(super) started: Instant,
     pub(super) out: &'a Path,
@@ -44,6 +47,7 @@ pub(super) fn written(judged: Judged) -> Result<Gated> {
         found,
         listed,
         scope,
+        shard,
         jobs,
         started,
         out,
@@ -128,6 +132,8 @@ pub(super) fn written(judged: Judged) -> Result<Gated> {
         scope,
         jobs,
         duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        shard,
+        merged_from: Vec::new(),
     };
     let envelope = match key {
         Some(key) => key.sign_gate(receipt),

@@ -90,8 +90,13 @@ pub(super) fn since(envelope: &Envelope, code: impl Fn(&str) -> String) -> Strin
 pub(super) fn gated(envelope: &Envelope, path: &Path) -> String {
     let receipt = &envelope.receipt;
     let mut text = Vec::new();
+    // A shard's verdict is on its mutants alone.
+    let shard = receipt
+        .shard
+        .as_ref()
+        .map_or_else(String::new, |s| format!("SHARD {}/{}  ", s.k, s.n));
     text.push(format!(
-        "{}  {}  ({})",
+        "{shard}{}  {}  ({})",
         word(receipt.verdict),
         tally(&receipt.mutants),
         since(envelope, str::to_string)
@@ -155,6 +160,15 @@ pub(super) fn out(path: &Path) -> &Path {
 /// cut short, give the gate more of it.
 fn next(envelope: &Envelope, path: &Path) -> Option<String> {
     let receipt = &envelope.receipt;
+    if let Some(shard) = &receipt.shard {
+        return Some(format!(
+            "next  this is shard {}/{}, of {} mutants in all: merge it with the other shards' receipts, flot gate merge --out DIR {} …",
+            shard.k,
+            shard.n,
+            shard.planned,
+            quoted(&path.display().to_string())
+        ));
+    }
     if receipt.verdict == Verdict::Unproven && !receipt.untested.is_empty() {
         return Some(format!(
             "next  the receipt lists the {} mutants untested; raise the policy's `budget_secs` so the gate can test them all",

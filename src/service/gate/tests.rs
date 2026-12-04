@@ -38,6 +38,9 @@ mod unmutated;
 /// A gate past its budget once it tested a mutant: what it tested stands.
 mod budget;
 
+/// A change judged in shards, and their receipts merged.
+mod sharded;
+
 /// Each step a gate tells as it comes to it. Its gate runs the schemata,
 /// which run only on Unix.
 #[cfg(unix)]
@@ -72,6 +75,7 @@ fn a_gate_stopped_ends_with_an_error_and_writes_no_receipt() {
             key: None,
             cache: Some(&fixture.outside("cache")),
             stop: &stop,
+            shard: None,
             progress: None,
         })
     });
@@ -195,6 +199,7 @@ impl Fixture {
             key,
             cache: Some(&self.outside.path().join("cache")),
             stop: &Default::default(),
+            shard: None,
             progress: None,
         })
     }

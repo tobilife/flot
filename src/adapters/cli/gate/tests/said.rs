@@ -36,6 +36,8 @@ pub(super) fn envelope(verdict: Verdict, mutants: Vec<Mutant>) -> Envelope {
         scope: Scope::default(),
         jobs: 1,
         duration_ms: 1,
+        shard: None,
+        merged_from: Vec::new(),
     }
     .unsigned()
 }
@@ -120,4 +122,21 @@ fn an_unproven_the_budget_cut_short_says_to_give_it_more() {
     cut.receipt.verdict = Verdict::Fail;
     let said = text::gated(&cut, Path::new("/out/receipt.json"));
     assert!(!said.contains("budget_secs"), "{said}");
+}
+
+#[test]
+fn a_shard_says_it_is_one_and_to_merge_it() {
+    let mut shard = envelope(Verdict::Fail, vec![missed("replace a with b", None)]);
+    shard.receipt.shard = Some(crate::core::gate::Sharded {
+        k: 1,
+        n: 4,
+        planned: 9,
+        planned_digest: "sha256:planned".into(),
+    });
+    let said = text::gated(&shard, Path::new("/out/receipt.json"));
+    assert!(said.starts_with("SHARD 1/4  FAIL  1 mutant"), "{said}");
+    assert_eq!(
+        said.lines().last().unwrap(),
+        "next  this is shard 1/4, of 9 mutants in all: merge it with the other shards' receipts, flot gate merge --out DIR /out/receipt.json …"
+    );
 }

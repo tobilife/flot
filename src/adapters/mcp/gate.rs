@@ -90,6 +90,7 @@ impl Server {
             cache: None,
             stop,
             // MCP has no progress here: a tool call answers once.
+            shard: None,
             progress: None,
         })?;
         let verdict = gated.envelope.receipt.verdict;

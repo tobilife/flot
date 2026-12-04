@@ -31,6 +31,8 @@ pub(crate) fn receipt() -> Receipt {
         scope: Scope::default(),
         jobs: 1,
         duration_ms: 5,
+        shard: None,
+        merged_from: Vec::new(),
     }
 }
 

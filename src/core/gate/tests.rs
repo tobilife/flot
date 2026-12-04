@@ -13,6 +13,8 @@ fn timeouts(allowed: bool) -> Policy {
 mod judging;
 /// The receipt, signed or not.
 mod receipt;
+/// Which mutants a shard tests, and shards merged.
+mod shard;
 /// A change none of whose code the policy judges.
 mod unjudged;
 /// Mutants the budget left untested.

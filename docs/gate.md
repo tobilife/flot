@@ -262,6 +262,29 @@ budget leaves the same ones untested. A budget that runs out before a
 mutant is tested, as while the code builds or the tests run unmutated, is
 an `ERROR` that says which step it ran out in.
 
+## Shards
+
+`flot gate --shard k/n` tests only every `n`th of the change's mutants,
+from the `k`th (counted from 0), as cargo-mutants lists them, so each shard
+has mutants of every file. Its receipt says which shard it is in `shard`
+(`k`, `n`, how many mutants the change has, `planned`, and the digest of
+their names, `planned_digest`), and its first line is led by `SHARD 0/4`.
+It is no verdict on the change: the run exits 0 once the receipt is
+written, and `flot gate verify` refuses it, saying to merge the shards.
+
+`flot gate merge --out DIR [--policy PATH] [--key PATH] [--trust KEY]
+RECEIPT...` merges the receipts of every shard into one receipt in `DIR`,
+empty or not there yet, and exits as its verdict, judged anew by the policy
+from all their mutants: the verdict one gate of them all would come to. It
+refuses a receipt that changed since it was written, one not signed by
+`--trust`, one judged by another policy than the one given, and shards that
+are not of one judgment, as of another HEAD, base, change, policy, flot or
+number of shards, or that miss a shard or give one twice. The merged
+receipt holds the digests of the shards' receipts in `merged_from`, and
+`jobs` and `duration_ms` as all the shards together ran: their jobs summed,
+the longest shard's time. [In CI](ci.md#the-gate-action), the gate action
+runs a shard on each runner of a matrix and merges them.
+
 ## The receipt
 
 `--out` is a directory outside the work tree, empty or not there yet, that
@@ -328,7 +351,7 @@ anyone who can write the file could have written it.
 `--policy`, the default policy) refuses, exiting 4,
 a receipt that changed since it was written, a signature that does not
 verify, one by a key other than `--trust` (or none where `--trust` names
-one), a policy whose digest differs, a `budget_secs` other than the policy's, a verdict or reasons its mutants and
+one), a shard's receipt, a policy whose digest differs, a `budget_secs` other than the policy's, a verdict or reasons its mutants and
 scope do not come to (as from a gate of another version: run it again), a mutant marked allowed that the policy does not allow or the
 reverse, and a repository where HEAD, its tree,
 where HEAD left the base, or the change differs, or where the work tree

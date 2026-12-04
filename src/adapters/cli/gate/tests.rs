@@ -62,8 +62,34 @@ fn gate_args(policy: &Path, out: &Path, action: Option<GateAction>) -> GateArgs 
         policy: Some(policy.to_path_buf()),
         out: Some(out.to_path_buf()),
         key: None,
+        shard: None,
         action,
     }
+}
+
+/// 0.4.0: a shard's receipt is no verdict on the change, so its run exits
+/// 0 once it is written; the shards merged exit as their verdict.
+#[test]
+fn a_shard_exits_0_and_the_shards_merged_exit_as_their_verdict() {
+    let (repo, outside, policy) = repository();
+    let out = outside.path().join("shard");
+    let mut args = gate_args(&policy, &out, None);
+    args.shard = Some("0/1".parse().unwrap());
+    assert_eq!(main(&args, false, repo.path()), ExitCode::SUCCESS);
+    let merged = outside.path().join("merged");
+    let merge = GateAction::Merge {
+        receipts: vec![out.join("receipt.json")],
+        policy: Some(policy.clone()),
+        out: merged.clone(),
+        key: None,
+        trust: None,
+    };
+    let args = gate_args(&policy, &out, Some(merge));
+    assert_eq!(main(&args, true, repo.path()), ExitCode::from(2));
+    // Into a directory that holds the merged receipt already: an ERROR.
+    assert_eq!(main(&args, false, repo.path()), ExitCode::from(3));
+    let text = std::fs::read_to_string(merged.join("receipt.json")).unwrap();
+    assert!(!text.contains("\"shard\""), "{text}");
 }
 
 #[test]

@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use anyhow::{bail, Result};
 
-use crate::core::gate::Policy;
+use crate::core::gate::{planned_digest, Policy, Shard, Sharded};
 use crate::core::mutants::{Outcome, Tested};
 use crate::engine::exec::StopSignal;
 use crate::engine::gate as run;
@@ -17,6 +17,8 @@ pub(super) struct Testing<'a> {
     pub(super) root: &'a Path,
     pub(super) policy: &'a Policy,
     pub(super) listed: &'a [run::Listed],
+    /// Whether `listed` is every mutant of the change, not a shard's.
+    pub(super) whole: bool,
     pub(super) changes: &'a Path,
     pub(super) out: &'a Path,
     pub(super) jobs: usize,
@@ -106,7 +108,7 @@ pub(super) fn tested(testing: &Testing) -> Result<Found> {
     if left().is_zero() {
         untested = rest_of(testing.listed, &caught, &[]);
     } else if !rest.is_empty() {
-        let only = if caught.is_empty() {
+        let only = if caught.is_empty() && testing.whole {
             &[][..]
         } else {
             &rest[..]
@@ -136,6 +138,31 @@ pub(super) fn tested(testing: &Testing) -> Result<Found> {
         fast: caught.len(),
         untested,
     })
+}
+
+/// The mutants of `listed` that `shard` tests, every one without a
+/// shard, and what the receipt says of the shard.
+pub(super) fn shard_of(
+    listed: Vec<run::Listed>,
+    shard: Option<Shard>,
+) -> (Vec<run::Listed>, Option<Sharded>) {
+    let Some(shard) = shard else {
+        return (listed, None);
+    };
+    let names: Vec<&str> = listed.iter().map(|l| l.mutant.name.as_str()).collect();
+    let sharded = Sharded {
+        k: shard.k,
+        n: shard.n,
+        planned: listed.len(),
+        planned_digest: planned_digest(&names),
+    };
+    let taken = listed
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| shard.takes(*index))
+        .map(|(_, listed)| listed)
+        .collect();
+    (taken, Some(sharded))
 }
 
 /// What cargo-mutants' run of `rest`, the mutants `listed` the schemata

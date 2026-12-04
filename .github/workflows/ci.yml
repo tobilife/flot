@@ -83,7 +83,8 @@ jobs:
           version: path
 
   # The gate action on a crate of its own: a weak test fails the job's
-  # verdict, the test that catches every mutant passes it.
+  # verdict, the test that catches every mutant passes it, and so do its
+  # shards merged.
   gate-action:
     runs-on: ubuntu-latest
     steps:
@@ -131,13 +132,37 @@ jobs:
           working-directory: ${{ steps.demo.outputs.dir }}
           base: main
           comment: "false"
-      - name: FAIL, then PASS
+      # The same change in two shards, as a matrix would judge it, merged.
+      - id: zero
+        uses: ./gate
+        with:
+          version: path
+          working-directory: ${{ steps.demo.outputs.dir }}
+          base: main
+          shard: 0/2
+      - id: one
+        uses: ./gate
+        with:
+          version: path
+          working-directory: ${{ steps.demo.outputs.dir }}
+          base: main
+          shard: 1/2
+      - id: merged
+        uses: ./gate
+        with:
+          version: path
+          working-directory: ${{ steps.demo.outputs.dir }}
+          merge: "true"
+          comment: "false"
+      - name: FAIL, then PASS, and PASS merged from its shards
         env:
           WEAK: ${{ steps.weak.outputs.verdict }}
           STRONG: ${{ steps.strong.outputs.verdict }}
+          SHARDS: ${{ steps.zero.outputs.verdict }} ${{ steps.one.outputs.verdict }}
+          MERGED: ${{ steps.merged.outputs.verdict }}
         run: |
-          echo "weak: $WEAK, strong: $STRONG"
-          [ "$WEAK" = FAIL ] && [ "$STRONG" = PASS ]
+          echo "weak: $WEAK, strong: $STRONG, shards: $SHARDS, merged: $MERGED"
+          [ "$WEAK" = FAIL ] && [ "$STRONG" = PASS ] && [ "$SHARDS" = "SHARD SHARD" ] && [ "$MERGED" = PASS ]
 
   msrv:
     runs-on: ubuntu-latest

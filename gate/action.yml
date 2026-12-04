@@ -27,6 +27,12 @@ inputs:
   comment:
     description: On a pull request, post the report as a comment and update it on later runs. Needs `pull-requests write`.
     default: "true"
+  shard:
+    description: "Test only this shard of the change's mutants, `k/n` with `k` from 0, as `${{ matrix.shard }}/4`: its receipt is uploaded as `flot-gate-shard-<k>` for a job with `merge` to judge, and the job fails only when it writes none."
+    default: ""
+  merge:
+    description: Merge the receipts the `shard` jobs of this run uploaded into the verdict on the change, and report it.
+    default: "false"
   install-tester:
     description: Install cargo-mutants, which the gate runs.
     default: "true"
@@ -36,10 +42,10 @@ inputs:
 
 outputs:
   verdict:
-    description: PASS, FAIL, UNPROVEN or ERROR.
+    description: PASS, FAIL, UNPROVEN or ERROR; SHARD for a shard's receipt, which is no verdict on the change.
     value: ${{ steps.gate.outputs.verdict }}
   receipt:
-    description: Path of the receipt, also uploaded as the artifact `flot-gate-receipt`.
+    description: Path of the receipt, also uploaded as the artifact `flot-gate-receipt`, or a shard's as `flot-gate-shard-<k>`.
     value: ${{ steps.gate.outputs.receipt }}
 
 runs:
@@ -59,6 +65,13 @@ runs:
       with:
         tool: cargo-mutants
 
+    - name: Download the shards' receipts
+      if: inputs.merge == 'true'
+      uses: actions/download-artifact@v4
+      with:
+        pattern: flot-gate-shard-*
+        path: ${{ runner.temp }}/flot-gate-shards
+
     - name: Judge HEAD
       id: gate
       shell: bash
@@ -68,6 +81,8 @@ runs:
         PR_BASE: ${{ github.base_ref }}
         POLICY: ${{ inputs.policy }}
         KEY: ${{ inputs.signing-key }}
+        SHARD: ${{ inputs.shard }}
+        MERGE: ${{ inputs.merge }}
       run: |
         set -uo pipefail
         if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
@@ -77,7 +92,6 @@ runs:
         fi
         if [ -z "$BASE" ] && [ -n "$PR_BASE" ]; then BASE="origin/$PR_BASE"; fi
         args=()
-        if [ -n "$BASE" ]; then args+=(--base "$BASE"); fi
         if [ -n "$POLICY" ]; then
           # The policy as the base has it: a pull request's own change to it
           # judges only the pull requests after it is merged.
@@ -98,9 +112,26 @@ runs:
         rm -rf "$out"
         flot --version
         code=0
-        flot gate ${args[@]+"${args[@]}"} --out "$out" || code=$?
+        if [ "$MERGE" = true ]; then
+          shards=("$RUNNER_TEMP"/flot-gate-shards/*/receipt.json)
+          flot gate merge ${args[@]+"${args[@]}"} --out "$out" "${shards[@]}" || code=$?
+        elif [ -n "$SHARD" ]; then
+          if [ -n "$BASE" ]; then args+=(--base "$BASE"); fi
+          flot gate ${args[@]+"${args[@]}"} --shard "$SHARD" --out "$out" || code=$?
+          if [ "$code" = 0 ] && [ -s "$out/receipt.json" ]; then
+            echo "verdict=SHARD" >> "$GITHUB_OUTPUT"
+            echo "receipt=$out/receipt.json" >> "$GITHUB_OUTPUT"
+            echo "artifact=flot-gate-shard-${SHARD%%/*}" >> "$GITHUB_OUTPUT"
+            echo "flot gate: shard $SHARD written; a job with \`merge: true\` judges the change" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+        else
+          if [ -n "$BASE" ]; then args+=(--base "$BASE"); fi
+          flot gate ${args[@]+"${args[@]}"} --out "$out" || code=$?
+        fi
         case "$code" in 0) verdict=PASS ;; 1) verdict=FAIL ;; 2) verdict=UNPROVEN ;; *) verdict=ERROR ;; esac
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        echo "artifact=flot-gate-receipt" >> "$GITHUB_OUTPUT"
         if [ -s "$out/receipt.json" ]; then
           echo "receipt=$out/receipt.json" >> "$GITHUB_OUTPUT"
           flot gate report "$out/receipt.json" --markdown > "$RUNNER_TEMP/flot-gate.md"
@@ -115,12 +146,12 @@ runs:
       if: steps.gate.outputs.receipt != ''
       uses: actions/upload-artifact@v4
       with:
-        name: flot-gate-receipt
+        name: ${{ steps.gate.outputs.artifact }}
         path: ${{ steps.gate.outputs.receipt }}
         overwrite: true
 
     - name: Comment on the pull request
-      if: inputs.comment == 'true' && github.event.pull_request.number != ''
+      if: inputs.comment == 'true' && github.event.pull_request.number != '' && steps.gate.outputs.verdict != 'SHARD'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}

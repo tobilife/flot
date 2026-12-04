@@ -17,6 +17,7 @@ use crate::engine::gate as run;
 
 use super::keys;
 
+mod merge;
 mod out;
 mod receipt;
 mod tested;
@@ -24,6 +25,7 @@ mod told;
 mod verify;
 
 pub use crate::engine::gate::{Step, Told};
+pub use merge::{merge, Merging};
 use out::outside;
 use told::Teller;
 pub use verify::{verify, Checked};
@@ -48,6 +50,9 @@ pub struct Request<'a> {
     pub cache: Option<&'a Path>,
     /// Stops the commands the gate runs, and so the gate, with an error.
     pub stop: &'a StopSignal,
+    /// The shard of the change's mutants to test, when it is judged in
+    /// shards.
+    pub shard: Option<gate::Shard>,
     /// Told each step of the gate as it comes to it, how many mutants are
     /// tested every few seconds, and, once it is quiet for a minute, the
     /// step it is at.
@@ -217,6 +222,7 @@ fn judged(
     } else {
         run::listed(root, &policy, &changes_path, left(), stop)?
     };
+    let (listed, shard) = tested::shard_of(listed, request.shard);
     teller.tell(&Step::Listed {
         mutants: listed.len(),
         files: scope.judged.len(),
@@ -241,6 +247,7 @@ fn judged(
         root,
         policy: &policy,
         listed: &listed,
+        whole: shard.is_none(),
         changes: &changes_path,
         out,
         jobs,
@@ -260,6 +267,7 @@ fn judged(
         found,
         listed: &listed,
         scope,
+        shard,
         jobs,
         started,
         out,

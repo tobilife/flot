@@ -9,7 +9,7 @@ use crate::core::attest;
 use crate::core::digest;
 use crate::core::mutants::Tested;
 
-use super::{Language, Scope, Verdict};
+use super::{Language, Scope, Sharded, Verdict};
 
 /// The receipt's format.
 pub const SCHEMA: &str = "flot-gate-receipt-v3";
@@ -82,9 +82,17 @@ pub struct Receipt {
     /// The seconds the policy gave the gate.
     pub budget_secs: u64,
     pub scope: Scope,
-    /// How many mutants were tested at once.
+    /// How many mutants were tested at once, by every shard merged.
     pub jobs: usize,
+    /// How long it took, the longest shard's when merged.
     pub duration_ms: u64,
+    /// The shard it judged, when it judged one: not a verdict on the
+    /// change until merged with the rest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shard: Option<Sharded>,
+    /// The digests of the shards' receipts it merges, in their order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub merged_from: Vec<String>,
 }
 
 /// A signature over a receipt's digest.

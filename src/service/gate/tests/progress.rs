@@ -29,6 +29,7 @@ fn a_gate_tells_each_step_as_it_comes_to_it() {
         key: None,
         cache: Some(&fixture.outside("cache")),
         stop: &Default::default(),
+        shard: None,
         progress: Some(&listen),
     })
     .unwrap();

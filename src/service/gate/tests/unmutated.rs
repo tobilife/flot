@@ -49,6 +49,7 @@ fn refused(fixture: &Fixture, text: &str) -> (String, PathBuf, Duration) {
         key: None,
         cache: Some(&fixture.outside("cache")),
         stop: &Default::default(),
+        shard: None,
         progress: None,
     });
     match gated {

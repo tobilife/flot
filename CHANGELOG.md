@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+`flot gate --shard k/n` tests every `n`th mutant of the change from the
+`k`th, and `flot gate merge` merges the shards' receipts into one whose
+verdict is the one a single gate would come to, refusing shards of another
+HEAD, base, change, policy or flot, a missing shard and one given twice.
+A shard's run exits 0 once it writes its receipt, which `flot gate verify`
+refuses as no verdict on the change. The gate action takes `shard: k/n`,
+uploading the receipt as `flot-gate-shard-<k>`, and `merge: true`, which
+judges the change from them; `docs/ci.md` has a matrix of four.
+
 `flot gate` judges what it tested when its budget runs out: a mutant no
 test caught fails the change as before, and otherwise the verdict is
 UNPROVEN, ``tested 3 of 5 mutants within the budget of 40 s, the policy's

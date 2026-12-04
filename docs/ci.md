@@ -45,9 +45,50 @@ the outputs `verdict` and `receipt` name it and where it is.
 | `fail-on` | `fail,error` | the verdicts that fail the job; add `unproven` to fail it when nothing showed the tests catch the change |
 | `comment` | `true` | the pull request comment |
 | `install-tester` | `true` | install cargo-mutants |
+| `shard` | none | test only the shard `k/n` of the change's mutants, `k` from 0; its receipt is uploaded as `flot-gate-shard-<k>`, `verdict` is `SHARD`, and the job fails only when it writes none |
+| `merge` | `false` | merge the receipts the `shard` jobs of the run uploaded, and report and judge the job by their verdict |
 
 A shallow checkout is an `ERROR`: check out with `fetch-depth: 0`. With the
 default `fail-on`, `UNPROVEN` passes the job with a warning.
+
+A change with more mutants than one runner tests in the budget can be
+judged in shards, one runner each, and merged:
+
+```yaml
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { shard: [0, 1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: tobilife/flot/gate@v0.4.0
+        with:
+          policy: .github/flot-gate.toml
+          shard: ${{ matrix.shard }}/4
+  verdict:
+    needs: gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0       # the policy as the base has it
+      - uses: tobilife/flot/gate@v0.4.0
+        with:
+          policy: .github/flot-gate.toml
+          merge: "true"
+```
+
+Each shard builds the code and runs the tests unmutated itself, so four
+shards take a quarter of the mutants' time and not a quarter of the whole.
+The merged receipt holds every shard's mutants, its verdict judged anew by
+the policy, and the digests of the shards' receipts in `merged_from`;
+`signing-key` on the merging job signs it.
 
 ## The GitHub action
 

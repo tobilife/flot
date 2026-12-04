@@ -103,6 +103,12 @@ pub fn verify(
             )),
         }
     }
+    if let Some(shard) = &receipt.shard {
+        refusals.push(format!(
+            "it is shard {}/{} of the change's mutants, no verdict on the change; merge the shards with `flot gate merge`",
+            shard.k, shard.n
+        ));
+    }
     let named = policy.is_some();
     let (policy, policy_digest) = super::policy(policy)?;
     let differs = |what: &str, judged: &str, here: &str| {

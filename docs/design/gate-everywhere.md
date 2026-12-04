@@ -1090,6 +1090,16 @@ steps:
   - merge가 head 다름, 빠진 shard, 중복 shard를 거부한다.
   - 합친 판정이 단일 실행 판정과 같다. fixture로 n=2 실행과 n=1 실행의 mutants 집합이 같은지 본다.
 
+구현 기록 (PR #98, 2026-12-04): `--shard k/n`은 cargo-mutants가 나열한 순서의 `index % n == k`를
+테스트하고, 영수증 `shard`에 `k`, `n`, `planned`, `planned_digest`(이름 목록의 digest)를 적는다.
+cargo-mutants에는 그 shard의 이름만 `--re`로 넘긴다(전체일 때만 `--re` 없이). `flot gate merge`는
+`core::gate::merge`(순수)로 HEAD·base·diff·policy·flot·scope·planned·n이 같은지, k가 0..n을 한 번씩
+덮는지, mutant 수(테스트한 것+untested)가 planned와 같은지 보고, 판정을 정책으로 다시 계산한다.
+계획과 다른 점: `engines`는 같을 필요가 없게 합집합으로 합쳤다(스키마타가 아무것도 못 잡은 shard는
+`flot schemata`가 빠진다). `jobs`는 합, `duration_ms`는 최댓값이다. shard 실행은 영수증을 쓰면 0으로
+끝난다: matrix job이 FAIL shard에서 멈춰 업로드를 놓치지 않게 하고, 판정은 merge가 한다. 게이트
+action에 `shard`/`merge` 입력을 더했고 CI `gate-action` job이 2개 shard를 merge해 PASS를 확인한다.
+
 ### 7.4 속도 레버 (각각 측정 뒤 채택)
 
 같은 대표 diff로 측정한다. 대표 diff는 PR #79의 `2e9c281..d59a947`로, 뮤턴트 199개, 기준값

@@ -90,3 +90,44 @@ fn a_change_to_typescript_fails_on_a_weak_test_and_passes_on_a_strong_one() {
     assert_eq!(receipt.verdict, Verdict::Pass, "{receipt:#?}");
     assert!(receipt.mutants.len() >= 3, "{receipt:#?}");
 }
+
+/// A package of a workspace that names StrykerJS is judged where it is,
+/// installed there when it has the nearest lockfile, or none.
+#[test]
+#[ignore = "needs Node and FLOT_GATE_JS_MODULES; CI's gate-js job runs it"]
+fn a_package_below_the_top_is_judged_where_it_is() {
+    let modules = std::env::var("FLOT_GATE_JS_MODULES")
+        .expect("FLOT_GATE_JS_MODULES names a node_modules with StrykerJS and vitest");
+    let fixture = Fixture::with(&[
+        (
+            "package.json",
+            "{ \"name\": \"top\", \"private\": true, \"workspaces\": [\"packages/*\"] }\n",
+        ),
+        ("packages/age/package.json", PACKAGE),
+        (".gitignore", "target\nnode_modules\n"),
+        ("packages/age/src/age.ts", "export const ADULT = 18;\n"),
+    ]);
+    fixture.write(
+        "packages/age/src/age.ts",
+        "export const ADULT = 18;\n\nexport function isAdult(age: number): boolean {\n  return age >= ADULT;\n}\n",
+    );
+    fixture.write("packages/age/src/age.test.ts", TESTS);
+    fixture.commit("isAdult, with a weak test");
+    let policy = fixture.policy(&format!(
+        "[js]\ninstall = \"ln -s '{modules}' node_modules\"\n"
+    ));
+    let weak = fixture.gate(&policy, None).unwrap();
+    let receipt = &weak.envelope.receipt;
+    assert_eq!(receipt.verdict, Verdict::Fail, "{receipt:#?}");
+    assert_eq!(receipt.scope.judged, ["packages/age/src/age.ts"]);
+    let missed: Vec<String> = receipt
+        .mutants
+        .iter()
+        .filter(|m| m.result == Tested::Missed)
+        .map(|m| format!("{}:{}: {}", m.file, m.line, m.mutation))
+        .collect();
+    assert!(
+        missed.contains(&"packages/age/src/age.ts:4: EqualityOperator: age > ADULT".to_string()),
+        "{missed:?}"
+    );
+}

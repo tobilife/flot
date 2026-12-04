@@ -815,6 +815,16 @@ install = "uv sync --frozen"
 - 영수증 쪽 변환(놓친 뮤턴트만 diff와 허용 이유를 갖는다)은 `Made::mutant` 하나로 합쳤다.
 - 다음 언어(M10 Python)는 `Tester` 구현 하나와 `Language`별 `code`/`review` 정책을 더하면 된다.
 
+**구현 기록 (PR #105, 2026-12-04): 워크스페이스와 JS 부분 판정.** 바뀐 JS/TS 파일의 프로젝트는 위로 가장
+가까운, `package.json`에 `@stryker-mutator/core`를 적은 디렉터리, 없으면 가장 가까운 `package.json`
+디렉터리다. 워크스페이스 최상위가 StrykerJS를 적었으면 예전처럼 최상위에서 판정하므로 기존 저장소의
+동작은 그대로다. 설치는 프로젝트에서 위로 가장 가까운 lockfile 디렉터리(없으면 프로젝트)에서 한 번씩 한다.
+부분 판정은 StrykerJS 내장 `event-recorder` reporter로 한다. 이벤트를 오는 대로 파일로 쓰므로, 예산으로
+멈췄을 때 `onMutationTestingPlanReady`(계획, 줄은 0부터)와 `onMutantTested`(결과, 줄은 1부터)로 테스트한 것과
+안 한 것을 가른다. 중간에 잘린 이벤트 파일은 테스트 안 한 것으로 센다. 실제 StrykerJS 10.1.1로 확인:
+예산 14초, 뮤턴트 11개 중 7개 테스트, FAIL과 untested 4개. 프로젝트가 여럿일 때 시작도 못 한 프로젝트가
+남으면 ERROR다. `--shard`는 여전히 Rust만이다(StrykerJS가 뮤턴트 목록을 받지 않는다).
+
 ### 6.3 P3c: 자체 엔진 (tree-sitter), Python 먼저 (M10), Go (M12)
 
 **왜 직접 만드는가**

@@ -7,22 +7,24 @@ use serde_json::json;
 
 use crate::core::gate::parse_policy;
 
-use super::{config, runner, Stryker};
+use super::{config, named, runner, Stryker};
 
 #[test]
 fn the_runner_is_the_policys_or_the_one_whose_plugin_the_package_names() {
     let policy = parse_policy("").unwrap();
     let package = json!({"devDependencies": {"@stryker-mutator/jest-runner": "9"}});
-    assert_eq!(runner(&policy, &package), "jest");
-    let package = json!({"dependencies": {"@stryker-mutator/vitest-runner": "9"}});
-    assert_eq!(runner(&policy, &package), "vitest");
-    assert_eq!(
-        runner(&policy, &json!({"devDependencies": {"vitest": "3"}})),
-        "command"
-    );
-    assert_eq!(runner(&policy, &serde_json::Value::Null), "command");
+    assert_eq!(runner(&policy, std::slice::from_ref(&package)), "jest");
+    let vitest = json!({"dependencies": {"@stryker-mutator/vitest-runner": "9"}});
+    assert_eq!(runner(&policy, std::slice::from_ref(&vitest)), "vitest");
+    let plain = json!({"devDependencies": {"vitest": "3"}});
+    assert_eq!(runner(&policy, std::slice::from_ref(&plain)), "command");
+    assert_eq!(runner(&policy, &[]), "command");
+    // A package of a workspace whose top names the plugin, and the
+    // nearest that names one.
+    assert_eq!(runner(&policy, &[plain, vitest.clone()]), "vitest");
+    assert_eq!(runner(&policy, &[package.clone(), vitest]), "jest");
     let named = parse_policy("[js]\nrunner = \"mocha\"").unwrap();
-    assert_eq!(runner(&named, &package), "mocha");
+    assert_eq!(runner(&named, &[package]), "mocha");
 }
 
 #[test]
@@ -34,6 +36,7 @@ fn the_configuration_mutates_the_changed_lines_and_reports_outside() {
     ]);
     let stryker = Stryker {
         policy: &policy,
+        project: "",
         ranges: &ranges,
         out: Path::new("/out"),
         jobs: 3,
@@ -41,16 +44,25 @@ fn the_configuration_mutates_the_changed_lines_and_reports_outside() {
         stop: &Default::default(),
         tell: &|_| {},
     };
-    let config = config(&stryker, "vitest");
+    let config = config(
+        &stryker,
+        "vitest",
+        Path::new("/out/stryker-report.json"),
+        Path::new("/out/stryker-events"),
+    );
     assert_eq!(
         config["mutate"],
         json!(["src/a.ts:2-3", "src/a.ts:9-9", "web/b.js:1-1"])
     );
     assert_eq!(config["testRunner"], "vitest");
-    assert_eq!(config["reporters"], json!(["json"]));
+    assert_eq!(config["reporters"], json!(["json", "event-recorder"]));
     assert_eq!(
         config["jsonReporter"]["fileName"],
-        json!(Path::new("/out").join("stryker-report.json"))
+        json!("/out/stryker-report.json")
+    );
+    assert_eq!(
+        config["eventReporter"]["baseDir"],
+        json!("/out/stryker-events")
     );
     assert_eq!(
         (config["concurrency"].clone(), config["timeoutMS"].clone()),
@@ -66,5 +78,32 @@ fn the_configuration_mutates_the_changed_lines_and_reports_outside() {
 }
 
 fn config_of(stryker: &Stryker) -> serde_json::Value {
-    config(stryker, "command")
+    config(stryker, "command", Path::new("/r"), Path::new("/e"))
+}
+
+#[test]
+fn a_project_below_the_top_has_files_of_its_own_in_the_output() {
+    let out = Path::new("/out");
+    for (name, top, web) in [
+        ("stryker.log", "stryker.log", "stryker-packages-web.log"),
+        (
+            "stryker-report.json",
+            "stryker-report.json",
+            "stryker-packages-web-report.json",
+        ),
+        (
+            "stryker.config.json",
+            "stryker.config.json",
+            "stryker-packages-web.config.json",
+        ),
+        (
+            "stryker-events",
+            "stryker-events",
+            "stryker-packages-web-events",
+        ),
+        ("install.log", "install.log", "install-packages-web.log"),
+    ] {
+        assert_eq!(named(out, "", name), out.join(top));
+        assert_eq!(named(out, "packages/web", name), out.join(web));
+    }
 }

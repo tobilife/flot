@@ -179,18 +179,27 @@ mutants are never compiled and none is caught.
 
 ## JavaScript and TypeScript
 
-A changed `.ts`, `.tsx`, `.js` or another of the language's files in a work
-tree with a `package.json` at its top is judged by
-[StrykerJS](https://stryker-mutator.io), the project's own: the project
+A changed `.ts`, `.tsx`, `.js` or another of the language's files is judged
+by [StrykerJS](https://stryker-mutator.io), the project's own, in its
+project: the nearest directory above the file whose `package.json` names
+`@stryker-mutator/core`, else the nearest with a `package.json`. A
+workspace whose top names StrykerJS is judged from its top; a package of it
+that names StrykerJS itself is judged where it is, with the files of the
+output that are its own named after it (`stryker-packages-web.log` for
+`packages/web`). A file with no `package.json` above it in the work tree is
+unproven. The project
 names `@stryker-mutator/core` and its runner's plugin, as
 `@stryker-mutator/vitest-runner`, in its `devDependencies`, and the gate
 does not install them for it, so the version that judged is the one in the
 lockfile and in the receipt's `engines` (`StrykerJS 10.1.1`).
 
 The gate checks HEAD out (`git archive`) into `scratch` in its output
-directory, runs the policy's `js.install` there (`npm ci`), and runs
-StrykerJS there with a configuration it writes, `stryker.config.json` in
-its output directory: the changed lines alone mutated (`mutate` with line
+directory, runs the policy's `js.install` (`npm ci`) once in each
+directory its projects are installed from, the nearest to the project, it
+or one above it, with a lockfile (`package-lock.json`, `yarn.lock`,
+`pnpm-lock.yaml`, `bun.lock` and the like), else the project, and runs
+StrykerJS in each project with a configuration it writes,
+`stryker.config.json` in its output directory: the changed lines alone mutated (`mutate` with line
 ranges, as `src/age.ts:4-6`), in place, since the checkout is the gate's
 own, its JSON report written there too, nothing incremental, the policy's
 `jobs` at once. The repository's own
@@ -303,7 +312,12 @@ test caught is a `FAIL` all the same, and otherwise the verdict is
 s, the policy's `budget_secs`; 79 untested``. The receipt lists each mutant left
 in `untested`, as `file:line: mutation`, and none of them in `mutants`.
 cargo-mutants tests them in the order they are in the source, so the same
-budget leaves the same ones untested. A budget that runs out before a
+budget leaves the same ones untested. StrykerJS reports only once it has
+tested every mutant, so the gate has it write each event as it comes
+(its `event-recorder` reporter, into `stryker-events` in the output): the
+mutants it planned and each it tested, which is what the gate judges when
+the budget stops it. It tests several at once, as they come, so which are
+left untested can differ from one run to the next. A budget that runs out before a
 mutant is tested, as while the code builds or the tests run unmutated, is
 an `ERROR` that says which step it ran out in.
 
@@ -590,8 +604,7 @@ its own, and the schemata's tests, an endless mutant's among them
 - Code for another platform than the one the gate runs on is not built
   there, so no test catches its mutants, as with a feature not built.
 - It judges Rust, JavaScript and TypeScript; a change to code in another
-  language is unproven. JavaScript and TypeScript are judged only from a
-  `package.json` at the top of the work tree, not in a workspace's
-  packages below it, StrykerJS's report comes only once it has tested
-  every mutant, so a budget that runs out first is an `ERROR`, and
-  `--shard` judges Rust alone.
+  language is unproven. `--shard` judges Rust alone: StrykerJS takes no
+  list of mutants to test. When the budget runs out while StrykerJS tests
+  one project, the gate judges what it tested there, but a project it has
+  not started then is an `ERROR`.

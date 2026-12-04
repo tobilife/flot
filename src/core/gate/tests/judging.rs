@@ -62,7 +62,13 @@ fn each_changed_file_is_judged_proved_by_nothing_or_left_with_why() {
     ];
     let visited = set(&["src/a.rs", "src/cut.rs", "src/moved.rs", "src/skipped.rs"]);
     let marked = set(&["src/skipped.rs"]);
-    let scope = scope(&whole, &left, (&visited, &marked), false, &policy);
+    let scope = scope(
+        &whole,
+        &left,
+        (&visited, &marked),
+        &|_: &str| false,
+        &policy,
+    );
     assert_eq!(scope.judged, ["src/a.rs"]);
     assert_eq!(scope.deleted, ["src/gone.rs", "src/cut.rs"]);
     assert_eq!(scope.left_out, ["src/moved.rs"]);
@@ -98,7 +104,13 @@ pub(super) fn scope_of(
     visited: &BTreeSet<String>,
     policy: &Policy,
 ) -> Scope {
-    scope(whole, left, (visited, &BTreeSet::new()), false, policy)
+    scope(
+        whole,
+        left,
+        (visited, &BTreeSet::new()),
+        &|_: &str| false,
+        policy,
+    )
 }
 
 #[test]

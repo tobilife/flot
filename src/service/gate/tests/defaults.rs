@@ -60,7 +60,7 @@ fn a_work_tree_with_no_cargo_toml_at_its_top_is_not_judged() {
     let error = fixture.gate(&fixture.policy(""), None).err().unwrap();
     assert_eq!(
         format!("{error:#}"),
-        "flot gate judges Rust and JavaScript or TypeScript: the work tree has neither a Cargo.toml nor a package.json at its top"
+        "flot gate judges Rust and JavaScript or TypeScript: the work tree has no Cargo.toml at its top, and no package.json at its top or above a changed JavaScript or TypeScript file"
     );
 }
 

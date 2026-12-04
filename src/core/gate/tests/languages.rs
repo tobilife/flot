@@ -32,7 +32,7 @@ fn code_in_a_language_with_no_tester_is_unproven_by_name() {
             &whole,
             &left,
             (&BTreeSet::new(), &BTreeSet::new()),
-            js,
+            &|_: &str| js,
             &policy,
         );
         let unproven = scope
@@ -49,7 +49,7 @@ fn code_in_a_language_with_no_tester_is_unproven_by_name() {
         [
             named(
                 "web/app.ts",
-                "the work tree has no package.json at its top, where the gate runs StrykerJS"
+                "no directory above it in the work tree has a package.json, where the gate runs StrykerJS"
             ),
             named(
                 "tools/gen.py",
@@ -71,7 +71,7 @@ fn code_in_a_language_with_no_tester_is_unproven_by_name() {
         ]
     );
     assert!(scope.judged.is_empty() && scope.left_out.is_empty());
-    // With a package.json at the top, StrykerJS judges it.
+    // With a package.json above it, StrykerJS judges it.
     let (scope, unproven) = reasons(true);
     assert_eq!(scope.judged, ["web/app.ts"]);
     assert_eq!(unproven.len(), 2);

@@ -12,7 +12,7 @@ use crate::core::mutants;
 use crate::engine::capacity;
 use crate::engine::gate::{self as run, Step};
 
-use super::tester::{CargoMutants, Job, StrykerJs, Tester};
+use super::tester::{js_package, CargoMutants, Job, StrykerJs, Tester};
 use super::told::Teller;
 use super::{keys, receipt, tested, Gated, Request};
 
@@ -54,10 +54,8 @@ pub(super) fn judged(
     let budget = Duration::from_secs(policy.budget_secs);
     let left = || budget.saturating_sub(started.elapsed());
     let stop = request.stop;
-    let (rust, js) = (
-        root.join("Cargo.toml").is_file(),
-        root.join("package.json").is_file(),
-    );
+    let rust = root.join("Cargo.toml").is_file();
+    let js = |path: &str| gate::project_of(path, |dir| js_package(root, dir)).is_some();
     let cargo = match rust {
         true => Some(run::engine(root, stop)?),
         false => None,
@@ -83,7 +81,7 @@ pub(super) fn judged(
         })
         .map(|file| file.path.clone())
         .collect();
-    let scope = gate::scope(&whole, &left_in, (&visited, &marked), js, &policy);
+    let scope = gate::scope(&whole, &left_in, (&visited, &marked), &js, &policy);
     let memory = policy
         .memory_mb
         .map_or(capacity::MEMORY, |mib| mib.saturating_mul(1 << 20));

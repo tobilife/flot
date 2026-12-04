@@ -143,7 +143,9 @@ the project names `@stryker-mutator/core` and its test runner's plugin, as
 `@stryker-mutator/vitest-runner`, in its `devDependencies`. The gate
 installs the project (`npm ci` unless the policy says otherwise) in a
 checkout of HEAD outside the work tree, and never installs a tester by
-itself. A repository with both is judged by both, in one receipt.
+itself. In a workspace, a changed file is judged in the nearest package
+above it whose `package.json` names StrykerJS, and installed from the
+nearest lockfile. A repository with both is judged by both, in one receipt.
 
 **Running it.** The gate judges a commit: commit first, since a work tree
 with changes HEAD does not hold is an `ERROR`.

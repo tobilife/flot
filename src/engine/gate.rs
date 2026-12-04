@@ -225,7 +225,10 @@ mod tested;
 
 pub use schemata::{caught, Fast};
 pub use step::{Step, Told};
-pub use stryker::{install as install_js, test as test_js, Scratch, Stryker};
+pub use stryker::{
+    checkout as checkout_js, install as install_js, test as test_js, version as stryker_version,
+    Scratch, Stryker, Tested as TestedJs,
+};
 pub use tested::{test, Ran, Run};
 
 #[cfg(test)]

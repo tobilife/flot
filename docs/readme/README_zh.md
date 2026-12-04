@@ -127,8 +127,9 @@ mutant 编写测试，直到通过；插件的钩子会拒绝这些捷径：策�
 **它运行什么。** Rust 用 cargo-mutants：`cargo install --locked cargo-mutants`。JavaScript 和
 TypeScript 用项目自己的 StrykerJS：项目在 `devDependencies` 中写上 `@stryker-mutator/core`
 和测试运行器的插件（如 `@stryker-mutator/vitest-runner`）。门禁在工作树之外检出的 HEAD 中安装
-项目（策略未另行指定时为 `npm ci`），从不自行安装测试工具。两种语言都有的仓库由两者共同评判，
-只有一份收据。
+项目（策略未另行指定时为 `npm ci`），从不自行安装测试工具。在 workspace 中，每个改动的文件在
+其上方最近的、`package.json` 写明 StrykerJS 的包中评判，并从最近的 lockfile 所在处安装。两种
+语言都有的仓库由两者共同评判，只有一份收据。
 
 **运行。** 门禁评判的是提交，所以先提交：工作树中有 HEAD 没有的改动时结果是 `ERROR`。
 

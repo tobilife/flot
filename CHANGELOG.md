@@ -19,6 +19,16 @@ function. On flot's own `d59a947` since `2e9c281` (199 mutants, 4 cores):
 340 s to 196 s from nothing, 318 s to 177 s with the cache built, the same
 results.
 
+JavaScript and TypeScript in a workspace are judged: a changed file is
+judged in the nearest package above it whose `package.json` names
+`@stryker-mutator/core`, else the nearest with a `package.json`, and each
+is installed once, from the nearest directory with a lockfile. A file with
+no `package.json` above it is unproven; before, only a `package.json` at the
+top of the work tree counted. And a budget that runs out while StrykerJS
+tests is no longer an `ERROR`: the gate has StrykerJS write each event as
+it comes and judges what it had tested, listing the rest as untested, as it
+does for Rust.
+
 The README says what flot is for and when to use each part before its
 examples: the two questions it answers, a table from what you want to do
 to the command, how to run the gate, read its verdicts, write its policy,

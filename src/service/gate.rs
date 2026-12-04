@@ -118,8 +118,17 @@ pub fn gate(request: &Request) -> Result<Gated> {
         None => None,
     };
     let change = run::change(root, request.base)?;
-    if !root.join("Cargo.toml").is_file() && !root.join("package.json").is_file() {
-        bail!("flot gate judges Rust and JavaScript or TypeScript: the work tree has neither a Cargo.toml nor a package.json at its top");
+    // A project of JavaScript or TypeScript may be a directory below the top.
+    let projects = || {
+        crate::core::mutants::files(&change.whole).is_ok_and(|files| {
+            files.iter().any(|file| {
+                gate::Language::of(&file.path) == Some(gate::Language::JavaScript)
+                    && gate::project_of(&file.path, |dir| tester::js_package(root, dir)).is_some()
+            })
+        })
+    };
+    if !root.join("Cargo.toml").is_file() && !root.join("package.json").is_file() && !projects() {
+        bail!("flot gate judges Rust and JavaScript or TypeScript: the work tree has no Cargo.toml at its top, and no package.json at its top or above a changed JavaScript or TypeScript file");
     }
     let out = match request.out {
         Some(out) => out.to_path_buf(),

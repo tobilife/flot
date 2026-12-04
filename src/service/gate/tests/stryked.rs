@@ -11,9 +11,13 @@ use crate::engine::gate::Step;
 use super::super::{gate, Request};
 use super::Fixture;
 
+mod projects;
+
 /// A StrykerJS that does as the file `mode` in the checkout says:
 /// `report` writes a report of two mutants of the first line of each range
 /// it is given, the first caught, the second not; `fail` fails; `sleep`
+/// sleeps past any budget; `partial` records, as StrykerJS's event
+/// recorder does, those two mutants planned and the first caught, then
 /// sleeps past any budget.
 const FAKE: &str = r#"#!/usr/bin/env node
 const fs = require("fs");
@@ -22,6 +26,7 @@ const config = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 const mode = fs.readFileSync("mode", "utf8").trim();
 if (mode === "fail") { console.log("one line\nthe last line said"); process.exit(1); }
 if (mode === "sleep") { setTimeout(() => {}, 600000); return; }
+const plans = [];
 const files = {};
 for (const range of config.mutate) {
   const [file, lines] = range.split(":");
@@ -32,6 +37,19 @@ for (const range of config.mutate) {
   const end = { line, column: text.length + 1 };
   const mutant = (id, status) => ({ id, mutatorName: "Fake", replacement: "true", status, location: { start, end } });
   files[file] = { source, mutants: [mutant("0", "Killed"), mutant("1", "Survived")] };
+  // A plan counts lines and columns from 0, and names files in full.
+  const planned = (id) => ({ id, fileName: process.cwd() + "/" + file, mutatorName: "Fake", replacement: "true",
+    location: { start: { line: line - 1, column: start.column - 1 }, end: { line: line - 1, column: end.column - 1 } } });
+  plans.push({ plan: "Run", mutant: planned("0") }, { plan: "Run", mutant: planned("1") });
+}
+if (mode === "partial") {
+  const dir = config.eventReporter.baseDir;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(dir + "/00000-onMutationTestingPlanReady.json", JSON.stringify({ mutantPlans: plans }));
+  const first = Object.values(files)[0].mutants[0];
+  fs.writeFileSync(dir + "/00001-onMutantTested.json", JSON.stringify({ ...first, fileName: plans[0].mutant.fileName }));
+  setTimeout(() => {}, 600000);
+  return;
 }
 fs.writeFileSync(config.jsonReporter.fileName, JSON.stringify({ schemaVersion: "1.0", files, config }));
 "#;
@@ -187,7 +205,7 @@ fn stryker_not_installed_failing_or_past_the_budget_is_an_error() {
     );
     let said = error(&installing("sleep"));
     assert!(
-        said.contains("the gate ran past its budget of 20 s, the policy's `budget_secs`, while StrykerJS tested the mutants, which it reports only once it has tested them all"),
+        said.contains("the gate ran past its budget of 20 s, the policy's `budget_secs`, while StrykerJS tested the mutants, before it had tested any; its log is "),
         "{said}"
     );
 }

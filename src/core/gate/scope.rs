@@ -43,12 +43,13 @@ pub struct Scope {
 /// given `judged`, the files of it left once what no mutant could tell is
 /// left out; `visited`, the files cargo-mutants mutates; `marked`, the
 /// files that hide code from it with `#[mutants::skip]`; and `js`, whether
-/// the work tree has a `package.json` at its top, where StrykerJS runs.
+/// a JavaScript or TypeScript file has a project, a directory above it
+/// with a `package.json`, where StrykerJS runs.
 pub fn scope(
     whole: &[Changed],
     judged: &[Changed],
     (visited, marked): (&BTreeSet<String>, &BTreeSet<String>),
-    js: bool,
+    js: &dyn Fn(&str) -> bool,
     policy: &Policy,
 ) -> Scope {
     let mut scope = Scope::default();
@@ -72,9 +73,9 @@ pub fn scope(
                 scope.excluded.push(path);
             } else if left.is_none() {
                 scope.left_out.push(path);
-            } else if !js {
+            } else if !js(&path) {
                 scope.unproven.push(unproven(
-                    "the work tree has no package.json at its top, where the gate runs StrykerJS",
+                    "no directory above it in the work tree has a package.json, where the gate runs StrykerJS",
                 ));
             } else {
                 scope.judged.push(path);

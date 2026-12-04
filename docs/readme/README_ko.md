@@ -136,8 +136,9 @@ StrykerJS가 만듦)를 판정합니다.
 JavaScript와 TypeScript는 프로젝트의 StrykerJS입니다. 프로젝트가 `@stryker-mutator/core`와
 테스트 러너 플러그인(예: `@stryker-mutator/vitest-runner`)을 `devDependencies`에 적어 둡니다.
 게이트는 워크트리 밖에 체크아웃한 HEAD에서 프로젝트를 설치하고(정책이 따로 정하지 않으면
-`npm ci`), 테스트 도구를 스스로 설치하지는 않습니다. 둘 다 있는 저장소는 둘 다로 판정하며
-영수증은 하나입니다.
+`npm ci`), 테스트 도구를 스스로 설치하지는 않습니다. 워크스페이스에서는 바뀐 파일마다
+그 위로 가장 가까운, `package.json`에 StrykerJS를 적은 패키지에서 판정하고, 가장 가까운
+lockfile이 있는 곳에서 설치합니다. 둘 다 있는 저장소는 둘 다로 판정하며 영수증은 하나입니다.
 
 **실행.** 게이트는 커밋을 판정합니다. 먼저 커밋하세요. HEAD에 없는 변경이 워크트리에 있으면
 `ERROR`입니다.

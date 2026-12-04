@@ -16,7 +16,7 @@ mod cargo;
 mod stryker;
 
 pub(super) use cargo::CargoMutants;
-pub(super) use stryker::StrykerJs;
+pub(super) use stryker::{js_package, StrykerJs};
 
 /// What a tester tests, and how.
 pub(super) struct Job<'a> {

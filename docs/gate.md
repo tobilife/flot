@@ -400,6 +400,42 @@ In Claude Code, the plugin's
 Claude commit and call `flot_gate` before it says a change is tested, and
 work on `FAIL` until it passes.
 
+Register the server once per host ([MCP server](mcp.md#register-flot-with-your-agent)):
+
+```bash
+claude mcp add flot -- flot mcp     # Claude Code
+codex mcp add flot -- flot mcp      # Codex CLI
+```
+
+Cursor reads servers from `.cursor/mcp.json` in the project, or
+`~/.cursor/mcp.json` for every project (not among the hosts tested in
+[MCP server](mcp.md#tested-with)):
+
+```json
+{ "mcpServers": { "flot": { "command": "flot", "args": ["mcp"] } } }
+```
+
+Codex and Cursor have no skill or hook from flot: paste the prompt below
+into their instructions (`AGENTS.md`, `.cursor/rules`).
+
+In Claude Code, the plugin's hook keeps the agent from passing the gate
+other than by testing: in a repository whose workflows use the gate
+action, or where a flow is, it denies changing those workflows, the policy
+they give the action and `.cargo/mutants.toml`, and an edit or a command
+line that adds `#[mutants::skip]` to Rust code. The gate would not count
+either (it takes a file with `#[mutants::skip]`, or a change to `.cargo/`,
+for `UNPROVEN`, and runs cargo-mutants with `--no-config`), so the hook only
+saves the agent the try. Real output, in a repository whose workflow gives
+the action `policy: .github/flot-gate.toml`:
+
+```text
+$ flot guard .github/flot-gate.toml .cargo/mutants.toml src/lib.rs
+protected  .github/flot-gate.toml: it is the gate's policy, which says what the gate judges and which mutants it allows
+protected  .cargo/mutants.toml: it configures cargo-mutants, which can keep code from the mutants: a flow's mutants step reads it, and the gate takes a change to it for UNPROVEN
+$ flot guard --command "sed -i 's/^pub fn/#[mutants::skip] pub fn/' src/lib.rs"
+refused    sed -i 's/^pub fn/#[mutants::skip] pub fn/' src/lib.rs: it adds `#[mutants::skip]`, which hides code from the mutants: the gate cannot judge a file with it, and a flow's mutants step makes no mutant of that code
+```
+
 Paste this into an orchestrator's prompt for the agent whose work is gated:
 
 ```text

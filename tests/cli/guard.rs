@@ -4,6 +4,8 @@
 mod commands;
 #[path = "guard/evidence.rs"]
 mod evidence;
+#[path = "guard/gated.rs"]
+mod gated;
 #[path = "guard/hook.rs"]
 mod hook;
 #[path = "guard/paths.rs"]

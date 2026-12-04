@@ -87,8 +87,9 @@ fn resolve_through(path: &Path, links: u8) -> PathBuf {
 /// Why `relative` (to a flow's repository, or its directory outside one)
 /// decides whether the evidence is checked at all: the agent's settings,
 /// which run the hook that enforces the guard, wherever in the repository
-/// Claude Code is started; CI workflows, which run the flow; and git hooks
-/// and configuration, which run code on their own.
+/// Claude Code is started; CI workflows, which run the flow; git hooks
+/// and configuration, which run code on their own; and cargo-mutants'
+/// configuration, which a flow's mutants step reads.
 pub(super) fn harness(relative: &str) -> Option<String> {
     let relative = folded(relative);
     let parts: Vec<&str> = relative.split('/').collect();
@@ -101,6 +102,9 @@ pub(super) fn harness(relative: &str) -> Option<String> {
         [".git", "hooks", ..] => "it is a git hook, code git runs on its own",
         [".github", "workflows"] => "it holds CI workflows, which decide what CI checks",
         [".github", "workflows", ..] => "it is a CI workflow, which decides what CI checks",
+        [".cargo", "mutants.toml"] => {
+            "it configures cargo-mutants, which can keep code from the mutants: a flow's mutants step reads it, and the gate takes a change to it for UNPROVEN"
+        }
         _ => return None,
     };
     Some(reason.to_string())

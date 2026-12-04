@@ -132,8 +132,27 @@ pub(in super::super) fn tool_call(
             .as_str()
             .with_context(|| format!("the {tool} call names no {key}"))
     };
+    let text = |value: &serde_json::Value| value.as_str().unwrap_or_default().to_string();
     match tool {
-        "Edit" | "Write" | "MultiEdit" => call.targets.push(base.join(tilde(named("file_path")?))),
+        "Edit" | "Write" | "MultiEdit" => {
+            let file = base.join(tilde(named("file_path")?));
+            let edits: Vec<(Option<String>, String)> = match tool {
+                "Write" => vec![(None, text(&input["content"]))],
+                "Edit" => vec![(Some(text(&input["old_string"])), text(&input["new_string"]))],
+                _ => input["edits"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|edit| (Some(text(&edit["old_string"])), text(&edit["new_string"])))
+                    .collect(),
+            };
+            call.edits.extend(
+                edits
+                    .into_iter()
+                    .map(|(replaced, new)| (file.clone(), replaced, new)),
+            );
+            call.targets.push(file);
+        }
         "NotebookEdit" => call.targets.push(base.join(tilde(named("notebook_path")?))),
         "Bash" | "PowerShell" => {
             let shell = if tool == "PowerShell" {

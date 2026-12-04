@@ -109,6 +109,7 @@ pub(super) fn answer_hook(
         call.targets.extend(asked.targets);
         call.commands.extend(asked.commands);
         call.named.extend(asked.named);
+        call.edits.extend(asked.edits);
         judge(workspace, nearest, call)
     });
     let answer = answer(workspace, &[&base, cwd], judged);

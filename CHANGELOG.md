@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+The Claude Code hook keeps an agent from passing the gate other than by
+testing. It denies an edit or a command line that adds `#[mutants::skip]`
+to Rust code, and protects `.cargo/mutants.toml`, which a flow's mutants
+step reads. In a repository with no flow whose workflows use the gate
+action (`tobilife/flot/gate`), it guards those workflows, the policy they
+give the action, `.cargo/mutants.toml` and `#[mutants::skip]` the same way;
+before, it refused nothing where no flow was. The gate already took either
+for `UNPROVEN`, so the hook saves the agent the try.
+
+`docs/gate.md` shows how to register the gate's tools with Codex and
+Cursor, which get no skill or hook from flot.
+
 ## 0.3.0
 
 `flot gate` grows into a merge gate anyone can run with no flags: an

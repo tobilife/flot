@@ -54,6 +54,7 @@ fn said(workspace: &Workspace, command: &str) -> (Vec<String>, Vec<String>) {
             targets: Vec::new(),
             commands: vec![(workspace.root().to_path_buf(), command.into(), Shell::Posix)],
             named: Vec::new(),
+            edits: Vec::new(),
         },
     )
     .unwrap();

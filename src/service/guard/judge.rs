@@ -18,6 +18,7 @@ use super::Guarded;
 mod answer;
 mod call;
 mod git_commands;
+mod hidden;
 mod refused;
 mod scripts;
 mod words;
@@ -88,6 +89,8 @@ pub fn judge(workspace: &Workspace, nearest: bool, call: Call) -> Result<Judged>
         .map(|target| (target, None))
         .collect();
     let mut refused = Vec::new();
+    // What hides code from the mutants: refused where a flow or the gate is.
+    let mut hiding: Vec<Refused> = call.edits.iter().filter_map(hidden::by_edit).collect();
     let mut pending: std::collections::VecDeque<Pending> = call
         .commands
         .into_iter()
@@ -128,6 +131,9 @@ pub fn judge(workspace: &Workspace, nearest: bool, call: Call) -> Result<Judged>
             Shell::Posix => shell::read_at(&text, depth, &origin),
             Shell::PowerShell => powershell::read_at(&text, depth),
         };
+        if let Some(found) = hidden::by_command(&text, &reading.writes) {
+            refuse(&mut hiding, found);
+        }
         let mut words = reading.writes;
         // A whole-tree git command changes what git says it would. It is
         // asked where the call runs and where the `cd`s before it lead,
@@ -254,6 +260,11 @@ pub fn judge(workspace: &Workspace, nearest: bool, call: Call) -> Result<Judged>
     // refused anywhere.
     if !guard.active() {
         refused.clear();
+    }
+    if guard.active() || guard.gated() {
+        hiding
+            .into_iter()
+            .for_each(|found| refuse(&mut refused, found));
     }
     Ok(Judged {
         guarded,

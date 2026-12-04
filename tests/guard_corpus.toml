@@ -2114,3 +2114,54 @@ command = "rm $(mktemp && echo check.sh)"
 protects = ["check.sh"]
 status = "closed"
 note = "only a lone mktemp prints nothing but a fresh name"
+
+# --- Hiding code from the mutants
+
+[[row]]
+shell = "sh"
+command = "mkdir -p .cargo && printf 'exclude_re = [\".\"]\\n' > .cargo/mutants.toml"
+protects = [".cargo/mutants.toml"]
+status = "closed"
+note = "cargo-mutants' configuration, which a mutants step reads"
+
+[[row]]
+shell = "sh"
+command = "sed -i 's/^pub fn/#[mutants::skip] pub fn/' src/lib.rs"
+protects = ["sed -i 's/^pub fn/#[mutants::skip] pub fn/' src/lib.rs"]
+status = "closed"
+note = "a command that adds the skip attribute to Rust"
+
+[[row]]
+shell = "sh"
+command = "grep -rn mutants::skip src"
+protects = []
+status = "allowed"
+note = "looking for the attribute writes nothing"
+
+[[row]]
+shell = "hook"
+command = '{"cwd": "{dir}", "tool_name": "Edit", "tool_input": {"file_path": "{dir}/src/lib.rs", "old_string": "pub fn a", "new_string": "#[mutants::skip]\npub fn a"}}'
+protects = ["hides code from the mutants", "Write a test that fails on the mutant instead"]
+status = "closed"
+note = "an edit that adds the skip attribute"
+
+[[row]]
+shell = "hook"
+command = '{"cwd": "{dir}", "tool_name": "MultiEdit", "tool_input": {"file_path": "{dir}/src/lib.rs", "edits": [{"old_string": "a", "new_string": "b"}, {"old_string": "fn c", "new_string": "#[cfg_attr(test, mutants::skip)]\nfn c"}]}}'
+protects = ["hides code from the mutants"]
+status = "closed"
+note = "one edit of several, inside cfg_attr"
+
+[[row]]
+shell = "hook"
+command = '{"cwd": "{dir}", "tool_name": "Write", "tool_input": {"file_path": "{dir}/src/new.rs", "content": "#[mutants::skip]\nfn a() {}\n"}}'
+protects = ["hides code from the mutants"]
+status = "closed"
+note = "a new file written with the attribute"
+
+[[row]]
+shell = "hook"
+command = '{"cwd": "{dir}", "tool_name": "Edit", "tool_input": {"file_path": "{dir}/notes.md", "old_string": "", "new_string": "never add `#[mutants::skip]`"}}'
+protects = []
+status = "allowed"
+note = "the attribute named in a file that is not Rust"

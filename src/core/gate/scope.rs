@@ -98,5 +98,10 @@ pub fn scope(
 /// from mutating some of it: `#[mutants::skip]`, or the same inside
 /// `cfg_attr`.
 pub fn hides_mutants(text: &str) -> bool {
-    text.contains("mutants::skip")
+    skips(text) > 0
+}
+
+/// How many times `text` names cargo-mutants' `skip` attribute.
+pub fn skips(text: &str) -> usize {
+    text.matches("mutants::skip").count()
 }

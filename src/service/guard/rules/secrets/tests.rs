@@ -34,6 +34,7 @@ fn a_link_is_followed_to_a_secret_only_when_it_goes_by_the_name_of_one() {
         home: spellings(&home),
         exe: None,
         key: spellings(&key),
+        gated: Vec::new(),
     };
     let link = |name: &str, to: &Path| {
         std::os::unix::fs::symlink(to, backup.join(name)).unwrap();

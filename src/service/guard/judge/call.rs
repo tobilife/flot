@@ -18,6 +18,9 @@ pub struct Call {
     pub targets: Vec<PathBuf>,
     pub commands: Vec<(PathBuf, String, Shell)>,
     pub named: Vec<PathBuf>,
+    /// What an edit writes: the file, the text it replaces (none for the
+    /// whole file) and the text it puts there.
+    pub edits: Vec<(PathBuf, Option<String>, String)>,
 }
 
 impl Call {

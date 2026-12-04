@@ -495,7 +495,7 @@ jobs:
 **구현 기록 (PR #86, 2026-12-04)**: skill `flot-gate`를 넣었다. D2가 정해지지 않아 "커밋한 뒤 돌린다
 (fixup 커밋 가능)"로 썼다. skill이 부르는 도구가 서버에 있는지는 `tests/cli/mcp.rs`가 모든 skill에 대해
 검사한다(`unit` 단계 inputs가 `skills/flot/SKILL.md`만 담고 `flot.toml`은 고치지 않으므로 `cli` 단계 쪽).
-남은 것: guard 규칙(낮은 우선순위), Codex/Cursor 설정 예시(`[확인 필요]` 그대로).
+남은 것: guard 규칙(낮은 우선순위), Codex/Cursor 설정 예시(`[확인 필요]` 그대로). 둘 다 PR #95에서 했다(아래).
 
 - 새 파일 `plugins/claude-code/skills/flot-gate/SKILL.md`. 지금 `skills/flot/SKILL.md`는 flow 전용이다.
 - 내용(`docs/gate.md`의 "For agents" 절을 기반으로):
@@ -515,6 +515,21 @@ jobs:
   고쳐야 하므로 사람 머지 대상이다. 우선순위는 낮다.
 - **Codex, Cursor**: 각자의 MCP 설정 예시를 `docs/gate.md` "For agents"에 추가한다
   `[확인 필요: 각 도구의 MCP 설정 파일 형식]`.
+
+**구현 기록 (PR #95, 2026-12-04)**: guard 규칙과 Codex/Cursor 예시를 넣었다. 설계와 다른 점.
+- 범위: flow가 있는 곳만 지키던 guard가, flow 없이 게이트만 쓰는 저장소에서는 아무것도 막지 못했다.
+  그래서 `.github/workflows/*.y(a)ml` 중 `tobilife/flot/gate`를 쓰는 것이 있으면 "게이트 저장소"로 보고,
+  그 저장소의 workflow, 그 workflow가 action에 주는 `policy:` 경로, `.cargo/mutants.toml`을 지키고
+  `#[mutants::skip]` 추가를 막는다. 로컬 `flot gate --policy PATH`의 정책은 guard가 알 길이 없어 빠졌다.
+- `.cargo/mutants.toml`은 flow가 있는 곳에서도 지킨다. 게이트는 `--no-config`로 무시하지만 flow의
+  mutants step은 사용자가 쓴 `cargo mutants` 명령이 읽으므로, 이것은 실제로 증거를 바꾼다.
+- `#[mutants::skip]`: Edit/MultiEdit/Write는 `.rs` 파일에서 바뀐 뒤 개수가 늘 때만 거부한다(옮기기,
+  이미 있는 것 유지, 문서의 언급은 통과). 명령 줄은 그 이름을 담고 `.rs`나 확장자 없는 경로(디렉터리,
+  실행 시 만들어지는 이름)를 쓸 때 거부한다. `xargs sed -i`처럼 쓰는 파일을 읽어 내지 못하는 명령은 통과한다.
+- Codex/Cursor: `docs/gate.md` "For agents"에 등록 명령과 `.cursor/mcp.json`을 넣었다. Cursor는 시험한
+  호스트가 아니라고 적었다. 두 도구 모두 flot의 skill/hook이 없으므로 프롬프트를 지침 파일에 붙이라고 썼다.
+- `tests/guard_corpus.toml`에 7줄(닫힘 5, 허용 2), `tests/cli/guard/gated.rs`. D9 대상이지만 사용자가
+  직접 머지를 지시했다(2026-12-04).
 
 ### 5.4 수용 기준
 

@@ -48,6 +48,7 @@ fn guard(base: &Path) -> Guard {
         home: spellings(&base.join("home")),
         exe: Some(base.join("bin/flot")),
         key: spellings(&base.join("home/.config/flot/signing.key")),
+        gated: Vec::new(),
     };
     guard.add(&Workspace::at(&root, &root.join("flot.toml")));
     guard

@@ -53,7 +53,7 @@ impl Guard {
     /// another name of a guarded file, then, for a directory, by what it
     /// holds.
     pub(in crate::service::guard) fn judge(&self, path: &Path) -> Option<Guarded> {
-        if self.flows.is_empty() {
+        if self.flows.is_empty() && self.gated.is_empty() {
             return None;
         }
         let named = normalize(path);
@@ -107,6 +107,13 @@ impl Guard {
                 }
             }
         }
+        for gated in &self.gated {
+            if let Some(relative) = below(path, &gated.tops) {
+                if let Some(reason) = harness(&relative).or_else(|| gated.policy(&relative)) {
+                    return Some((relative, reason));
+                }
+            }
+        }
         let relative = below(path, &self.home)?;
         user_harness(&relative).map(|reason| (format!("~/{relative}"), reason))
     }
@@ -128,7 +135,8 @@ impl Guard {
             .flows
             .iter()
             .find_map(|flow| below(path, &flow.roots))
-            .or_else(|| self.flows.iter().find_map(|flow| below(path, &flow.tops)));
+            .or_else(|| self.flows.iter().find_map(|flow| below(path, &flow.tops)))
+            .or_else(|| self.gated.iter().find_map(|gated| below(path, &gated.tops)));
         Some(match relative {
             Some(relative) if relative.is_empty() => ".".to_string(),
             Some(relative) => relative,
@@ -153,7 +161,12 @@ impl Guard {
                 places.extend(on_disk(root, pattern));
             }
             let top = &flow.tops[0];
-            for place in [".git/config", ".git/hooks", ".github/workflows"] {
+            for place in [
+                ".git/config",
+                ".git/hooks",
+                ".github/workflows",
+                ".cargo/mutants.toml",
+            ] {
                 places.push(top.join(place));
             }
             for dir in [top, root] {

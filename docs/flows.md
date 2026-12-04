@@ -1040,7 +1040,8 @@ flow does not hide it; a new `flot.toml` inside a flow's project is itself
 protected. A path is judged as named, then where it leads through symbolic
 links, then as a hard link to a protected file (Linux and macOS), and a
 directory by what it holds. On Windows and macOS names are compared ignoring
-case. Where no flow is, nothing is refused. Real output:
+case. Where no flow is, nothing is refused, unless the gate action judges
+the repository's pull requests ([the gate](gate.md#for-agents)). Real output:
 
 ```text
 $ flot guard tests alias.sh
@@ -1063,6 +1064,10 @@ protected  .claude/settings.json: it configures Claude Code, including the hook 
 protected  .git/hooks/pre-push: it is a git hook, code git runs on its own
 protected  ~/.claude/settings.json: it configures Claude Code for this user, including the hook that enforces this guard
 ```
+
+It protects `.cargo/mutants.toml`, which a mutants step's cargo-mutants
+reads and which can keep code from the mutants, and refuses an edit or a
+command line that adds `#[mutants::skip]` to Rust code.
 
 An agent that is refused one of these can still ask you to make the change.
 The hook stops an agent, not a pull request: to keep CI from being edited

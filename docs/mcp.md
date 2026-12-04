@@ -37,9 +37,13 @@ could catch to the user. Its `PreToolUse`
 hook runs `flot guard --hook` before every tool call, and denies an edit, a
 command line or another tool's input that names the flow file, a file a
 step's `verify_inputs` matches, the store, a CI workflow, a git hook,
-Claude Code's settings or plugins or the flot binary, or a directory
-holding one; downloaded code piped into an interpreter; and the `flot`
-commands that change whose evidence counts. Where a flow is, a call it
+`.cargo/mutants.toml`, Claude Code's settings or plugins or the flot
+binary, or a directory holding one; an edit or a command line that adds
+`#[mutants::skip]` to Rust code; downloaded code piped into an interpreter;
+and the `flot` commands that change whose evidence counts. In a repository
+with no flow whose workflows use the gate action, it denies changing those
+workflows, the policy they give it and `.cargo/mutants.toml`, and adding
+`#[mutants::skip]`. Where a flow is, a call it
 cannot judge is denied too ([refusing the edit](flows.md#refusing-the-edit)).
 Each denial is noted in the store and recorded by the next run
 ([what the guard refused](flows.md#what-the-guard-refused)).

@@ -8,9 +8,12 @@ use crate::service::{keys, Workspace, DEFAULT_FLOW_FILE};
 use super::expand::home_dir;
 use super::paths::{resolve, spellings};
 
+mod gated;
 mod matching;
 mod protected;
 mod secrets;
+
+use gated::Gated;
 
 /// One flow as the guard reads it, once per call.
 struct Guarding {
@@ -40,6 +43,8 @@ pub(super) struct Guard {
     exe: Option<PathBuf>,
     /// The signing key, as named and as resolved; none when it has no place.
     key: Vec<PathBuf>,
+    /// Repositories the gate action judges.
+    gated: Vec<Gated>,
 }
 
 impl Guard {
@@ -55,8 +60,16 @@ impl Guard {
             key: keys::default_path()
                 .map(|key| spellings(&key))
                 .unwrap_or_default(),
+            gated: Vec::new(),
         };
         guard.add(workspace);
+        if let Some(top) = workspace
+            .root
+            .ancestors()
+            .find(|dir| dir.join(".git").exists())
+        {
+            guard.gate(top);
+        }
         guard
     }
 
@@ -124,10 +137,30 @@ impl Guard {
                     self.add(&Workspace::beside(&flow_path));
                 }
                 if ancestor.join(".git").exists() {
+                    self.gate(ancestor);
                     break;
                 }
             }
         }
+    }
+
+    /// Note `top` as gated, if the gate action judges it.
+    fn gate(&mut self, top: &Path) {
+        let resolved = resolve(top);
+        if self
+            .gated
+            .iter()
+            .any(|gated| gated.tops.contains(&resolved))
+        {
+            return;
+        }
+        self.gated.extend(Gated::at(top));
+    }
+
+    /// Whether the gate action judges a repository the call is in: what
+    /// hides code from the mutants is refused there too.
+    pub(super) fn gated(&self) -> bool {
+        !self.gated.is_empty()
     }
 
     /// Whether any flow guards the call. Where none does, nothing is flot's

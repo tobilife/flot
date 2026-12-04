@@ -47,6 +47,7 @@ pub(super) fn dispatch(
             }
             let call = Call {
                 named: Vec::new(),
+                edits: Vec::new(),
                 targets: paths.iter().map(|path| cwd.join(path)).collect(),
                 commands: command
                     .iter()

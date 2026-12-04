@@ -267,6 +267,7 @@ fn a_push_outrun_by_other_pushes_builds_on_theirs_until_it_lands() {
 
 /// A pre-receive hook that moves the runs ref the first four times, as a
 /// push landing first does.
+#[cfg(unix)]
 const OUTRUN: &str = r#"#!/bin/sh
 n=$(( $(cat outrun 2>/dev/null || echo 0) + 1 ))
 echo $n > outrun

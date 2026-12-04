@@ -50,10 +50,10 @@ fn gate(root: &Path, outside: &Path, programs: &[&str]) -> (i32, String) {
         .env("XDG_CACHE_HOME", outside.join("cache"))
         .output()
         .unwrap();
-    let said = [output.stdout, output.stderr].concat();
+    // What it says is on stdout; stderr tells its steps as it goes.
     (
         output.status.code().unwrap_or(-1),
-        String::from_utf8_lossy(&said).into_owned(),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
     )
 }
 
@@ -76,11 +76,16 @@ fn the_gate_without_cargo_says_cargo_was_not_found() {
     let repo = repository();
     let outside = tempfile::tempdir().unwrap();
     let (code, said) = gate(repo.path(), outside.path(), &["sh", "git"]);
+    // The gate had taken its directory, so it names it.
+    let out = outside.path().join("out");
     assert_eq!(
-        (code, said.as_str()),
+        (code, said),
         (
             3,
-            "ERROR  cargo was not found on PATH; install Rust with rustup, or put cargo on PATH\n"
+            format!(
+                "ERROR  cargo was not found on PATH; install Rust with rustup, or put cargo on PATH\n\noutput  {}\n",
+                out.display()
+            )
         )
     );
 }

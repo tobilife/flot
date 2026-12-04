@@ -35,7 +35,9 @@ mod schemata;
 /// does not end, in the policy's time for them or in the budget.
 mod unmutated;
 
-/// Each step a gate tells as it comes to it.
+/// Each step a gate tells as it comes to it. Its gate runs the schemata,
+/// which run only on Unix.
+#[cfg(unix)]
 mod progress;
 
 /// A gate stopped while it runs ends then, with an error and no receipt.

@@ -6,7 +6,6 @@ use std::sync::Mutex;
 use super::super::{gate, Request, Step};
 use super::Fixture;
 
-#[cfg(unix)]
 #[test]
 fn a_gate_tells_each_step_as_it_comes_to_it() {
     let fixture = Fixture::new();

@@ -39,7 +39,7 @@ proptest! {
     /// 0.2.14: a mutant whose tests timed out or ran out of memory was
     /// counted as caught. It fails the gate unless the policy allows it,
     /// and a missed one fails it always, unless the policy allows that
-    /// mutant; a pass needs one caught. 0.4.0: a gate past its budget
+    /// mutant; a pass needs one caught. 0.3.0: a gate past its budget
     /// judged nothing. One tested missed fails it still, and any left
     /// untested keeps it from a pass.
     #[test]

@@ -138,6 +138,14 @@ pub(super) fn gated(envelope: &Envelope, path: &Path) -> String {
 
 /// The directory the receipt at `path` was written to, with the rest of
 /// the gate's output.
+/// An error, and the directory the gate wrote into when it had taken one.
+pub(super) fn failed(said: &str, out: Option<&Path>) -> String {
+    match out {
+        Some(out) => format!("ERROR  {said}\n\noutput  {}", out.display()),
+        None => format!("ERROR  {said}"),
+    }
+}
+
 pub(super) fn out(path: &Path) -> &Path {
     path.parent().unwrap_or(Path::new("."))
 }

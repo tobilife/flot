@@ -44,11 +44,11 @@ pub(super) fn gated(envelope: &Envelope, path: &Path) -> String {
 }
 
 /// Why the gate could not judge, `said`.
-pub(super) fn failed(said: &str) -> String {
+pub(super) fn failed(said: &str, out: Option<&Path>) -> String {
     let answer = Answer {
         verdict: Verdict::Error,
         error: Some(said),
-        out: None,
+        out: out.map(shown),
         receipt_path: None,
         envelope: None,
     };

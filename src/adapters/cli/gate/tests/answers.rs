@@ -11,7 +11,7 @@ use crate::core::gate::Verdict;
 use crate::core::mutants::Allowed;
 
 use super::super::super::args::{Cli, GateAction};
-use super::super::{json, main};
+use super::super::{json, main, text};
 use super::gate_args;
 use super::said::{envelope, missed};
 
@@ -47,9 +47,20 @@ fn every_verdict_and_an_error_put_the_verdict_at_the_top() {
     assert_eq!(value["digest"], failed.digest.as_str());
     assert_eq!(value["signature"], "unsigned");
     assert_eq!(
-        json::failed("the work tree holds what HEAD does not"),
+        json::failed("the work tree holds what HEAD does not", None),
         r#"{"verdict":"ERROR","error":"the work tree holds what HEAD does not"}"#
     );
+    // Once the gate took its directory, an error names it as a verdict does.
+    let out = Some(Path::new("/out"));
+    assert_eq!(
+        json::failed("the tests fail unmutated", out),
+        r#"{"verdict":"ERROR","error":"the tests fail unmutated","out":"/out"}"#
+    );
+    assert_eq!(
+        text::failed("the tests fail unmutated", out),
+        "ERROR  the tests fail unmutated\n\noutput  /out"
+    );
+    assert_eq!(text::failed("no base", None), "ERROR  no base");
 }
 
 #[test]

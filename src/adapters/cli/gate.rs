@@ -84,10 +84,13 @@ pub(super) fn main(args: &GateArgs, json: bool, cwd: &Path) -> ExitCode {
         Ok(code) => ExitCode::from(code),
         Err(error) => {
             let said = format!("{error:#}");
-            if json {
-                println!("{}", json::failed(&said));
-            } else {
-                say!("ERROR  {said}");
+            // Once the gate took its directory, what it wrote is there.
+            let out = error
+                .downcast_ref::<gate::Failed>()
+                .map(|f| f.out.as_path());
+            match json {
+                true => println!("{}", json::failed(&said, out)),
+                false => say!("{}", text::failed(&said, out)),
             }
             ExitCode::from(Verdict::Error.exit_code())
         }

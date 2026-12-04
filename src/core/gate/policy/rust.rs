@@ -29,6 +29,9 @@ pub struct Rust {
     /// Build every mutant at once, as schemata, and test each on the tests
     /// that reach it first, leaving to cargo-mutants each no test caught so.
     pub schemata: bool,
+    /// cargo-mutants runs each mutant's tests with cargo-nextest, as
+    /// `--test-tool=nextest`, each test in a process of its own.
+    pub nextest: bool,
 }
 
 impl Default for Rust {
@@ -43,12 +46,13 @@ impl Default for Rust {
             build_timeout_secs: None,
             test_args: Vec::new(),
             schemata: true,
+            nextest: false,
         }
     }
 }
 
 /// The keys of the `[rust]` table.
-pub(super) const KEYS: [&str; 9] = [
+pub(super) const KEYS: [&str; 10] = [
     "code",
     "exclude_re",
     "all_features",
@@ -58,6 +62,7 @@ pub(super) const KEYS: [&str; 9] = [
     "build_timeout_secs",
     "test_args",
     "schemata",
+    "nextest",
 ];
 
 /// Rust's build files: a change to one changes what is built or how.
@@ -108,6 +113,9 @@ impl Rust {
         }
         if let Some(secs) = self.build_timeout_secs {
             args.extend(["--build-timeout".into(), secs.to_string()]);
+        }
+        if self.nextest {
+            args.push("--test-tool=nextest".into());
         }
         args
     }

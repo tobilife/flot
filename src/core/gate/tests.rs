@@ -36,7 +36,7 @@ fn a_policy_left_empty_judges_rust_with_every_feature_and_reviews_build_files() 
     // A `*` stays within one directory.
     assert!(!Policy::matches(&["src/*.rs".into()], "src/a/b.rs"));
     assert_eq!(policy.budget_secs, BUDGET_SECS);
-    assert!(policy.rust.schemata);
+    assert!(policy.rust.schemata && !policy.rust.nextest);
     assert_eq!(
         policy.args(),
         ["--no-config", "--all-features", "--cap-lints=true"]
@@ -135,6 +135,7 @@ timeout_secs = 60
 build_timeout_secs = 120
 test_args = ["--", "--test-threads=4"]
 schemata = false
+nextest = true
 "#,
     )
     .unwrap();
@@ -152,6 +153,7 @@ schemata = false
             "60",
             "--build-timeout",
             "120",
+            "--test-tool=nextest",
         ]
     );
     assert!(!Policy::matches(&policy.rust.code, "build.rs"));

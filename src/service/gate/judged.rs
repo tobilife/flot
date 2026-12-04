@@ -63,6 +63,10 @@ pub(super) fn judged(
         true => Some(run::engine(root, stop)?),
         false => None,
     };
+    let nextest = match rust && policy.rust.nextest {
+        true => Some(run::nextest(root, stop)?),
+        false => None,
+    };
 
     let whole = mutants::files(&change.whole).context("cannot read the change git gives")?;
     let changes = mutants::changes(&change.whole).context("cannot read the change git gives")?;
@@ -97,7 +101,7 @@ pub(super) fn judged(
     // spent.
     let mut testers: Vec<Box<dyn Tester>> = vec![Box::new(StrykerJs), Box::new(Mutmut)];
     if let Some(engine) = cargo {
-        testers.push(Box::new(CargoMutants { engine }));
+        testers.push(Box::new(CargoMutants { engine, nextest }));
     }
     let mut tried = Vec::new();
     for tester in &testers {

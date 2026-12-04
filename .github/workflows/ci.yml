@@ -28,7 +28,7 @@ jobs:
       # `flot gate`'s tests run cargo-mutants on crates of their own.
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-mutants
+          tool: cargo-mutants,cargo-nextest
       - run: cargo fmt --check
       # --locked: the committed Cargo.lock is what is built and released.
       - run: cargo clippy --locked --all-targets -- -D warnings
@@ -54,7 +54,7 @@ jobs:
       # The self-check's `mutants` step tests the proofs against mutants.
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-mutants
+          tool: cargo-mutants,cargo-nextest
       - run: cargo build --locked && echo "$PWD/target/debug" >> "$GITHUB_PATH"
       # Runs a trusted developer signed and pushed are reused, not executed
       # again. The signers come from the base branch: a pull request must not

@@ -11,9 +11,11 @@ use crate::engine::gate::{self as run, Step};
 use super::super::{out, tested};
 use super::{Job, Made, Tester, Tried};
 
-/// cargo-mutants, by its name and version.
+/// cargo-mutants, by its name and version, and cargo-nextest's, when
+/// the policy has cargo-mutants run the tests with it.
 pub(in super::super) struct CargoMutants {
     pub(in super::super) engine: String,
+    pub(in super::super) nextest: Option<String>,
 }
 
 impl Tester for CargoMutants {
@@ -50,6 +52,7 @@ impl Tester for CargoMutants {
             tell: job.tell,
         })?;
         let mut engines = vec![self.engine.clone()];
+        engines.extend(self.nextest.clone());
         if found.fast > 0 {
             engines.push("flot schemata".to_string());
         }

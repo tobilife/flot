@@ -120,6 +120,19 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
     let plain = fixture.gate(&plain, None).unwrap().envelope.receipt;
     assert_eq!((plain.verdict, plain.mutants.len()), (Verdict::Pass, 3));
     assert_eq!(plain.engines.len(), 1, "{:?}", plain.engines);
+    // cargo-nextest runs the tests when the policy says so.
+    let nextest = fixture.policy("[rust]\nschemata = false\nnextest = true");
+    let nextest = fixture.gate(&nextest, None).unwrap();
+    let out = nextest.path.parent().unwrap();
+    let baseline = std::fs::read_to_string(out.join("mutants.out/log/baseline.log")).unwrap();
+    assert!(baseline.contains("cargo nextest run"), "{baseline}");
+    let nextest = nextest.envelope.receipt;
+    assert_eq!((nextest.verdict, nextest.mutants.len()), (Verdict::Pass, 3));
+    assert!(
+        nextest.engines[1].starts_with("cargo-nextest "),
+        "{:?}",
+        nextest.engines
+    );
     assert_eq!(
         receipt.head.tree,
         fixture.git(&["rev-parse", "HEAD^{tree}"])

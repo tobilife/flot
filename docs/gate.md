@@ -307,6 +307,7 @@ test_args = ["--", "--test-threads=4"]
 | `rust.build_timeout_secs` | none | the seconds each mutant may take to build |
 | `rust.test_args` | `[]` | passed on to `cargo test` after `--`, as `["--", "--test-threads=4"]` |
 | `rust.schemata` | `true` | find the mutants a test catches first on [schemata](#schemata), leaving the rest to cargo-mutants |
+| `rust.nextest` | `false` | cargo-mutants runs the tests with cargo-nextest, as `--test-tool=nextest`, each test in a process of its own; the receipt's `engines` names its version, and the gate is an `ERROR` when it is not installed. The schemata run the test binaries themselves either way ([Speed](#speed)) |
 | `js.code` | each of `.ts .tsx .mts .cts .js .jsx .mjs .cjs`, anywhere | the files that are JavaScript or TypeScript code |
 | `js.install` | `npm ci` | the command that installs the project in a checkout of HEAD outside the work tree |
 | `js.runner` | the one whose `@stryker-mutator/<runner>-runner` the `package.json` names, else `command` (`npm test`) | StrykerJS's test runner |
@@ -508,6 +509,16 @@ took 25 s alone, and no mutant ran a whole binary any more (23 did, 506 s of
 the mutants' test time), so the schemata tested their 171 mutants in 38 s
 instead of 207 s. Most of what is left is cargo-mutants: its own unmutated
 build and tests (38 s) and the 27 mutants that did not build as schemata.
+
+Beside cargo-mutants alone, on the same change, machine and limits, with
+`-j 3` and the gate's arguments (`--all-features --cap-lints=true
+--exclude-re tests::`): `cargo mutants --in-diff` took 1175 s, and 722 s
+with `--test-tool nextest` (cargo-nextest 0.9.152), both 172 caught and 27
+unviable; `flot gate` 197 s from nothing and 176 s with the cache built, the
+same results. flot's tests took 23 s under `cargo test` and 19 s under
+`cargo nextest run`. `rust.nextest` is for what cargo-mutants tests: every
+mutant with `schemata = false`, else what the schemata leave, which on this
+change was its unmutated tests and one mutant, the rest not building.
 
 ## Schemata
 

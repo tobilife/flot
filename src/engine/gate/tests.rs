@@ -38,3 +38,15 @@ fn every_run_starts_without_the_variables_of_cargo_mutants_or_of_a_schemata_it_r
         assert!(unset.contains(&key), "{key}");
     }
 }
+
+#[test]
+fn cargo_nextest_is_named_by_the_first_two_words_it_prints() {
+    assert_eq!(
+        versioned("cargo-nextest 0.9.152 (26ebeda79 2026-11-13)\nrelease: 0.9.152\n").as_deref(),
+        Some("cargo-nextest 0.9.152")
+    );
+    // Another tool's, or nothing, is none.
+    assert_eq!(versioned("cargo-mutants 27.1.0\n"), None);
+    assert_eq!(versioned("cargo-nextest\n"), None);
+    assert_eq!(versioned(""), None);
+}

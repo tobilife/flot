@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+`rust.nextest = true` in the gate's policy has cargo-mutants run the
+tests with cargo-nextest (`--test-tool=nextest`); the receipt's `engines`
+names its version. On flot's own `d59a947` since `2e9c281` (199 mutants, 4
+CPUs, 3 jobs), cargo-mutants alone took 1175 s with `cargo test` and 722 s
+with cargo-nextest, the same results; the gate, whose schemata run the test
+binaries themselves, 197 s.
+
 `flot gate` judges Python with the project's own mutmut, 3.10 or later: a
 changed `.py` file is judged in the nearest directory above it with a
 `pyproject.toml`, `setup.py` or `setup.cfg`, installed in a checkout of

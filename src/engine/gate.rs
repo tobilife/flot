@@ -142,6 +142,44 @@ pub fn engine(root: &Path, stop: &StopSignal) -> Result<String> {
     Ok(String::from_utf8_lossy(&printed).trim().to_string())
 }
 
+/// cargo-nextest's name and version, as `cargo-nextest 0.9.152`, for a
+/// policy whose `rust.nextest` has cargo-mutants run the tests with it.
+pub fn nextest(root: &Path, stop: &StopSignal) -> Result<String> {
+    let limits = Limits {
+        timeout: Duration::from_secs(60),
+        max_output_bytes: PRINTED,
+        memory: None,
+    };
+    let env = environment(|key| std::env::var_os(key).is_some());
+    let ran = exec::run_confined(
+        "cargo nextest --version",
+        root,
+        &env,
+        limits,
+        stop,
+        None,
+        None,
+    )?;
+    if ran.interrupted {
+        bail!("the gate was stopped");
+    }
+    // What it printed says it is installed, whatever its exit.
+    match versioned(&String::from_utf8_lossy(&ran.stdout)) {
+        Some(named) => Ok(named),
+        None => bail!("the policy's `rust.nextest` has cargo-mutants run the tests with cargo-nextest, which is not installed: `cargo install --locked cargo-nextest`, or a prebuilt one from https://nexte.st"),
+    }
+}
+
+/// The name and version `cargo nextest --version` printed first, as
+/// `cargo-nextest 0.9.152` of `cargo-nextest 0.9.152 (26ebeda79 2026-11-13)`.
+fn versioned(printed: &str) -> Option<String> {
+    let mut words = printed.lines().next()?.split_whitespace();
+    match (words.next(), words.next()) {
+        (Some(name @ "cargo-nextest"), Some(version)) => Some(format!("{name} {version}")),
+        _ => None,
+    }
+}
+
 /// The files cargo-mutants mutates, by the policy.
 pub fn visited(
     root: &Path,

@@ -90,7 +90,7 @@ same. On a change that adds `clamp`, whose tests take 2 s, with the
 schemata built by a run before:
 
 ```text
-gate  HEAD 9004fcf85ee3 since main at d4652f1546c9, budget 3600 s, output /tmp/gatestate/flot/gate/1026c2a03d8d/9004fcf85ee3-1796354176967
+gate  HEAD 9004fcf85ee3 since it left main at d4652f1546c9, budget 3600 s, output /tmp/gatestate/flot/gate/1026c2a03d8d/9004fcf85ee3-1796354176967
 diff  9 mutants in 1 file
 building  9 mutants as schemata
 baseline  the tests run unmutated on the schemata

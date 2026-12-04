@@ -22,6 +22,14 @@ pull request, failing the action. A change to source that made no mutant,
 only to comments, layout, tests or moved code, still leaves them
 unverified.
 
+The first step `flot gate` tells on stderr says where HEAD left the base
+(`since it left main at …`), as its verdict line does; it said `since main
+at …`.
+
+The README is rewritten for 0.3.0: the gate first, with its action and its
+tools for agents, then flows, with this repository's self-check as it runs
+now; all three languages.
+
 `docs/gate.md` shows how to register the gate's tools with Codex and
 Cursor, which get no skill or hook from flot.
 

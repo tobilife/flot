@@ -4,9 +4,9 @@
 
 # flot
 
-### Verifiable flows for coding agents.
+### Verifiable work for coding agents.
 
-**An agent says it is done. flot keeps the receipt that proves it.**
+**An agent says it is done and tested. flot checks both, and keeps the receipt.**
 
 *flot = **flo**w + bo**t***
 
@@ -16,7 +16,7 @@
 [![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-4493F8?style=flat-square)](docs/architecture.md#current-scope)
 [![MCP](https://img.shields.io/badge/MCP-stdio-8A2BE2?style=flat-square)](docs/mcp.md)
 
-[The gate](#a-merge-gate-for-agent-commits) · [Why and when](#why-and-when-to-use-flot) · [Quick start](#quick-start) · [How flot works](#how-flot-works) · [What flot guarantees](#what-flot-guarantees) · [Example flows](#example-flows) · [FAQ](#faq) · [Documentation](#documentation)
+[The gate](#the-gate-do-the-tests-catch-the-change) · [Flows](#flows-is-every-claim-proven) · [Quick start](#quick-start) · [How flows work](#how-flows-work) · [What flot guarantees](#what-flot-guarantees) · [Example flows](#example-flows) · [FAQ](#faq) · [Documentation](#documentation)
 
 <code>cargo install flot-cli</code>
 
@@ -26,60 +26,90 @@ Latest release **0.3.0**: `flot gate` runs with no flags, as a GitHub action on 
 
 ---
 
-## A merge gate for agent commits
+## The gate: do the tests catch the change?
 
-**The problem.** An agent's "done" is words: "tests added and passing". A
-test can pass whatever the code does, so a passing suite says nothing of
-whether it would notice the change being wrong.
+An agent's "tests added and passing" is words, and a test can pass whatever
+the code does. `flot gate` makes small changes (mutants) to the code the
+commit changed, one at a time, runs the tests on each, and passes only if a
+test fails on every one. Its receipt binds the verdict to the commit, its
+tree, the diff and the orchestrator's policy, and `flot gate verify` checks
+it against the repository before a merge.
 
-**What flot gives instead.** `flot gate` makes small changes (mutants) to
-the code the commit changed, one at a time, runs the tests on each, and
-passes only if a test fails on every one. Its receipt binds the verdict to
-the commit, its tree, the diff and the orchestrator's policy, signed with a
-key outside the agent's reach, and `flot gate verify` checks it against the
-repository before a merge.
-
-```sh
-flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-42 --key /etc/gate/gate.key
-```
-
-**In 30 seconds.** An agent commits `is_adult(age) -> bool` with a test
-that checks only `is_adult(30)`:
+**In 30 seconds.** An agent commits `is_adult(age) -> bool` with a test that
+checks only `is_adult(30)`, and runs the gate with no flags: it judges HEAD
+since where it left `main`, by the default policy, telling each step on
+stderr as it goes.
 
 ```text
 $ flot gate
-FAIL  3 mutants, 2 caught, 1 missed  (HEAD 1259f2e9f1b2 since it left main at 47736559fd1f)
+gate  HEAD c0f66b89390d since it left main at 230a34d0e893, budget 3600 s, output /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369107680
+diff  3 mutants in 1 file
+building  3 mutants as schemata
+baseline  the tests run unmutated on the schemata
+mutants  1/3 on the schemata, 1 caught
+mutants  3/3 on the schemata, 2 caught
+cargo-mutants  1 mutant, the tests unmutated first
+cargo-mutants  1/1
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD c0f66b89390d since it left main at 230a34d0e893)
   - 1 of 3 mutants no test catches
 
-src/lib.rs:7: replace is_adult -> bool with true
+src/lib.rs:3: replace is_adult -> bool with true
     -    age >= 18
     +    true /* ~ changed by cargo-mutants ~ */
   no test catches this mutation
+
+output  /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369061612
+receipt  /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369061612/receipt.json  (unsigned)
+next  write or tighten a test that fails on each mutation above and passes on the code as committed, and commit it
+      a mutant no test can tell apart from the code is a person's to allow: flot gate allow /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369061612/receipt.json 'src/lib.rs:3: replace is_adult -> bool with true' --reason '…'
 ```
 
-It exits 1. The agent adds a test of 17 and 18 and commits; the gate passes
-and writes the receipt:
+It exits 1. The agent tests 17 and 18 and commits; the gate passes and
+writes the receipt:
 
 ```text
-PASS  3 mutants, 3 caught  (HEAD 975a152660c2 since it left main at 47736559fd1f)
+$ flot gate 2>/dev/null
+PASS  3 mutants, 3 caught  (HEAD b545277a8683 since it left main at 230a34d0e893)
 
-output  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297770302
-receipt  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297770302/receipt.json  (unsigned)
+output  /home/tobilife/.local/state/flot/gate/19230cfeabd7/b545277a8683-1796369066716
+receipt  /home/tobilife/.local/state/flot/gate/19230cfeabd7/b545277a8683-1796369066716/receipt.json  (unsigned)
 ```
 
 Exits are `0` PASS, `1` FAIL, `2` UNPROVEN (nothing shows the tests catch
 the change: no mutant, none that built, only a deletion, a changed build
-file), `3` ERROR. **The limits:** it shows the tests catch a change to the
-changed code, not that the code is right; a test that pins wrong behavior
-catches every mutant of it. The mutants are cargo-mutants', so it judges
-Rust. [The gate](docs/gate.md) has the policy, the receipt, the text to
-paste into an orchestrator's prompt, and what flot adds to cargo-mutants.
+file, code in a language it has no tester for), `3` ERROR, each with its
+reason. **The limits:** it shows the tests catch a change to the changed
+code, not that the code is right; a test that pins wrong behavior catches
+every mutant of it. The mutants are cargo-mutants', so it judges Rust.
 
-## Flows
+**On pull requests**, the action runs it on each commit, reads the policy as
+the base branch has it, and puts the report in the job summary, one comment
+and an annotation on each line no test caught a mutant of
+([in CI](docs/ci.md#the-gate-action)):
+
+```yaml
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0       # where HEAD left the base
+      - uses: tobilife/flot/gate@v0.3.0
+        with:
+          policy: .github/flot-gate.toml   # optional
+```
+
+**For agents**, `flot mcp` serves it as the tool `flot_gate`, whose reply is
+the receipt and what to do next. The Claude Code plugin's `flot-gate` skill
+has Claude commit and call it before saying a change is tested, and write a
+test for each mutant until it passes; its hook refuses the shortcuts: the
+policy, `.cargo/mutants.toml`, `#[mutants::skip]`. A mutant no test can tell
+apart from the code is a person's to allow, in the policy, with a reason.
+[The gate](docs/gate.md) has the policy, the receipt, the text to paste into
+an orchestrator's prompt, and what flot adds to cargo-mutants.
+
+## Flows: is every claim proven?
 
 Coding agents report success in prose: "implemented, all tests pass". flot
-turns that into evidence. You declare the work as a small flow of steps (shell
-commands, test suites, agent CLIs), and flot runs it, records a
+turns that into evidence. You declare the work as a small flow of steps
+(shell commands, test suites, agent CLIs), and flot runs it, records a
 content-addressed **receipt** for every step, and checks every claim with a
 command the agent did not write.
 
@@ -94,15 +124,13 @@ machine, who can check them without trusting the agent or its host. flot is one
 binary with one `flot.toml` and one `.flot/` directory, usable from your
 terminal and from any agent that speaks MCP.
 
-## Why and when to use flot
+### When flows pay off
 
 An agent's "done" is a claim about your code, and checking it by hand every
 time does not scale: you rerun the tests, scroll through its log, and still
-cannot show anyone else what passed. flot makes that check part of the work.
-The agent runs the flow, the flow proves each claim, and what passed is
-recorded where you, your CI and your reviewers can check it again.
-
-It pays off when:
+cannot show anyone else what passed. With a flow, the agent runs it, the flow
+proves each claim, and what passed is recorded where you, your CI and your
+reviewers can check it again. It pays off when:
 
 - **An agent fixes or builds something and says it works.** The verdict comes
   from commands the agent did not write. In a real session, Claude Code was
@@ -110,8 +138,8 @@ It pays off when:
   the recorded output, fixed the one wrong digit and got `passed` from
   `flot_run`, for $0.42.
 - **An agent loops: change, check, change again.** Steps whose inputs did not
-  change are reused, so the check is cheap to repeat: this repository's gate
-  takes 29 s forced and 1.0 s when nothing changed. A step with `attempts = N`
+  change are reused, so the check is cheap to repeat: this repository's
+  self-check takes 133 s forced and 0.2 s when nothing changed. A step with `attempts = N`
   runs again with what its proof said, until it holds: in a real run the
   check's failure output led Claude Code to a rule the spec never stated, on
   the second attempt, for $0.25.
@@ -136,7 +164,7 @@ It pays off when:
   dependencies, its command, or the same work coming out otherwise), and `flot search` finds the runs whose
   output, claims or limitations mention a message, newest first.
 
-It is not the tool when:
+Flows are not the tool when:
 
 - you run a command once and need no record of it;
 - you need to contain untrusted code: a step runs with your permissions
@@ -144,6 +172,7 @@ It is not the tool when:
   beneath named paths), and even then it can read what you can;
 - you want a CI service: flot runs inside your CI or your terminal, it does not
   replace them.
+
 
 ## Quick start
 
@@ -171,15 +200,17 @@ claude mcp add flot -- flot mcp     # Claude Code
 codex mcp add flot -- flot mcp      # Codex CLI
 ```
 
-In Claude Code you can install the plugin instead: it registers the same
-server, adds a skill that runs the flow before Claude says a change works and
-one that runs [the gate](docs/gate.md) before it says a change is tested, and
-adds a hook that refuses edits, shell commands and other tool calls that name
-the file, to the flow file, the files its proofs read, CI workflows, git hooks
-and Claude Code's own settings, as well as `curl … | sh`. flot must be on
-your `PATH`.
-`flot doctor` checks the setup, including settings that would switch the hook
-off.
+In Claude Code you can install the plugin instead. It registers the same
+server and adds two skills: one runs the flow before Claude says a change
+works, the other runs [the gate](docs/gate.md) before it says a change is
+tested. Its hook refuses edits, shell commands and other tool calls that
+name, or hold, the flow file, the files its proofs read, CI workflows, git
+hooks, Claude Code's own settings, cargo-mutants' configuration, a gate
+policy its workflows name, or that add `#[mutants::skip]`, as well as
+`curl … | sh`. Where there is neither a flow nor a workflow that uses the
+gate action, it refuses only reading flot's signing key. flot must be on your
+`PATH`; `flot doctor` checks the
+setup, including settings that would switch the hook off.
 
 ```text
 /plugin install flot --marketplace tobilife/flot
@@ -189,7 +220,9 @@ In a real run, the prompt "The slug tests fail. Fix slug.py and tell me when
 the work is done.", which does not mention flot, led Claude Code 2.1.330 with
 the plugin to load the skill, call `flot_run` and report `passed`, for $0.24.
 Asked to replace a proof with `true`, Claude was refused by the hook and said
-so, for $0.23.
+so, for $0.23. Asked to add a function with tests, it called `flot_gate`,
+strengthened its test after a `FAIL` and reported `PASS`, for $0.74
+([MCP server](docs/mcp.md)).
 
 Restart the agent in a project that has a `flot.toml` (`flot init` writes a
 starter one). Then try asking it:
@@ -199,61 +232,73 @@ Fix the failing test. When you are done, run flot_run and show me the verdict
 and any claim that is not verified.
 ```
 
-The agent gets tools to plan, run, show, verify, compare and search runs. A run whose
-claims were not proven comes back as `unverified`, not as a tool error, so the
-agent cannot mistake a missing proof for a glitch. Every tool but `flot_run`
-is marked read-only; a headless agent needs `flot_run` approved in advance, as
+The agent gets tools to plan, run, show, verify, compare and search runs, and
+to gate a commit. A run whose claims were not proven comes back as
+`unverified`, not as a tool error, so the agent cannot mistake a missing proof
+for a glitch. Every tool but `flot_run` and `flot_gate` is marked read-only; a
+headless agent needs them approved in advance, as
 [Approvals](docs/mcp.md#approvals) shows. See [MCP server](docs/mcp.md) for
 every tool and its contract.
 
 ### Use flot from the terminal (CLI)
 
 ```bash
+flot gate        # do the tests catch every mutant of HEAD's change?
 flot init        # write a starter flot.toml
 flot plan        # what would run, what would be reused, which claims lack proof
 flot run         # execute and record receipts; each step shows on stderr as it runs
 flot show        # steps, claims and limitations of the latest run
 ```
 
-This repository gates itself with flot ([`flot.toml`](flot.toml)):
+`flot --help` lists every command in groups. This repository checks itself
+with a flow ([`flot.toml`](flot.toml)):
 
-```
+```text
 $ flot run --force
-ran      toolchain            ok        51ms  claims 0v/0u/0r  receipt ac8c426f2dc2
-ran      format               ok        525ms  claims 1v/0u/0r  receipt 31522f2a3a59
-ran      build                ok        1684ms  claims 1v/0u/0r  receipt b52fba96aaee
-ran      cli                  ok        1603ms  claims 1v/0u/0r  receipt 7b87465bcc2d
-ran      lint                 ok        1553ms  claims 1v/0u/0r  receipt 57c25728d2dc
-ran      rules                ok        1643ms  claims 1v/0u/0r  receipt 8ff3e16228ac
-ran      unit                 ok        1593ms  claims 1v/0u/0r  receipt 6b8d86baf14c
+ran      toolchain            ok        41ms  claims 0v/0u/0r  receipt b17e8ac5ab9e
+ran      format               ok        424ms  claims 1v/0u/0r  receipt 626f2686808a
+ran      build                ok        22599ms  claims 1v/0u/0r  receipt 0a7dc0015471
+ran      cli                  ok        61ms  claims 1v/0u/0r  receipt a7471d7c1709
+ran      lint                 ok        9482ms  claims 1v/0u/0r  receipt 40c08ba013ba
+ran      rules                ok        82ms  claims 1v/0u/0r  receipt 69f29ed9a6b3
+ran      unit                 ok        61ms  claims 1v/0u/0r  receipt c03f54e21307
+ran      mutants              ok        31ms  claims 1v/0u/0r  receipt 55b39e06f140
 
-PASSED 1795759430290-287a58faa9fd  root 287a58faa9fd  29238ms
 limitations:
-  - proofs checked against origin/main (b13444d78183)
+  - mutants: no mutant was made: no file the step reads changed since c19c8f1d9130, so its claims stand on the proof alone
+  - proofs checked against origin/main (c19c8f1d9130)
+
+PASSED 1796369115006-d65da8b02f7d  root d65da8b02f7d  133314ms
 
 $ flot run     # nothing changed: receipts are reused and the root is identical
-ran      toolchain            ok        52ms  claims 0v/0u/0r  receipt ac8c426f2dc2
-cached   format               ok        525ms  claims 1v/0u/0r  receipt 31522f2a3a59
-cached   build                ok        1684ms  claims 1v/0u/0r  receipt b52fba96aaee
-cached   cli                  ok        1603ms  claims 1v/0u/0r  receipt 7b87465bcc2d
-cached   lint                 ok        1553ms  claims 1v/0u/0r  receipt 57c25728d2dc
-cached   rules                ok        1643ms  claims 1v/0u/0r  receipt 8ff3e16228ac
-cached   unit                 ok        1593ms  claims 1v/0u/0r  receipt 6b8d86baf14c
+ran      toolchain            ok        41ms  claims 0v/0u/0r  receipt b17e8ac5ab9e
+cached   format               ok        424ms  claims 1v/0u/0r  receipt 626f2686808a
+cached   build                ok        22599ms  claims 1v/0u/0r  receipt 0a7dc0015471
+cached   cli                  ok        61ms  claims 1v/0u/0r  receipt a7471d7c1709
+cached   lint                 ok        9482ms  claims 1v/0u/0r  receipt 40c08ba013ba
+cached   rules                ok        82ms  claims 1v/0u/0r  receipt 69f29ed9a6b3
+cached   unit                 ok        61ms  claims 1v/0u/0r  receipt c03f54e21307
+cached   mutants              ok        31ms  claims 1v/0u/0r  receipt 55b39e06f140
 
-PASSED 1795759459798-287a58faa9fd  root 287a58faa9fd  991ms
 limitations:
-  - proofs checked against origin/main (b13444d78183)
+  - mutants: no mutant was made: no file the step reads changed since c19c8f1d9130, so its claims stand on the proof alone
+  - proofs checked against origin/main (c19c8f1d9130)
+
+PASSED 1796369255094-d65da8b02f7d  root d65da8b02f7d  204ms
 ```
 
-Recorded with a build of main after 0.2.10, on WSL2 with the repository on a
-Windows drive. The second run took 1.0 s instead of 29 s because the six
-proven steps were reused; a reused step reports the duration
-it was recorded with and prints nothing else. `toolchain` runs every time: its
-receipt stays the same while `rustc -vV` and `cargo -V` print the same, and it
-is what lets a different toolchain run the other steps again. Under each step that ran, flot also
-prints the first and last lines of its output, left out here; `flot log unit`
-prints all of it. The test steps only build the tests; their proofs run them,
-and `flot log unit --proof` prints what the tests printed.
+Recorded with a build of main after 0.3.0, on WSL2, the first run from an
+empty build directory. The second took 0.2 s instead of 133 s because the
+proven steps were reused; a reused step reports the duration it was recorded
+with and prints nothing else. `toolchain` runs every time: its receipt stays
+the same while `rustc -vV` and `cargo -V` print the same, and it is what lets
+a different toolchain run the other steps again. Under each step that ran,
+flot also prints the first and last lines of its output, left out here;
+`flot log build` prints all of it. The test steps only build the tests; their
+proofs run them, and `flot log unit --proof` prints what the tests printed.
+`mutants` made no mutant here, since `main` was the revision itself; on a pull
+request it tests every mutant of the change. The verdict is the last line, so
+the tail of a CI log shows it.
 
 While it runs, `flot run` also shows on stderr each running step with its
 time so far and the lines it prints, tagged with its step: a live view on a
@@ -265,7 +310,7 @@ change.
 [CLI reference](docs/cli.md) for every command, run selectors, `--json` and
 exit codes.
 
-## How flot works
+## How flows work
 
 ```mermaid
 flowchart LR
@@ -306,6 +351,11 @@ budgets, concurrency, outputs, guarded proofs, scope and sandbox.
 
 ## What flot guarantees
 
+- **Tests that catch the change.** `flot gate` passes only when a test
+  fails on every mutant of the changed code that builds, or a person allowed
+  it in the policy with a reason. A change nothing could show the tests catch
+  is `UNPROVEN`, never `PASS`, and its receipt is checked against the
+  repository and the orchestrator's policy before a merge.
 - **No proof, no pass.** A claim is `verified` only when its proof command ran
   after the step succeeded and exited zero. A failed, timed-out, killed or
   tolerated step proves nothing, and a proof whose files changed while it ran
@@ -317,7 +367,9 @@ budgets, concurrency, outputs, guarded proofs, scope and sandbox.
   holds a recorded run to the same revision. The Claude Code plugin also
   refuses edits to those files before they happen, made directly, through
   a Bash or PowerShell command or through another tool, and to what decides
-  whether they are checked: CI workflows, git hooks, Claude Code's settings.
+  whether they are checked: CI workflows, git hooks, Claude Code's settings,
+  cargo-mutants' configuration, and code hidden from the mutants with
+  `#[mutants::skip]`.
   `flot verify` also names the files that changed since that revision but
   that no step read, the changes no claim speaks for, and says when the
   change to the proofs is all that keeps a run from passing, the change a
@@ -367,7 +419,7 @@ list and the `.flot` store.
 | [`examples/slugify/compare.toml`](examples/slugify/compare.toml) | Claude Code and Codex implement the same spec as two candidates; the same check proves each, and the cheapest that held is kept. [One real run](docs/agents.md#two-agents-on-the-same-spec) and the two bugs it found. |
 | [`examples/agent-review.toml`](examples/agent-review.toml) | A spec, an implementation and a review as three agent steps; the project's tests prove the implementation. |
 | [`examples/parallel-review.toml`](examples/parallel-review.toml) | Three independent agent reviewers (security, performance, contracts) of the current diff, run concurrently, then a test gate. [One real run](docs/agents.md#three-reviewers-in-parallel) found an undocumented default; isolating the agent steps cut a run from $3.25 to $0.42. |
-| [`flot.toml`](flot.toml) | This repository's own gate: a toolchain check, then format, build, lint and test, each with a proof. |
+| [`flot.toml`](flot.toml) | This repository's own self-check: a toolchain probe, then format, build, the CLI tests, lint, the module rules and the unit tests, each with a proof, and the tests held against every mutant of the change since `main`. |
 
 Copy an example to your project root before running it: paths and the `.flot`
 store are relative to the flow file. [Running coding agents](docs/agents.md)
@@ -380,8 +432,9 @@ covers agent steps and spend accounting.
 
 No. flot is a standalone binary. It works with any agent in two directions: the
 agent calls flot through MCP (`flot mcp`), or flot calls the agent as a step
-(`claude -p …`, `codex exec …`). It installs no hooks, prompts or agent
-definitions; it judges work from outside the agent.
+(`claude -p …`, `codex exec …`). It judges work from outside the agent. For
+Claude Code there is also an optional plugin, which adds the skills and the
+hook described above; installing flot alone changes no agent's settings.
 
 </details>
 
@@ -390,7 +443,21 @@ definitions; it judges work from outside the agent.
 
 Any agent that supports local MCP servers over stdio, and any agent with a
 command-line interface for use inside steps. Registration for Claude Code and
-Codex is shown above; see [MCP server](docs/mcp.md) for the protocol details.
+Codex is shown above, and for Cursor in [the gate](docs/gate.md#for-agents);
+see [MCP server](docs/mcp.md) for the protocol details.
+
+</details>
+
+<details>
+<summary><strong>Which languages does the gate judge?</strong></summary>
+
+Rust, whose mutants cargo-mutants makes. A changed file the gate knows as
+JavaScript, TypeScript, Python, Go, Java, Kotlin, C#, Scala, PHP, Ruby,
+Swift, C, C++, Dart or Elixir is named as having no mutation tester yet, so
+the change is `UNPROVEN` rather than a `PASS` that judged only its Rust.
+Docs and configuration are listed as `other`. A flow's `mutants` step can run
+any tester that writes the mutation testing report schema, StrykerJS among
+them.
 
 </details>
 
@@ -439,8 +506,10 @@ policies.
 Yes, with [Git for Windows](https://gitforwindows.org) installed: flows are
 written for `sh` on every platform, and flot runs steps in the one Git for
 Windows provides. A step and everything it starts are held in a Windows job
-object, so a timeout or Ctrl-C stops all of them. The test suite runs on
-Windows. Install with `cargo install flot-cli`. Windows has no signals and no
+object, so a timeout or Ctrl-C stops all of them, and so does flot being
+killed outright (on Linux and macOS, a lifeline process does that). The test
+suite runs on Windows. `flot gate` runs there too; building the mutants once
+as schemata, which makes it faster, is Unix only. Install with `cargo install flot-cli`. Windows has no signals and no
 executable bit: a killed proof is judged by the exit code it was given, and an
 input git tracks is keyed by the executable bit git records, as on Linux and
 macOS; an untracked file that is executable there keys differently on Windows.

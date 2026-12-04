@@ -82,7 +82,7 @@ impl fmt::Display for Step {
                 out,
             } => write!(
                 f,
-                "HEAD {} since {rev} at {}, budget {budget_secs} s, output {}",
+                "HEAD {} since it left {rev} at {}, budget {budget_secs} s, output {}",
                 short(head),
                 short(merge_base),
                 out.display()
@@ -105,5 +105,25 @@ impl fmt::Display for Step {
             Step::CargoMutants { done, of } => write!(f, "{done}/{of}"),
             Step::Still { .. } => Ok(()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Step;
+
+    #[test]
+    fn the_first_step_says_where_head_left_the_base() {
+        let started = Step::Started {
+            head: "c0f66b89390d1111".into(),
+            rev: "main".into(),
+            merge_base: "230a34d0e8932222".into(),
+            budget_secs: 3600,
+            out: "/out".into(),
+        };
+        assert_eq!(
+            started.to_string(),
+            "gate  HEAD c0f66b89390d since it left main at 230a34d0e893, budget 3600 s, output /out"
+        );
     }
 }

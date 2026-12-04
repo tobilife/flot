@@ -4,9 +4,9 @@
 
 # flot
 
-### 面向编码智能体的可验证流程。
+### 面向编码智能体的可验证工作。
 
-**智能体说它完成了。flot 留下能证明这一点的收据。**
+**智能体说它完成了，也测试过了。flot 两者都检查，并留下收据。**
 
 *flot = **flo**w + bo**t***
 
@@ -16,7 +16,7 @@
 [![Linux | macOS | Windows](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-4493F8?style=flat-square)](../architecture.md#current-scope)
 [![MCP](https://img.shields.io/badge/MCP-stdio-8A2BE2?style=flat-square)](../mcp.md)
 
-[合并门禁](#面向智能体提交的合并门禁) · [为什么与何时](#为什么以及何时使用-flot) · [快速开始](#快速开始) · [工作原理](#工作原理) · [flot 的保证](#flot-的保证) · [示例流程](#示例流程) · [常见问题](#常见问题) · [文档](#文档)
+[门禁](#门禁测试能发现这次改动吗) · [流程](#流程每项声明都得到证明了吗) · [快速开始](#快速开始) · [流程的工作原理](#流程的工作原理) · [flot 的保证](#flot-的保证) · [示例流程](#示例流程) · [常见问题](#常见问题) · [文档](#文档)
 
 <code>cargo install flot-cli</code>
 
@@ -26,48 +26,77 @@
 
 ---
 
-## 面向智能体提交的合并门禁
+## 门禁：测试能发现这次改动吗？
 
-**问题。** 智能体的"完成"只是一句话："已添加测试并通过。"无论代码做什么，测试都可能通过，
-所以测试通过并不能说明改动出错时测试能否发现。
+智能体说的"已添加测试并通过"只是一句话，而无论代码做什么，测试都可能通过。`flot gate`
+对提交改动过的代码逐个做小改动（mutant），对每个 mutant 运行测试，只有每个 mutant 都让某个
+测试失败才算通过。它的收据把结论绑定到提交、提交的树、diff 和编排者的策略上，合并前由
+`flot gate verify` 对照仓库检查。
 
-**flot 提供的。** `flot gate` 对提交改动过的代码逐个做小改动（mutant），对每个 mutant 运行测试，
-只有每个 mutant 都让某个测试失败才算通过。它的收据把结论绑定到提交、树、diff 和编排者的策略上，
-用智能体够不到的密钥签名，合并前由 `flot gate verify` 对照仓库检查。
-
-```sh
-flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-42 --key /etc/gate/gate.key
-```
-
-**30 秒演示。** 智能体提交了 `is_adult(age) -> bool`，其测试只检查 `is_adult(30)`：
+**30 秒演示。** 智能体提交了 `is_adult(age) -> bool`，其测试只检查 `is_adult(30)`，然后不带
+任何参数运行门禁：门禁按默认策略评判 HEAD 自离开 `main` 之处以来的改动，并边运行边在 stderr
+上报告每一步。
 
 ```text
 $ flot gate
-FAIL  3 mutants, 2 caught, 1 missed  (HEAD 1259f2e9f1b2 since it left main at 47736559fd1f)
+gate  HEAD c0f66b89390d since it left main at 230a34d0e893, budget 3600 s, output /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369107680
+diff  3 mutants in 1 file
+building  3 mutants as schemata
+baseline  the tests run unmutated on the schemata
+mutants  1/3 on the schemata, 1 caught
+mutants  3/3 on the schemata, 2 caught
+cargo-mutants  1 mutant, the tests unmutated first
+cargo-mutants  1/1
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD c0f66b89390d since it left main at 230a34d0e893)
   - 1 of 3 mutants no test catches
 
-src/lib.rs:7: replace is_adult -> bool with true
+src/lib.rs:3: replace is_adult -> bool with true
     -    age >= 18
     +    true /* ~ changed by cargo-mutants ~ */
   no test catches this mutation
+
+output  /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369061612
+receipt  /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369061612/receipt.json  (unsigned)
+next  write or tighten a test that fails on each mutation above and passes on the code as committed, and commit it
+      a mutant no test can tell apart from the code is a person's to allow: flot gate allow /home/tobilife/.local/state/flot/gate/19230cfeabd7/c0f66b89390d-1796369061612/receipt.json 'src/lib.rs:3: replace is_adult -> bool with true' --reason '…'
 ```
 
 退出码为 1。智能体补上检查 17 和 18 的测试并提交后，门禁通过并写出收据：
 
 ```text
-PASS  3 mutants, 3 caught  (HEAD 975a152660c2 since it left main at 47736559fd1f)
+$ flot gate 2>/dev/null
+PASS  3 mutants, 3 caught  (HEAD b545277a8683 since it left main at 230a34d0e893)
 
-output  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297770302
-receipt  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297770302/receipt.json  (unsigned)
+output  /home/tobilife/.local/state/flot/gate/19230cfeabd7/b545277a8683-1796369066716
+receipt  /home/tobilife/.local/state/flot/gate/19230cfeabd7/b545277a8683-1796369066716/receipt.json  (unsigned)
 ```
 
-退出码：`0` PASS，`1` FAIL，`2` UNPROVEN（没有 mutant、没有能构建的 mutant、只有删除、改动了构建文件，
-没有证据表明测试能发现改动），`3` ERROR。**局限：** 它只说明测试能发现对改动代码的改动，不说明代码正确；
-固定了错误行为的测试也会捕获它的每个 mutant。mutant 由 cargo-mutants 生成，因此只评判 Rust。
-策略、收据、可粘贴进编排者提示词的说明，以及 flot 在 cargo-mutants 之上增加了什么，见
-[门禁文档](../gate.md)（英文）。
+退出码：`0` PASS，`1` FAIL，`2` UNPROVEN（没有任何证据表明测试能发现改动：没有 mutant、没有能
+构建的 mutant、只有删除、改动了构建文件、代码所用的语言没有对应的测试工具），`3` ERROR，每种
+都附带原因。**局限：** 它只说明测试能发现对改动代码的改动，不说明代码正确；固定了错误行为的
+测试也会捕获它的每个 mutant。mutant 由 cargo-mutants 生成，因此它评判的是 Rust。
 
-## 流程
+**在 pull request 上**，action 对每个提交运行门禁，按基准分支中的版本读取策略，并把报告写进
+作业摘要和一条评论，还会在每一行没有测试捕获其 mutant 的代码上加一条注解
+（[在 CI 中](../ci.md#the-gate-action)）：
+
+```yaml
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0       # where HEAD left the base
+      - uses: tobilife/flot/gate@v0.3.0
+        with:
+          policy: .github/flot-gate.toml   # optional
+```
+
+**对智能体而言**，`flot mcp` 把门禁作为工具 `flot_gate` 提供，它的回复是收据以及下一步该做
+什么。Claude Code 插件的 `flot-gate` 技能让 Claude 在说改动已测试之前先提交并调用它，并为每个
+mutant 编写测试，直到通过；插件的钩子会拒绝这些捷径：策略、`.cargo/mutants.toml`、
+`#[mutants::skip]`。任何测试都无法与原代码区分的 mutant，只能由人在策略中连同理由一起放行。
+策略、收据、可粘贴进编排者提示词的说明，以及 flot 在 cargo-mutants 之上增加了什么，见
+[门禁文档](../gate.md)。
+
+## 流程：每项声明都得到证明了吗？
 
 编码智能体用文字报告成功："已实现，测试全部通过。"flot 把这句话变成证据。你把要做的工作
 声明为由若干步骤（shell 命令、测试套件、智能体 CLI）组成的小型流程，flot 负责执行，
@@ -84,20 +113,18 @@ receipt  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297
 文件、一个 `flot.toml` 和一个 `.flot/` 目录，既可以在终端中使用，也可以被任何支持 MCP 的
 智能体调用。
 
-## 为什么以及何时使用 flot
+### 流程何时值得使用
 
 智能体说"完成了"，这是对你代码的一个声明，而每次都手动检查是坚持不下去的：重新跑测试、
-翻看日志，最后仍然无法向别人展示到底什么通过了。flot 把这项检查变成工作的一部分：智能体
-运行流程，流程证明每一项声明，通过的结果被记录下来，你、你的 CI 和审阅者都能再次检验。
-
-以下场景最能体现它的价值：
+翻看日志，最后仍然无法向别人展示到底什么通过了。有了流程，智能体运行它，流程证明每一项
+声明，通过的结果被记录在你、你的 CI 和审阅者都能再次检验的地方。以下场景最能体现它的价值：
 
 - **智能体修复或构建了某样东西，并说它能用。** 结论来自不是智能体写的命令。在一次真实会话
   中，Claude Code 在新克隆的 `itoa` 仓库里拿到一个失败的流程，从记录的输出中找到失败的测试，
   修正了那个写错的数字，并从 `flot_run` 得到 `passed`，花费 $0.42。
-- **智能体在循环：修改、检查、再修改。** 输入没有变化的步骤会被复用，所以反复检查几乎没有
-  成本：本仓库的把关强制全部运行需要 29 秒，没有变化时只需 1.0 秒。设置了 `attempts = N` 的步骤
-  会带着证明给出的失败信息重新运行，直到成立：在一次真实运行中，Claude Code 仅凭检查的失败输出
+- **智能体在循环：修改、检查、再修改。** 输入没有变化的步骤会被复用，所以反复检查的成本
+  很低：本仓库的自检强制全部运行需要 133 秒，没有变化时只需 0.2 秒。设置了 `attempts = N`
+  的步骤会带着证明给出的信息重新运行，直到成立：在一次真实运行中，检查的失败输出让 Claude Code
   找到了规格里没有写明的规则，第二次尝试通过，花费 $0.25。
 - **多个智能体处理同一个变更。** 审阅者在成本上限之下并发运行，并记录每一个的花费：在
   `parallel-review` 中隔离三个审阅者后，一次运行的花费从 $3.25 降到 $0.42。
@@ -112,12 +139,13 @@ receipt  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297
 - **想知道两次运行之间变了什么。** `flot diff` 会逐一指出收据或状态发生变化的步骤及其原因（读取的文件、依赖、命令，或同样的工作得出了不同结果），
   `flot search` 会从最新的运行开始，找出输出、声明或限制中提到某条消息的运行。
 
-以下情况它并不合适：
+以下情况流程并不合适：
 
 - 只运行一次命令、不需要任何记录；
 - 需要隔离不可信的代码：除非步骤要求 `sandbox`（Linux 和 macOS 上禁止网络、只能在指定路径下写入），
   它都以你的权限运行；即使要求了，它仍能读取你能读取的内容；
 - 需要一个 CI 服务：flot 运行在你的 CI 或终端里，并不取代它们。
+
 
 ## 快速开始
 
@@ -143,11 +171,13 @@ claude mcp add flot -- flot mcp     # Claude Code
 codex mcp add flot -- flot mcp      # Codex CLI
 ```
 
-在 Claude Code 中也可以改为安装插件：它注册同一个服务器，并加入一个技能，让 Claude 在说
-改动可用之前先运行流程，另一个技能让它在说改动已有测试之前先运行[门禁](../gate.md)，并加入一个钩子，拒绝通过编辑、点名该文件的 shell 命令或其他工具修改流程
-文件、证明读取的文件、CI 工作流、git 钩子以及 Claude Code 自身的设置，也拒绝 `curl … | sh`。
-`flot doctor` 会检查配置，包括会关掉钩子的设置。`flot` 需要在
-`PATH` 中。
+在 Claude Code 中也可以改为安装插件。它注册同一个服务器，并加入两个技能：一个让 Claude 在说
+改动可用之前先运行流程，另一个让它在说改动已测试之前先运行[门禁](../gate.md)。插件的钩子会
+拒绝这样的编辑、shell 命令和其他工具调用：点名或包含流程文件、证明读取的文件、CI 工作流、
+git 钩子、Claude Code 自身的设置、cargo-mutants 的配置、工作流点名的门禁策略，或者添加
+`#[mutants::skip]`；它也拒绝 `curl … | sh`。在既没有流程、也没有使用门禁 action 的工作流的
+地方，它只拒绝读取 flot 的签名密钥。`flot` 需要在 `PATH` 中；`flot doctor` 会检查配置，
+包括会关掉钩子的设置。
 
 ```text
 /plugin install flot --marketplace tobilife/flot
@@ -156,7 +186,8 @@ codex mcp add flot -- flot mcp      # Codex CLI
 在一次真实运行中，提示词 "The slug tests fail. Fix slug.py and tell me when the work is
 done." 并没有提到 flot，装了插件的 Claude Code 2.1.330 仍然加载了该技能、调用了
 `flot_run` 并报告 `passed`，花费 $0.24。要求它把证明换成 `true` 时，钩子拒绝了编辑，
-Claude 也如实说明了这一点，花费 $0.23。
+Claude 也如实说明了这一点，花费 $0.23。要求它添加一个带测试的函数时，它调用了 `flot_gate`，
+在得到 `FAIL` 后加强了测试并报告 `PASS`，花费 $0.74（[MCP 服务器](../mcp.md)）。
 
 在包含 `flot.toml` 的项目中重启智能体（`flot init` 会生成一个起步文件）。然后可以这样问它：
 
@@ -165,54 +196,65 @@ Fix the failing test. When you are done, run flot_run and show me the verdict
 and any claim that is not verified.
 ```
 
-智能体会获得用于规划、运行、查看、验证、比较和搜索运行的工具。声明未被证明的运行会以
-`unverified` 返回，而不是工具错误，所以智能体不会把缺失的证明误认为偶发故障。除 `flot_run`
-之外的所有工具都标记为只读；无界面运行的智能体需要事先批准 `flot_run`，参见
-[审批](../mcp.md#approvals)。每个工具及其约定见 [MCP 服务器](../mcp.md)。
+智能体会获得用于规划、运行、查看、验证、比较和搜索运行，以及对提交执行门禁的工具。声明未被
+证明的运行会以 `unverified` 返回，而不是工具错误，所以智能体不会把缺失的证明误认为偶发故障。
+除 `flot_run` 和 `flot_gate` 之外的所有工具都标记为只读；无界面运行的智能体需要事先批准这两个
+工具，参见[审批](../mcp.md#approvals)。每个工具及其约定见 [MCP 服务器](../mcp.md)。
 
 ### 在终端中使用 flot（CLI）
 
 ```bash
-flot init        # 生成起步用的 flot.toml
-flot plan        # 将运行什么、复用什么、哪些声明缺少证明
-flot run         # 执行并记录收据；运行中的步骤实时显示在 stderr 上
-flot show        # 最近一次运行的步骤、声明和局限
+flot gate        # do the tests catch every mutant of HEAD's change?
+flot init        # write a starter flot.toml
+flot plan        # what would run, what would be reused, which claims lack proof
+flot run         # execute and record receipts; each step shows on stderr as it runs
+flot show        # steps, claims and limitations of the latest run
 ```
 
-本仓库用 flot 把关自身（[`flot.toml`](../../flot.toml)）：
+`flot --help` 会分组列出所有命令。本仓库用一个流程检查自身（[`flot.toml`](../../flot.toml)）：
 
-```
+```text
 $ flot run --force
-ran      toolchain            ok        51ms  claims 0v/0u/0r  receipt ac8c426f2dc2
-ran      format               ok        525ms  claims 1v/0u/0r  receipt 31522f2a3a59
-ran      build                ok        1684ms  claims 1v/0u/0r  receipt b52fba96aaee
-ran      cli                  ok        1603ms  claims 1v/0u/0r  receipt 7b87465bcc2d
-ran      lint                 ok        1553ms  claims 1v/0u/0r  receipt 57c25728d2dc
-ran      rules                ok        1643ms  claims 1v/0u/0r  receipt 8ff3e16228ac
-ran      unit                 ok        1593ms  claims 1v/0u/0r  receipt 6b8d86baf14c
+ran      toolchain            ok        41ms  claims 0v/0u/0r  receipt b17e8ac5ab9e
+ran      format               ok        424ms  claims 1v/0u/0r  receipt 626f2686808a
+ran      build                ok        22599ms  claims 1v/0u/0r  receipt 0a7dc0015471
+ran      cli                  ok        61ms  claims 1v/0u/0r  receipt a7471d7c1709
+ran      lint                 ok        9482ms  claims 1v/0u/0r  receipt 40c08ba013ba
+ran      rules                ok        82ms  claims 1v/0u/0r  receipt 69f29ed9a6b3
+ran      unit                 ok        61ms  claims 1v/0u/0r  receipt c03f54e21307
+ran      mutants              ok        31ms  claims 1v/0u/0r  receipt 55b39e06f140
 
-PASSED 1795759430290-287a58faa9fd  root 287a58faa9fd  29238ms
 limitations:
-  - proofs checked against origin/main (b13444d78183)
+  - mutants: no mutant was made: no file the step reads changed since c19c8f1d9130, so its claims stand on the proof alone
+  - proofs checked against origin/main (c19c8f1d9130)
+
+PASSED 1796369115006-d65da8b02f7d  root d65da8b02f7d  133314ms
 
 $ flot run     # nothing changed: receipts are reused and the root is identical
-ran      toolchain            ok        52ms  claims 0v/0u/0r  receipt ac8c426f2dc2
-cached   format               ok        525ms  claims 1v/0u/0r  receipt 31522f2a3a59
-cached   build                ok        1684ms  claims 1v/0u/0r  receipt b52fba96aaee
-cached   cli                  ok        1603ms  claims 1v/0u/0r  receipt 7b87465bcc2d
-cached   lint                 ok        1553ms  claims 1v/0u/0r  receipt 57c25728d2dc
-cached   rules                ok        1643ms  claims 1v/0u/0r  receipt 8ff3e16228ac
-cached   unit                 ok        1593ms  claims 1v/0u/0r  receipt 6b8d86baf14c
+ran      toolchain            ok        41ms  claims 0v/0u/0r  receipt b17e8ac5ab9e
+cached   format               ok        424ms  claims 1v/0u/0r  receipt 626f2686808a
+cached   build                ok        22599ms  claims 1v/0u/0r  receipt 0a7dc0015471
+cached   cli                  ok        61ms  claims 1v/0u/0r  receipt a7471d7c1709
+cached   lint                 ok        9482ms  claims 1v/0u/0r  receipt 40c08ba013ba
+cached   rules                ok        82ms  claims 1v/0u/0r  receipt 69f29ed9a6b3
+cached   unit                 ok        61ms  claims 1v/0u/0r  receipt c03f54e21307
+cached   mutants              ok        31ms  claims 1v/0u/0r  receipt 55b39e06f140
 
-PASSED 1795759459798-287a58faa9fd  root 287a58faa9fd  991ms
 limitations:
-  - proofs checked against origin/main (b13444d78183)
+  - mutants: no mutant was made: no file the step reads changed since c19c8f1d9130, so its claims stand on the proof alone
+  - proofs checked against origin/main (c19c8f1d9130)
+
+PASSED 1796369255094-d65da8b02f7d  root d65da8b02f7d  204ms
 ```
 
-以上输出由 0.2.10 之后的 main 构建记录，环境是 WSL2，仓库位于 Windows 驱动器上。第二次运行复用了
-有证明的六个步骤，用时 1.0 秒而不是 29 秒；被复用的步骤只显示记录时的耗时，不再打印其他内容。
-`toolchain` 每次都会运行：只要 `rustc -vV` 和 `cargo -V` 的输出不变，它的收据就不变；工具链一变，其余步骤就会重新运行。对于实际运行的步骤，flot 还会在那一行
-下面打印输出的开头和结尾几行，这里省略了；`flot log unit` 可以打印完整输出。测试步骤只构建测试，由证明运行测试，测试打印的内容用 `flot log unit --proof` 查看。
+以上输出由 0.3.0 之后的 main 构建记录，环境是 WSL2，第一次运行从空的构建目录开始。第二次运行
+用时 0.2 秒而不是 133 秒，因为有证明的步骤被复用了；被复用的步骤只显示记录时的耗时，不再打印
+其他内容。`toolchain` 每次都会运行：只要 `rustc -vV` 和 `cargo -V` 的输出不变，它的收据就不变；
+正是它让不同的工具链重新运行其余步骤。对于实际运行的步骤，flot 还会在那一行下面打印输出的开头
+和结尾几行，这里省略了；`flot log build` 可以打印完整输出。测试步骤只构建测试，由证明运行测试，
+测试打印的内容用 `flot log unit --proof` 查看。这里 `mutants` 没有生成任何 mutant，因为 `main`
+就是这个修订本身；在 pull request 上，它会测试改动的每一个 mutant。结论在最后一行，所以 CI
+日志的末尾就能看到它。
 
 运行期间，`flot run` 还会在 stderr 上显示每个正在运行的步骤、已用时间以及它打印的行，并标上步骤名：
 在终端上是实时视图，在 CI 中每个事件一行（`--progress auto|live|plain|off`，见[进度显示](../cli.md#progress)）。
@@ -221,7 +263,7 @@ limitations:
 `1v/0u/0r` 分别统计已验证、未验证和被驳回的声明。所有命令、运行选择方式、`--json` 和
 退出码见 [CLI 参考](../cli.md)。
 
-## 工作原理
+## 流程的工作原理
 
 ```mermaid
 flowchart LR
@@ -258,14 +300,18 @@ flot 根据命令、每个输入的内容、证明命令以及上游步骤的收
 
 ## flot 的保证
 
+- **能发现改动的测试。** 只有当改动代码的每个能构建的 mutant 都让某个测试失败，或者该 mutant
+  已由人在策略中连同理由放行时，`flot gate` 才会通过。无法表明测试能发现的改动是 `UNPROVEN`，
+  绝不是 `PASS`；它的收据在合并前会对照仓库和编排者的策略检查。
 - **没有证明就没有通过。** 只有当证明命令在步骤成功之后运行并以 0 退出时，声明才是
   `verified`。失败、超时、被终止或被容忍失败的步骤什么也证明不了；运行期间其文件发生变化的
   证明也不算数。`flot flaky` 会指出在相同输入下各次运行结果不同的步骤或证明，而证明不该如此。
 - **智能体改不了的证明。** 设置 `proofs_from = "origin/main"` 后，与该修订不同的证明
   （其命令、声明或它读取的文件）的声明保持 unverified；`flot verify --proofs-from`
   也会用同一修订检查已记录的运行。Claude Code 插件还会在编辑发生之前拒绝修改这些文件（无论是直接编辑，还是通过 Bash 或 PowerShell 命令或其他工具），
-  以及决定它们是否被检查的文件：CI 工作流、git 钩子、Claude Code 的设置。`flot verify`
-  还会列出自该修订以来改动过、却没有任何步骤读取的文件，也就是没有任何声明担保的改动；
+  以及决定它们是否被检查的内容：CI 工作流、git 钩子、Claude Code 的设置、cargo-mutants 的配置，
+  以及用 `#[mutants::skip]` 对 mutant 隐藏的代码。
+  `flot verify` 还会列出自该修订以来改动过、却没有任何步骤读取的文件，也就是没有任何声明担保的改动；
   当只有证明的改动挡住运行通过时，也就是只剩需要人审查的改动时，它也会说明，GitHub
   action 失败的 job 会在 pull request 上标出这一点。
   设置了 `fails_before = true` 的步骤，只有在撤销自该修订以来的全部改动后证明会失败时
@@ -302,7 +348,7 @@ flot 根据命令、每个输入的内容、证明命令以及上游步骤的收
 | [`examples/slugify/compare.toml`](../../examples/slugify/compare.toml) | Claude Code 和 Codex 作为两个候选实现同一份规格；同一个检查分别证明它们，保留成立者中最便宜的一个。[一次真实运行](../agents.md#two-agents-on-the-same-spec)以及它发现的两个缺陷。 |
 | [`examples/agent-review.toml`](../../examples/agent-review.toml) | 规格、实现和审阅三个智能体步骤；由项目自身的测试证明实现。 |
 | [`examples/parallel-review.toml`](../../examples/parallel-review.toml) | 三个独立的智能体审阅者（安全、性能、约定）并发审阅当前 diff，然后经过测试把关。[一次真实运行](../agents.md#three-reviewers-in-parallel)发现了一个未写入文档的默认值；隔离智能体步骤后，一次运行的花费从 $3.25 降到 $0.42。 |
-| [`flot.toml`](../../flot.toml) | 本仓库自身的把关：先检查工具链，再是格式、构建、lint 和测试，每一项都有证明。 |
+| [`flot.toml`](../../flot.toml) | 本仓库自身的自检：先检查工具链，再是格式、构建、CLI 测试、lint、模块规则和单元测试，每一项都有证明，并用自 `main` 以来改动的每个 mutant 检验测试。 |
 
 运行示例前请把它复制到项目根目录：路径和 `.flot` 存储都相对于流程文件。
 [运行编码智能体](../agents.md)介绍了智能体步骤和花费统计。
@@ -313,8 +359,9 @@ flot 根据命令、每个输入的内容、证明命令以及上游步骤的收
 <summary><strong>flot 是 Claude Code 或 Codex 的插件吗？</strong></summary>
 
 不是。flot 是独立的二进制文件，可以从两个方向配合任何智能体：智能体通过 MCP 调用 flot
-（`flot mcp`），或者 flot 把智能体作为一个步骤调用（`claude -p …`、`codex exec …`）。它不安装
-任何钩子、提示词或智能体定义，而是从智能体外部评判工作。
+（`flot mcp`），或者 flot 把智能体作为一个步骤调用（`claude -p …`、`codex exec …`）。它从
+智能体外部评判工作。Claude Code 另有一个可选插件，会加入上文介绍的技能和钩子；只安装 flot
+不会改变任何智能体的设置。
 
 </details>
 
@@ -322,7 +369,19 @@ flot 根据命令、每个输入的内容、证明命令以及上游步骤的收
 <summary><strong>哪些智能体可以使用 flot？</strong></summary>
 
 任何支持通过 stdio 连接本地 MCP 服务器的智能体，以及任何有命令行界面、可以在步骤中使用的
-智能体。Claude Code 和 Codex 的注册方式见上文；协议细节见 [MCP 服务器](../mcp.md)。
+智能体。Claude Code 和 Codex 的注册方式见上文，Cursor 的见[门禁文档](../gate.md#for-agents)；
+协议细节见 [MCP 服务器](../mcp.md)。
+
+</details>
+
+<details>
+<summary><strong>门禁评判哪些语言？</strong></summary>
+
+Rust，其 mutant 由 cargo-mutants 生成。门禁识别为 JavaScript、TypeScript、Python、Go、Java、
+Kotlin、C#、Scala、PHP、Ruby、Swift、C、C++、Dart 或 Elixir 的改动文件，会被标明尚无变异测试
+工具，因此该改动是 `UNPROVEN`，而不是只评判了其中 Rust 部分的 `PASS`。文档和配置被列为
+`other`。流程的 `mutants` 步骤可以运行任何按变异测试报告格式（mutation testing report schema）
+输出结果的测试工具，StrykerJS 就是其中之一。
 
 </details>
 
@@ -363,10 +422,12 @@ macOS 用 Seatbelt 配置）；无法强制的地方，
 
 可以，需要安装 [Git for Windows](https://gitforwindows.org)：流程在所有平台上都按 `sh`
 编写，flot 用 Git for Windows 自带的 `sh` 运行步骤。步骤及其启动的所有进程都被放进一个
-Windows 作业对象（job object），所以超时或 Ctrl-C 会把它们全部停止。测试套件也在 Windows 上
-运行。用 `cargo install flot-cli` 安装。Windows 没有信号，也没有可执行位：被强制终止的证明按
-它得到的退出码判定；git 跟踪的输入文件按 git 记录的可执行位计算键，与 Linux 和 macOS 上一致；
-git 不跟踪的文件若在 Linux 或 macOS 上可执行，在 Windows 上的键就不同。
+Windows 作业对象（job object），所以超时或 Ctrl-C 会把它们全部停止，flot 本身被强制终止时
+也是如此（在 Linux 和 macOS 上，由一个 lifeline 进程做到这一点）。测试套件也在 Windows 上
+运行。`flot gate` 也能在 Windows 上运行；把 mutant 一次性构建为 schemata（这样更快）只在
+Unix 上可用。用 `cargo install flot-cli` 安装。Windows 没有信号，也没有可执行位：被强制终止的
+证明按它得到的退出码判定；git 跟踪的输入文件按 git 记录的可执行位计算键，与 Linux 和 macOS
+上一致；git 不跟踪的文件若在 Linux 或 macOS 上可执行，在 Windows 上的键就不同。
 
 </details>
 
@@ -380,8 +441,7 @@ git 不跟踪的文件若在 Linux 或 macOS 上可执行，在 Windows 上的�
 
 ## 文档
 
-文档为英文。
-
+- [门禁](../gate.md)：`flot gate`、它的结论、策略和收据、给编排者提示词的说明，以及它的局限。
 - [编写流程](../flows.md)：步骤、键、收据、声明、重试（attempts）、候选比较（candidates）、预算、并发、输出、受保护的证明、变更范围和沙箱。
 - [在 CI 中](../ci.md)：GitHub Action、拉取请求报告，以及复用开发者签名的运行。
 - [CLI 参考](../cli.md)：命令、选择运行和流程、`--json` 与退出码。

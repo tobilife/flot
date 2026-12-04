@@ -1,7 +1,8 @@
 //! What QA found the gate got wrong, each as it is now: a file under a
 //! directory `b`, a change cargo-mutants makes no mutant of, an output
 //! directory two gates take at once, the budget while the schemata test,
-//! and a receipt whose verdict its own mutants do not bear out.
+//! a receipt whose verdict its own mutants do not bear out, and what verify
+//! says to do with a work tree that holds more than HEAD.
 
 use crate::core::gate::Verdict;
 use crate::service::gate::verify;
@@ -144,4 +145,26 @@ fn a_receipt_whose_mutants_do_not_bear_out_its_verdict_is_refused() {
         unnamed[0].ends_with("name the policy it was judged by with --policy"),
         "{unnamed:?}"
     );
+}
+
+#[test]
+fn verify_says_how_to_clear_the_work_tree_without_another_head() {
+    let fixture = Fixture::new();
+    let policy = fixture.policy("");
+    let gated = fixture.gate(&policy, None).unwrap();
+    fixture.write("notes.txt", "later\n");
+    let refused = verify(fixture.root(), &gated.path, Some(&policy), None)
+        .unwrap()
+        .refusals;
+    assert_eq!(
+        refused,
+        ["the work tree holds what HEAD does not: notes.txt; stash it with `git stash --include-untracked`, or remove it, or verify in a clean checkout of the receipt's HEAD"]
+    );
+    // The gate, which judges a commit, says to commit it.
+    let error = format!("{:#}", fixture.gate(&policy, None).err().unwrap());
+    assert!(error.ends_with("; commit it, or remove it, so what is judged is a commit"));
+    // As it says, and the receipt holds.
+    fixture.git(&["stash", "-q", "--include-untracked"]);
+    let held = verify(fixture.root(), &gated.path, Some(&policy), None).unwrap();
+    assert!(held.refusals.is_empty(), "{:?}", held.refusals);
 }

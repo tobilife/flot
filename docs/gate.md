@@ -272,7 +272,10 @@ one), a policy whose digest differs, a verdict its mutants and scope do not
 come to, a mutant marked allowed that the policy does not allow or the
 reverse, and a repository where HEAD, its tree,
 where HEAD left the base, or the change differs, or where the work tree
-holds what HEAD does not. A receipt that holds exits as its verdict.
+holds what HEAD does not. Committing what it holds would make another HEAD,
+so the refusal says to stash it (`git stash --include-untracked`) or remove
+it, or to verify in a clean checkout of the receipt's HEAD. A receipt that
+holds exits as its verdict.
 
 ## Running it outside the agent
 

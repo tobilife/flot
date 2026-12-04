@@ -131,7 +131,10 @@ pub fn verify(
     }
 
     let git = Git::open(root)?;
-    if let Err(error) = git.committed_only() {
+    // Committed, it would be another HEAD than the one judged.
+    if let Err(error) = git.only_head(
+        "stash it with `git stash --include-untracked`, or remove it, or verify in a clean checkout of the receipt's HEAD",
+    ) {
         refusals.push(format!("{error:#}"));
     }
     let head = git.commit_of("HEAD")?;

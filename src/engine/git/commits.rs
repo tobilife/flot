@@ -152,12 +152,19 @@ impl Git<'_> {
         )
     }
 
-    /// Refused unless the work tree holds only its commit.
+    /// Refused unless the work tree holds only its commit, for the gate to
+    /// judge.
     pub fn committed_only(&self) -> Result<()> {
+        self.only_head("commit it, or remove it, so what is judged is a commit")
+    }
+
+    /// Refused unless the work tree holds only its commit, with `remedy`,
+    /// what to do with what else it holds.
+    pub fn only_head(&self, remedy: &str) -> Result<()> {
         let uncommitted = self.uncommitted()?;
         if let Some(first) = uncommitted.first() {
             bail!(
-                "the work tree holds what HEAD does not: {first}{}; commit it, or remove it, so what is judged is a commit",
+                "the work tree holds what HEAD does not: {first}{}; {remedy}",
                 match uncommitted.len() - 1 {
                     0 => String::new(),
                     more => format!(" and {more} more"),

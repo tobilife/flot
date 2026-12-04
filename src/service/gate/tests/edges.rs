@@ -7,7 +7,7 @@
 use crate::core::gate::Verdict;
 use crate::service::gate::verify;
 
-use super::super::out;
+use super::super::{gate, out, Failed, Request};
 use super::Fixture;
 
 #[test]
@@ -90,6 +90,40 @@ fn an_output_directory_is_one_gate_s_alone() {
     // Where none can be made, the error is why.
     let error = out::fresh(&outside.path().join("x".repeat(300))).unwrap_err();
     assert!(error.to_string().starts_with("cannot create "), "{error}");
+}
+
+#[test]
+fn an_error_once_the_gate_took_its_output_directory_names_it() {
+    let fixture = Fixture::new();
+    fixture.write("Cargo.toml", "[package\n");
+    fixture.commit("a manifest cargo cannot read");
+    let gated = |out: &std::path::Path| {
+        gate(&Request {
+            root: fixture.root(),
+            base: Some("main"),
+            policy: None,
+            out: Some(out),
+            key: None,
+            cache: Some(&fixture.outside("cache")),
+            stop: &Default::default(),
+        })
+        .err()
+        .expect("cargo-mutants cannot list the files of a crate cargo cannot read")
+    };
+    let out = fixture.outside("out");
+    let error = gated(&out);
+    let failed = error.downcast_ref::<Failed>().expect("{error:#}");
+    assert_eq!(failed.out, out);
+    assert!(out.join("changes.diff").is_file());
+    // It reads as the error it holds, with nothing added.
+    assert_eq!(format!("{error:#}"), format!("{:#}", failed.error));
+    assert!(
+        format!("{error:#}").starts_with("`cargo mutants "),
+        "{error:#}"
+    );
+    // Refused before it took one, it names none.
+    let error = gated(&fixture.root().join("out"));
+    assert!(error.downcast_ref::<Failed>().is_none(), "{error:#}");
 }
 
 #[cfg(unix)]

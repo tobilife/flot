@@ -1,0 +1,130 @@
+//! The receipt a gate writes: each mutant tested as the receipt holds it,
+//! the verdict on them, and what it judged, signed when a key is given.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::time::Instant;
+
+use anyhow::{Context, Result};
+
+use crate::core::digest;
+use crate::core::gate::{self, Base, Head, Language, Mutant, Policy, Receipt, Scope, SCHEMA};
+use crate::core::mutants::{Outcome, Tested};
+use crate::engine::gate as run;
+
+use super::{keys, Gated};
+
+/// What the gate judged, and what testing its mutants came to.
+pub(super) struct Judged<'a> {
+    pub(super) root: &'a Path,
+    pub(super) policy: &'a Policy,
+    pub(super) policy_digest: String,
+    pub(super) key: Option<&'a keys::SigningKeyFile>,
+    pub(super) change: run::Change,
+    /// cargo-mutants' name and version.
+    pub(super) engine: String,
+    /// How many mutants the schemata caught.
+    pub(super) fast: usize,
+    pub(super) outcomes: Vec<Outcome>,
+    pub(super) listed: &'a [run::Listed],
+    pub(super) scope: Scope,
+    pub(super) jobs: usize,
+    pub(super) started: Instant,
+    pub(super) out: &'a Path,
+}
+
+/// The receipt of `judged`, written to `receipt.json` in its output.
+pub(super) fn written(judged: Judged) -> Result<Gated> {
+    let Judged {
+        root,
+        policy,
+        policy_digest,
+        key,
+        change,
+        engine,
+        fast,
+        outcomes,
+        listed,
+        scope,
+        jobs,
+        started,
+        out,
+    } = judged;
+    let mut texts = BTreeMap::new();
+    let mut found = Vec::new();
+    for outcome in outcomes {
+        let file = &outcome.mutant.file;
+        if !texts.contains_key(file) {
+            let text = std::fs::read_to_string(root.join(file))
+                .with_context(|| format!("cannot read {file}, which a mutant is of"))?;
+            texts.insert(file.clone(), text);
+        }
+        let code = outcome
+            .mutant
+            .code(&texts[file])
+            .with_context(|| format!("{} is placed outside {file}", outcome.mutant.name))?;
+        let unproved = !matches!(outcome.tested, Tested::Caught | Tested::Unviable);
+        let mutation = outcome.mutant.mutation();
+        found.push(Mutant {
+            file: file.clone(),
+            line: outcome.mutant.line(),
+            mutation: mutation.to_string(),
+            language: Language::Rust,
+            result: outcome.tested,
+            diff: unproved
+                .then(|| listed.iter().find(|l| l.mutant.name == outcome.mutant.name))
+                .flatten()
+                .map(|listed| listed.diff.clone()),
+            allowed: unproved
+                .then(|| policy.allowed(file, mutation, &code))
+                .flatten()
+                .map(String::from),
+            code,
+        });
+    }
+    found.sort();
+    let (verdict, reasons) = gate::judge(&found, &scope, policy.allow_timeouts);
+    let named = |results: &[Tested]| -> Vec<String> {
+        found
+            .iter()
+            .filter(|m| results.contains(&m.result))
+            .map(|m| format!("{}:{}: {}", m.file, m.line, m.mutation))
+            .collect()
+    };
+    let receipt = Receipt {
+        schema: SCHEMA.into(),
+        tool: format!("flot {}", env!("CARGO_PKG_VERSION")),
+        engines: match fast {
+            0 => vec![engine],
+            _ => vec![engine, "flot schemata".to_string()],
+        },
+        base: Base {
+            rev: change.rev,
+            commit: change.base,
+            merge_base: change.merge_base,
+        },
+        head: Head {
+            commit: change.head,
+            tree: change.tree,
+        },
+        diff_digest: digest::bytes(&change.raw),
+        policy_digest,
+        verdict,
+        reasons,
+        timed_out: named(&[Tested::Timeout, Tested::OutOfMemory]),
+        unviable: named(&[Tested::Unviable]),
+        mutants: found,
+        scope,
+        jobs,
+        duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    };
+    let envelope = match key {
+        Some(key) => key.sign_gate(receipt),
+        None => receipt.unsigned(),
+    };
+    let path = out.join("receipt.json");
+    let text = serde_json::to_string_pretty(&envelope)?;
+    // Whole or not there: a receipt cut short by a full disk is none.
+    crate::store::write_atomic(&path, (text + "\n").as_bytes())?;
+    Ok(Gated { envelope, path })
+}

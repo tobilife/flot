@@ -9,8 +9,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use anyhow::{bail, Context, Result};
 
 use crate::core::digest;
-use crate::core::gate::{self, Base, Envelope, Head, Language, Mutant, Policy, Receipt, SCHEMA};
-use crate::core::mutants::{self, Tested};
+use crate::core::gate::{self, Envelope, Policy};
+use crate::core::mutants;
 use crate::engine::capacity;
 use crate::engine::exec::StopSignal;
 use crate::engine::gate as run;
@@ -18,6 +18,7 @@ use crate::engine::gate as run;
 use super::keys;
 
 mod out;
+mod receipt;
 mod tested;
 mod verify;
 
@@ -52,6 +53,23 @@ pub struct Gated {
     pub path: PathBuf,
 }
 
+/// An error of a gate that had taken its output directory, `out`, which
+/// holds what it wrote before it failed: the change, and the logs of what
+/// it ran. It reads as `error` does.
+#[derive(Debug)]
+pub struct Failed {
+    pub out: PathBuf,
+    pub error: anyhow::Error,
+}
+
+impl std::fmt::Display for Failed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:#}", self.error)
+    }
+}
+
+impl std::error::Error for Failed {}
+
 /// The policy at `path`, or the one an empty file is, and the digest of
 /// its bytes.
 pub(crate) fn policy(path: Option<&Path>) -> Result<(Policy, String)> {
@@ -68,7 +86,8 @@ pub(crate) fn policy(path: Option<&Path>) -> Result<(Policy, String)> {
     Ok((policy, digest::bytes(&bytes)))
 }
 
-/// Judge HEAD's change since `request.base`.
+/// Judge HEAD's change since `request.base`. Once the gate has taken its
+/// output directory, an error is a [`Failed`], which names it.
 pub fn gate(request: &Request) -> Result<Gated> {
     let started = Instant::now();
     let root = request.root;
@@ -108,8 +127,46 @@ pub fn gate(request: &Request) -> Result<Gated> {
             out::fresh(&out)?
         }
     };
-    let out = out.as_path();
-    let mut claimed = out::claim(out)?;
+    let claimed = out::claim(&out)?;
+    let taken = Taken {
+        started,
+        policy,
+        policy_digest,
+        key,
+        change,
+        out: &out,
+    };
+    judged(request, taken, claimed).map_err(|error| {
+        anyhow::Error::new(Failed {
+            out: out.clone(),
+            error,
+        })
+    })
+}
+
+/// What the gate read before it took its output directory, and that
+/// directory.
+struct Taken<'a> {
+    started: Instant,
+    policy: Policy,
+    policy_digest: String,
+    key: Option<keys::SigningKeyFile>,
+    change: run::Change,
+    out: &'a Path,
+}
+
+/// Judge the change into the output directory `taken` names, whose
+/// `changes.diff` is `claimed`.
+fn judged(request: &Request, taken: Taken, mut claimed: std::fs::File) -> Result<Gated> {
+    let Taken {
+        started,
+        policy,
+        policy_digest,
+        key,
+        change,
+        out,
+    } = taken;
+    let root = request.root;
     let budget = Duration::from_secs(policy.budget_secs);
     let left = || budget.saturating_sub(started.elapsed());
     let stop = request.stop;
@@ -167,83 +224,21 @@ pub fn gate(request: &Request) -> Result<Gated> {
         deadline: started + budget,
         stop,
     })?;
-    let mut texts = std::collections::BTreeMap::new();
-    let mut found = Vec::new();
-    for outcome in outcomes {
-        let file = &outcome.mutant.file;
-        if !texts.contains_key(file) {
-            let text = std::fs::read_to_string(root.join(file))
-                .with_context(|| format!("cannot read {file}, which a mutant is of"))?;
-            texts.insert(file.clone(), text);
-        }
-        let code = outcome
-            .mutant
-            .code(&texts[file])
-            .with_context(|| format!("{} is placed outside {file}", outcome.mutant.name))?;
-        let unproved = !matches!(outcome.tested, Tested::Caught | Tested::Unviable);
-        let mutation = outcome.mutant.mutation();
-        found.push(Mutant {
-            file: file.clone(),
-            line: outcome.mutant.line(),
-            mutation: mutation.to_string(),
-            language: Language::Rust,
-            result: outcome.tested,
-            diff: unproved
-                .then(|| listed.iter().find(|l| l.mutant.name == outcome.mutant.name))
-                .flatten()
-                .map(|listed| listed.diff.clone()),
-            allowed: unproved
-                .then(|| policy.allowed(file, mutation, &code))
-                .flatten()
-                .map(String::from),
-            code,
-        });
-    }
-    found.sort();
-    let (verdict, reasons) = gate::judge(&found, &scope, policy.allow_timeouts);
-    let named = |results: &[Tested]| -> Vec<String> {
-        found
-            .iter()
-            .filter(|m| results.contains(&m.result))
-            .map(|m| format!("{}:{}: {}", m.file, m.line, m.mutation))
-            .collect()
-    };
-    let receipt = Receipt {
-        schema: SCHEMA.into(),
-        tool: format!("flot {}", env!("CARGO_PKG_VERSION")),
-        engines: match fast {
-            0 => vec![engine],
-            _ => vec![engine, "flot schemata".to_string()],
-        },
-        base: Base {
-            rev: change.rev,
-            commit: change.base,
-            merge_base: change.merge_base,
-        },
-        head: Head {
-            commit: change.head,
-            tree: change.tree,
-        },
-        diff_digest: digest::bytes(&change.raw),
+    receipt::written(receipt::Judged {
+        root,
+        policy: &policy,
         policy_digest,
-        verdict,
-        reasons,
-        timed_out: named(&[Tested::Timeout, Tested::OutOfMemory]),
-        unviable: named(&[Tested::Unviable]),
-        mutants: found,
+        key: key.as_ref(),
+        change,
+        engine,
+        fast,
+        outcomes,
+        listed: &listed,
         scope,
         jobs,
-        duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-    };
-    let envelope = match &key {
-        Some(key) => key.sign_gate(receipt),
-        None => receipt.unsigned(),
-    };
-    let path = out.join("receipt.json");
-    let text = serde_json::to_string_pretty(&envelope)?;
-    // Whole or not there: a receipt cut short by a full disk is none.
-    crate::store::write_atomic(&path, (text + "\n").as_bytes())?;
-    Ok(Gated { envelope, path })
+        started,
+        out,
+    })
 }
 
 /// The top of the git work tree that holds `dir`, where the gate runs.

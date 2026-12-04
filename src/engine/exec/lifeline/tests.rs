@@ -12,6 +12,10 @@ use super::serve::{group_of, keep};
 /// macOS gives, so no other test's token starts with it.
 const FLOT: u32 = 99_999_999;
 
+/// Another such pid, for a test whose lifeline sweeps as these run at once:
+/// its sweep must not reach what another test holds under [`FLOT`].
+const ANOTHER_FLOT: u32 = 99_999_998;
+
 /// `sleep 30` leading a process group of its own, below a shell that
 /// waits for it and exits as it did. The shell stays in this process's
 /// group, where the sweeps of other tests look past it and what it
@@ -81,7 +85,7 @@ fn a_group_still_held_when_flot_is_gone_is_stopped() {
             "+{}\n+{}\n-{}\n",
             held.pid, released.pid, released.pid
         )),
-        FLOT,
+        ANOTHER_FLOT,
     );
     assert!(held.killed());
     assert!(released.running(), "a released group was stopped");

@@ -55,6 +55,20 @@ fn no_mutant_of_a_change_to_no_source_leaves_the_claims_standing() {
     );
     let record = held[0].mutants.as_ref().unwrap();
     assert!(!record.unchanged && record.caught == 0 && record.exit_code == Some(0));
+    // Three are all named, with none more.
+    let mut limitations = Vec::new();
+    let three: &[&str] = &["Cargo.toml", "Cargo.lock", "README.md"];
+    hold_mutants(
+        "s",
+        verified(),
+        ran(0, Some(three)),
+        false,
+        &mut limitations,
+    );
+    assert_eq!(
+        limitations,
+        ["no mutant was made: of the files the step reads, only Cargo.toml, Cargo.lock, README.md changed since 0123456789ab, none of them source code, so its claims stand on the proof alone"]
+    );
 
     // Source among them, mutants made that did not build, or nothing known
     // of what changed: nothing shows the tests catch the change.

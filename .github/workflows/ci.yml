@@ -216,7 +216,7 @@ jobs:
         with:
           tool: cargo-mutants
       - uses: astral-sh/setup-uv@v6
-      - run: cargo test --locked --lib -- --ignored service::gate::tests::pythons::
+      - run: "cargo test --locked --lib -- --ignored service::gate::tests::pythons::"
 
   msrv:
     runs-on: ubuntu-latest

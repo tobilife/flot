@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-최신 릴리스 **0.2.15**: `flot gate`가 커밋의 테스트가 변경의 mutant를 잡는지로 `PASS`, `FAIL`, `UNPROVEN`, `ERROR`를 판정하고 `flot gate verify`가 검사하는 서명된 영수증을 남깁니다. 테스트한 mutant가 없거나 mutant가 시간 초과된 mutation 실행은 더 이상 통과하지 않습니다 · [변경 기록](../../CHANGELOG.md)
+최신 릴리스 **0.3.0**: `flot gate`가 옵션 없이 돌고, pull request용 GitHub action과 에이전트용 MCP 도구·skill이 생겼으며, 어떤 테스트로도 구별할 수 없는 mutant를 policy로 허용할 수 있습니다. flot이 강제 종료돼도 실행하던 것이 남지 않고, 동시에 한 trust 편집·run·push가 서로를 지우지 않습니다 · [변경 기록](../../CHANGELOG.md)
 
 </div>
 

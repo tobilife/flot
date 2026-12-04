@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-最新版本 **0.2.15**：`flot gate` 依据提交的测试能否捕获其改动的 mutant 给出 `PASS`、`FAIL`、`UNPROVEN` 或 `ERROR`，并写出由 `flot gate verify` 检查的签名收据；没有测试任何 mutant 或 mutant 超时的 mutation 运行不再通过 · [更新日志](../../CHANGELOG.md)
+最新版本 **0.3.0**：`flot gate` 无需参数即可运行，提供用于 pull request 的 GitHub action 以及供智能体使用的 MCP 工具和 skill，策略可放行任何测试都无法区分的 mutant；flot 被强制终止后不再留下仍在运行的进程，并发的 trust 编辑、运行和 push 不再互相覆盖 · [更新日志](../../CHANGELOG.md)
 
 </div>
 

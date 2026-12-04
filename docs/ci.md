@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # where HEAD left the base
-      - uses: tobilife/flot/gate@v0.2.15
+      - uses: tobilife/flot/gate@v0.3.0
         with:
           policy: .github/flot-gate.toml   # optional
 ```
@@ -69,7 +69,7 @@ jobs:
       pull-requests: write   # for the comment
     steps:
       - uses: actions/checkout@v4
-      - uses: tobilife/flot@v0.2.15
+      - uses: tobilife/flot@v0.3.0
 ```
 
 The report goes to the job summary and, on a pull request, into one comment

@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-Latest release **0.2.15**: `flot gate` judges a commit by whether its tests catch the mutants of its change, `PASS`, `FAIL`, `UNPROVEN` or `ERROR`, with a signed receipt `flot gate verify` checks; a mutation run that tested no mutant, or whose mutants timed out, no longer passes · [changelog](CHANGELOG.md)
+Latest release **0.3.0**: `flot gate` runs with no flags, as a GitHub action on pull requests and as MCP tools and a skill for agents, with a policy that allows a mutant no test can tell apart; a flot killed outright no longer leaves what it ran running, and concurrent trust edits, runs and pushes no longer lose each other's work · [changelog](CHANGELOG.md)
 
 </div>
 

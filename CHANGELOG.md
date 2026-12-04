@@ -1,206 +1,62 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
-Fixed and changed, from the second round of testing as a user and as an
-administrator would:
+`flot gate` grows into a merge gate anyone can run with no flags: an
+action for pull requests, tools and a skill for agents, a policy that can
+allow a mutant no test can tell apart, and a tree of mutants built once.
+Two rounds of testing as a user and an administrator would, under load,
+interruption and empty inputs, fixed what follows under "Fixed".
 
-- `flot gate` reports each step on stderr as it runs: what it judges and
-  where it writes, the mutants of the change, the schemata built, the tests
-  run unmutated, and how many mutants each engine has tested, at most every
-  5 s. If nothing new has been reported for a minute, it repeats the current
-  step with how long the gate has run. This tells a long gate from a hung
-  one. It writes nothing more
-  to stdout.
-- `rust.timeout_secs` also bounds the tests run unmutated on the schemata.
-  If they run past it, or past the budget, the gate is an `ERROR` at once
-  that names the tests that had not ended and `schemata.log`. Before, a test
-  that never ended used up the whole budget, and the error was empty and
-  blamed cargo-mutants.
-- When cargo-mutants' unmutated run fails, the `ERROR` says why: the code
-  does not build (with the first compiler error and where it is), which
-  tests failed, or that the tests ran past `rust.timeout_secs`. It also
-  gives the path of `mutants.out/log/baseline.log`. Before, all of these
-  were "the tests failed before any mutation".
-- A gate past its budget says what step it was at and how far cargo-mutants
-  had come, and gives the log to read.
-- cargo-mutants makes its copy of the tree in a directory of the gate's own,
-  which the gate removes, so a gate stopped at its budget no longer leaves a
-  copy of the tree, with its `target/`, in `/tmp`.
-- `flot gate` without git on `PATH` says "git was not found on PATH", not
-  that the directory is in no git repository. Without cargo it says "cargo
-  was not found on PATH", not to install cargo-mutants with the cargo it
-  lacks.
-- In a shallow clone, as `actions/checkout` makes by default, the gate and
-  `flot gate verify` say the clone is shallow and to fetch more history
-  (`git fetch --unshallow`, or `fetch-depth: 0`). Before, they said the base
-  and HEAD share no history, or that the base names no commit.
-- `flot gate verify` on a work tree that holds what HEAD does not says to
-  stash or remove it, or to verify in a clean checkout of the receipt's
-  HEAD. It said to commit it, and once that was done it refused for another
-  HEAD.
-- A change whose Rust the policy leaves out of `rust.code`, or excludes, is
-  `UNPROVEN` with "no changed file is code the policy judges: src/lib.rs is
-  outside rust.code", not "no code changed since the base". A change made
-  only of files no mutant can prove no longer adds that no code changed.
-  `flot gate verify` refuses a receipt whose reasons differ from those its
-  mutants and scope come to, such as one from an earlier gate, by saying so
-  and to run the gate again.
+### Changes that need action
+
+- The gate's receipt is `flot-gate-receipt-v2`, its signature over that name
+  too. `engine` is `engines`, each mutation tester that ran, sorted
+  (`["cargo-mutants 27.1.0", "flot schemata"]`), and each mutant holds its
+  `language` and `code`, the digest of the code it replaces, which stays as
+  other code moves. `flot gate verify` and `flot gate report` do not read a
+  v1 receipt: they say its schema is not read and the gate has to run again.
+- The gate's policy keeps what holds for every language at its top (`review`,
+  `exclude`, `jobs`, `memory_mb`, `allow_timeouts`, `budget_secs`) and what
+  holds for Rust in a `[rust]` table: `code`, `exclude_re`, `all_features`,
+  `features`, `cap_lints`, `timeout_secs`, `build_timeout_secs`, `test_args`
+  and `schemata`. A policy that sets one of those at the top is refused:
+  "`schemata` is Rust's: move it under `[rust]`". An empty policy is the
+  same as before.
+- **The gate's verdict changes for a change with code in another language.**
+  A changed file the gate knows by its extension as JavaScript, TypeScript,
+  Python, Go, Java, Kotlin, C#, Scala, PHP, Ruby, Swift, C, C++, Dart or
+  Elixir was `other` and left a change of Rust `PASS`; it is now unproven,
+  named with "flot gate has no mutation tester for <language> yet", so the
+  change is `UNPROVEN`. Deleted, or in the policy's `exclude`, it is deleted
+  or excluded as Rust is. Docs, styles, configuration and other files the gate
+  knows no language of stay `other`.
 - `flot gate verify --json` (and MCP `flot_gate_verify`) gives `verdict`
   `REFUSED` for a receipt that does not hold; before, it gave the receipt's
   own verdict, so a stale receipt read `PASS`.
 - `flot gate --json` leads with `verdict`, `out` and `receipt_path` on
   `PASS`, `FAIL` and `UNPROVEN`, so the verdict is in the same place as on
   `ERROR`. `flot_gate` gives `out` too.
-- The gate's text names its output directory, lists a changed file it does
-  not judge as code under `other`, as it lists excluded and left-out files,
-  and on a `FAIL` says what to do next, with the `flot gate allow` command
-  for the first mutant no test caught.
-- The gate's header and its pull request comment say where HEAD left the
-  base (`since it left main at …`), not that the base is there. The comment
-  says who signed the receipt, or that it is unsigned.
 - `flot gate report` without a format names both `--markdown` and
   `--annotations`, and refuses `--json`. `flot gate key --json` and `flot
   gate allow --json` print JSON.
-- `flot gate allow` refuses an empty `--reason` by naming the flag. For a
-  mutant the receipt does not have, it names the nearest one and each mutant
-  no test caught.
-- `flot --help` lists the commands in groups (getting started, reading runs,
-  sharing runs, agents, the gate, the store), one line each, and ends with a
-  link to the docs of the installed release. `flot COMMAND --help` still
-  gives the whole description. `flot gate --help` links to the policy's
-  keys.
+- `flot gate` and its subcommands no longer show `-f/--file`, and refuse it
+  (exit 3), since the gate reads no flow.
 - `flot run` prints the verdict last, after spend, limitations, refusals and
   the `--sign` signature, so the tail of a CI log shows it. A run that did
   not pass prints `why: flot explain RUN` just above the verdict.
-- Where a step's inline output was cut, `flot run` points at each stream it
-  showed: `complete output: flot log STEP RUN` for stdout and `complete
-  stderr: flot log STEP --stderr RUN` for stderr. `flot show` adds `stderr:
-  flot log STEP --stderr RUN` for a failed step that wrote to stderr.
-- `run --help` describes `--only STEP` and `--force` as `plan --help` does,
-  and says `--only` makes the run partial (exit 2). `guard --hook` and `runs
-  --limit` say what they do.
-- `flot gate` and its subcommands no longer show `-f/--file`, and refuse it
-  (exit 3), since the gate reads no flow.
-- MCP: when `flot_gate_verify` cannot check a receipt, the reply carries
-  `verified: false`, and its `next` is about the receipt rather than about
-  uncommitted files.
-- Where there is no `flot.toml`, `flot run`, `plan` and `doctor` say `no
-  flot.toml in DIR or any directory above it; write one with `flot init`, or
-  name one with -f` instead of an OS error. `verify`, `show`, `log` and the
-  other commands that read a run say the same, rather than `run `flot run`
-  first`.
-- `--only` with a step the flow does not have lists the flow's steps. `flot
-  gate --base` with a revision that names no commit lists the branches here
-  (up to 10) and says to `git fetch` the base.
 - `flot mcp` ends the session when stdin closes, as the MCP stdio transport
   has it: the call in progress is cancelled as `notifications/cancelled`
   cancels it, its run recorded, and every queued call is dropped without
   running. Before, a host that crashed or disconnected left the server
   running every queued flow step or gate. A reply due before stdin closed is
   still written.
-- `flot push` survives other pushes to the same remote: when one lands first
-  or holds `refs/flot/runs`, it fetches what is there and tries again, up to
-  12 times, waiting from 50 ms up to 4 s at random so pushes that collided
-  spread apart. Before, 8 CI jobs pushing at once failed most pushes with
-  git's raw `cannot lock ref`. When it still loses it says so ("gave up
-  after 12 tries: ...; run `flot push` again") and exits 4.
-- Of two overlapping runs, the one recorded second no longer blames the
-  clock when its start moves after the other's: it lists `a run started N ms
-  after this one and was recorded before it`. `this host's clock read no
-  later than ...` is kept for a clock that was really set back, told apart
-  by the clock at record time.
-- A flow's mutants step with nothing to judge, no file it reads changed
-  since the revision, keeps its verified claims and now lists the limitation
-  `no mutant was made: no file the step reads changed since <commit>, so its
-  claims stand on the proof alone`, so `flot run`, `show`, `verify` and
-  `--markdown` say mutation testing did not run.
 - `flot guard --replay` counts only files that are Claude Code transcripts
   (a line with a `type` and a `sessionId`), and when it finds none, or
   judges no call, says so and exits 2, so a replay pointed at the wrong
   directory is not read as a clean one.
-- A flot killed outright (SIGKILL, the OOM killer, `timeout -s KILL`, a
-  cancelled CI job, a second Ctrl-C) no longer leaves what it ran running.
-  On Linux and macOS the first command flot starts also starts its lifeline,
-  flot's own binary again in a process group of its own. Once flot is gone,
-  the lifeline stops every step command, proof and gate test still running,
-  then every process left that carries one of flot's `FLOT_COMMAND_ID`s,
-  such as the `cargo test` cargo-mutants starts in a group of its own.
-  Before, a step's processes and the gate's mutated tests kept running, an
-  endless one among them, and wrote into the work tree and `--out` after
-  flot had died. A command started in the moment before flot tells its
-  lifeline of it still keeps running, as does a process that left its group
-  and cleared its environment. On Windows the step's job object already
-  closed with flot.
-- `flot gate` on an `ERROR` after it took its output directory names the
-  directory, as on the other verdicts, and `--json` gives it as `out`.
 
-A run none of whose steps declares a claim lists the limitation `no step
-declares a claim; the run's success proves nothing` in its manifest, so
-`flot run`, `show`, `verify` and `--markdown` say what `flot plan` already
-said of each step, instead of a bare `PASSED`.
-
-Fixed, from testing the gate and the stores under load and interruption:
-
-- `flot gate` on a change of which cargo-mutants makes no mutant, such as
-  one to a constant or a test module, is `UNPROVEN` ("the changed lines hold
-  no code cargo-mutants mutates"), not an `ERROR` about its listing.
-- In a workspace with a member named `a` or `b`, the gate and a flow's
-  `$FLOT_CHANGES` made no mutant of that member's changes: cargo-mutants
-  took its name for git's `a/`/`b/` prefix. They are mutated now.
-- `budget_secs` bounds the whole gate: the schemata step and the wait for
-  another gate of the same work tree stop at it too.
-- `flot gate verify` refuses a receipt whose verdict its mutants and scope do
-  not come to, or whose mutants are marked allowed other than the policy
-  allows, so an unsigned receipt edited with its digest anew to say `PASS`
-  is refused. `flot gate report` refuses a receipt that changed since it
-  was written.
-- Two gates given the same `--out` no longer write into each other; the
-  second refuses it. Two that start in the same millisecond each get a
-  directory of their own.
-- `flot trust add`, `remove` and `rotate` run at once each keep the others'
-  changes; before, most were lost and a revoked key could come back.
-- Two `flot run`s that finish at once are both recorded, and `latest` is
-  the last recorded; before, runs of the same steps could share an id.
-- `flot key init` run at once by several processes reports the one key
-  they made, exiting 0.
-- A policy with a key of Rust's at its top says to move it under `[rust]`.
-
-The gate's policy allows a mutant no test can tell apart from the code:
-an `[[allow]]` entry names its `file`, `mutation` and `code`, the digest of
-the code it replaces, with a `reason`, and the line is not asked. A mutant
-it allows, missed or timed out, does not fail the gate, nor counts as
-caught; the receipt's mutant holds the reason as `allowed`, the summary
-counts it (`PASS  3 mutants, 2 caught, 1 allowed`), and `flot gate report`
-shows it with its reason, as a `::notice` among the annotations. `flot gate
-allow RECEIPT "FILE:LINE: MUTATION" --reason TEXT` prints the entry for a
-mutant of a receipt, for a person to add to the policy.
-
-The gate's receipt is `flot-gate-receipt-v2`, its signature over that name
-too. `engine` is `engines`, each mutation tester that ran, sorted
-(`["cargo-mutants 27.1.0", "flot schemata"]`), and each mutant holds its
-`language` and `code`, the digest of the code it replaces, which stays as
-other code moves. `flot gate verify` and `flot gate report` do not read a
-v1 receipt: they say its schema is not read and the gate has to run again.
-Fields for the gate's allow list and its shards are added to v2 before it
-is released.
-
-**The gate's verdict changes for a change with code in another language.**
-A changed file the gate knows by its extension as JavaScript, TypeScript,
-Python, Go, Java, Kotlin, C#, Scala, PHP, Ruby, Swift, C, C++, Dart or
-Elixir was `other` and left a change of Rust `PASS`; it is now unproven,
-named with "flot gate has no mutation tester for <language> yet", so the
-change is `UNPROVEN`. Deleted, or in the policy's `exclude`, it is deleted
-or excluded as Rust is. Docs, styles, configuration and other files the gate
-knows no language of stay `other`.
-
-The gate's policy keeps what holds for every language at its top (`review`,
-`exclude`, `jobs`, `memory_mb`, `allow_timeouts`, `budget_secs`) and what
-holds for Rust in a `[rust]` table: `code`, `exclude_re`, `all_features`,
-`features`, `cap_lints`, `timeout_secs`, `build_timeout_secs`, `test_args`
-and `schemata`. A policy that sets one of those at the top is refused:
-"`schemata` is Rust's: move it under `[rust]`". An empty policy is the
-same as before.
+### The gate
 
 `flot gate` runs with no flags. Without `--base` it judges HEAD since the
 first of the branch `origin/HEAD` names, `origin/main`, `origin/master`,
@@ -212,6 +68,16 @@ to a new directory under `$XDG_STATE_HOME/flot/gate` (`~/.local/state`;
 `%LOCALAPPDATA%` on Windows), still refused inside the work tree. A work
 tree with no `Cargo.toml` at its top is an `ERROR` saying the gate judges
 Rust for now, before cargo-mutants fails on it.
+
+The gate's policy allows a mutant no test can tell apart from the code:
+an `[[allow]]` entry names its `file`, `mutation` and `code`, the digest of
+the code it replaces, with a `reason`, and the line is not asked. A mutant
+it allows, missed or timed out, does not fail the gate, nor counts as
+caught; the receipt's mutant holds the reason as `allowed`, the summary
+counts it (`PASS  3 mutants, 2 caught, 1 allowed`), and `flot gate report`
+shows it with its reason, as a `::notice` among the annotations. `flot gate
+allow RECEIPT "FILE:LINE: MUTATION" --reason TEXT` prints the entry for a
+mutant of a receipt, for a person to add to the policy.
 
 The gate finds the mutants a test catches on mutant schemata first, on
 Unix: every mutant of the change built once, each a `match` arm chosen by
@@ -252,6 +118,145 @@ test that fails on each mutant no test caught and calls it again, never
 weakening a test, touching the policy or hiding code from the mutants; it
 reports `UNPROVEN` and `ERROR` as they are, and leaves a mutant no test could
 catch to the user.
+
+- `flot gate` reports each step on stderr as it runs: what it judges and
+  where it writes, the mutants of the change, the schemata built, the tests
+  run unmutated, and how many mutants each engine has tested, at most every
+  5 s. If nothing new has been reported for a minute, it repeats the current
+  step with how long the gate has run. This tells a long gate from a hung
+  one. It writes nothing more
+  to stdout.
+- The gate's text names its output directory, lists a changed file it does
+  not judge as code under `other`, as it lists excluded and left-out files,
+  and on a `FAIL` says what to do next, with the `flot gate allow` command
+  for the first mutant no test caught.
+- The gate's header and its pull request comment say where HEAD left the
+  base (`since it left main at …`), not that the base is there. The comment
+  says who signed the receipt, or that it is unsigned.
+- `flot gate allow` refuses an empty `--reason` by naming the flag. For a
+  mutant the receipt does not have, it names the nearest one and each mutant
+  no test caught.
+
+### Help and output
+
+- `flot --help` lists the commands in groups (getting started, reading runs,
+  sharing runs, agents, the gate, the store), one line each, and ends with a
+  link to the docs of the installed release. `flot COMMAND --help` still
+  gives the whole description. `flot gate --help` links to the policy's
+  keys.
+- `run --help` describes `--only STEP` and `--force` as `plan --help` does,
+  and says `--only` makes the run partial (exit 2). `guard --hook` and `runs
+  --limit` say what they do.
+- Where a step's inline output was cut, `flot run` points at each stream it
+  showed: `complete output: flot log STEP RUN` for stdout and `complete
+  stderr: flot log STEP --stderr RUN` for stderr. `flot show` adds `stderr:
+  flot log STEP --stderr RUN` for a failed step that wrote to stderr.
+- Where there is no `flot.toml`, `flot run`, `plan` and `doctor` say `no
+  flot.toml in DIR or any directory above it; write one with `flot init`, or
+  name one with -f` instead of an OS error. `verify`, `show`, `log` and the
+  other commands that read a run say the same, rather than `run `flot run`
+  first`.
+- `--only` with a step the flow does not have lists the flow's steps. `flot
+  gate --base` with a revision that names no commit lists the branches here
+  (up to 10) and says to `git fetch` the base.
+- A run none of whose steps declares a claim lists the limitation `no step
+  declares a claim; the run's success proves nothing` in its manifest, so
+  `flot run`, `show`, `verify` and `--markdown` say what `flot plan` already
+  said of each step, instead of a bare `PASSED`.
+
+### Fixed
+
+- `rust.timeout_secs` also bounds the tests run unmutated on the schemata.
+  If they run past it, or past the budget, the gate is an `ERROR` at once
+  that names the tests that had not ended and `schemata.log`. Before, a test
+  that never ended used up the whole budget, and the error was empty and
+  blamed cargo-mutants.
+- When cargo-mutants' unmutated run fails, the `ERROR` says why: the code
+  does not build (with the first compiler error and where it is), which
+  tests failed, or that the tests ran past `rust.timeout_secs`. It also
+  gives the path of `mutants.out/log/baseline.log`. Before, all of these
+  were "the tests failed before any mutation".
+- A gate past its budget says what step it was at and how far cargo-mutants
+  had come, and gives the log to read.
+- cargo-mutants makes its copy of the tree in a directory of the gate's own,
+  which the gate removes, so a gate stopped at its budget no longer leaves a
+  copy of the tree, with its `target/`, in `/tmp`.
+- `flot gate` without git on `PATH` says "git was not found on PATH", not
+  that the directory is in no git repository. Without cargo it says "cargo
+  was not found on PATH", not to install cargo-mutants with the cargo it
+  lacks.
+- In a shallow clone, as `actions/checkout` makes by default, the gate and
+  `flot gate verify` say the clone is shallow and to fetch more history
+  (`git fetch --unshallow`, or `fetch-depth: 0`). Before, they said the base
+  and HEAD share no history, or that the base names no commit.
+- `flot gate verify` on a work tree that holds what HEAD does not says to
+  stash or remove it, or to verify in a clean checkout of the receipt's
+  HEAD. It said to commit it, and once that was done it refused for another
+  HEAD.
+- A change whose Rust the policy leaves out of `rust.code`, or excludes, is
+  `UNPROVEN` with "no changed file is code the policy judges: src/lib.rs is
+  outside rust.code", not "no code changed since the base". A change made
+  only of files no mutant can prove no longer adds that no code changed.
+  `flot gate verify` refuses a receipt whose reasons differ from those its
+  mutants and scope come to, such as one from an earlier gate, by saying so
+  and to run the gate again.
+- MCP: when `flot_gate_verify` cannot check a receipt, the reply carries
+  `verified: false`, and its `next` is about the receipt rather than about
+  uncommitted files.
+- `flot push` survives other pushes to the same remote: when one lands first
+  or holds `refs/flot/runs`, it fetches what is there and tries again, up to
+  12 times, waiting from 50 ms up to 4 s at random so pushes that collided
+  spread apart. Before, 8 CI jobs pushing at once failed most pushes with
+  git's raw `cannot lock ref`. When it still loses it says so ("gave up
+  after 12 tries: ...; run `flot push` again") and exits 4.
+- Of two overlapping runs, the one recorded second no longer blames the
+  clock when its start moves after the other's: it lists `a run started N ms
+  after this one and was recorded before it`. `this host's clock read no
+  later than ...` is kept for a clock that was really set back, told apart
+  by the clock at record time.
+- A flow's mutants step with nothing to judge, no file it reads changed
+  since the revision, keeps its verified claims and now lists the limitation
+  `no mutant was made: no file the step reads changed since <commit>, so its
+  claims stand on the proof alone`, so `flot run`, `show`, `verify` and
+  `--markdown` say mutation testing did not run.
+- A flot killed outright (SIGKILL, the OOM killer, `timeout -s KILL`, a
+  cancelled CI job, a second Ctrl-C) no longer leaves what it ran running.
+  On Linux and macOS the first command flot starts also starts its lifeline,
+  flot's own binary again in a process group of its own. Once flot is gone,
+  the lifeline stops every step command, proof and gate test still running,
+  then every process left that carries one of flot's `FLOT_COMMAND_ID`s,
+  such as the `cargo test` cargo-mutants starts in a group of its own.
+  Before, a step's processes and the gate's mutated tests kept running, an
+  endless one among them, and wrote into the work tree and `--out` after
+  flot had died. A command started in the moment before flot tells its
+  lifeline of it still keeps running, as does a process that left its group
+  and cleared its environment. On Windows the step's job object already
+  closed with flot.
+- `flot gate` on an `ERROR` after it took its output directory names the
+  directory, as on the other verdicts, and `--json` gives it as `out`.
+- `flot gate` on a change of which cargo-mutants makes no mutant, such as
+  one to a constant or a test module, is `UNPROVEN` ("the changed lines hold
+  no code cargo-mutants mutates"), not an `ERROR` about its listing.
+- In a workspace with a member named `a` or `b`, the gate and a flow's
+  `$FLOT_CHANGES` made no mutant of that member's changes: cargo-mutants
+  took its name for git's `a/`/`b/` prefix. They are mutated now.
+- `budget_secs` bounds the whole gate: the schemata step and the wait for
+  another gate of the same work tree stop at it too.
+- `flot gate verify` refuses a receipt whose verdict its mutants and scope do
+  not come to, or whose mutants are marked allowed other than the policy
+  allows, so an unsigned receipt edited with its digest anew to say `PASS`
+  is refused. `flot gate report` refuses a receipt that changed since it
+  was written.
+- Two gates given the same `--out` no longer write into each other; the
+  second refuses it. Two that start in the same millisecond each get a
+  directory of their own.
+- `flot trust add`, `remove` and `rotate` run at once each keep the others'
+  changes; before, most were lost and a revoked key could come back.
+- Two `flot run`s that finish at once are both recorded, and `latest` is
+  the last recorded; before, runs of the same steps could share an id.
+- `flot key init` run at once by several processes reports the one key
+  they made, exiting 0.
+- A policy with a key of Rust's at its top says to move it under `[rust]`.
 
 ## 0.2.15
 

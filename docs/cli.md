@@ -46,12 +46,12 @@ back in that order. Runs are recorded one at a time, each given its id as it
 is recorded. When a run started no later than the newest run executed here,
 the run's start, and with it the end its duration gives, is recorded later,
 1 ms after that one's start, so `latest~1` is still the run before. The run
-lists why: a
-run that started later and finished first gives the limitation `a run
-started N ms after this one and was recorded before it`; a clock set back,
-which still reads no later than that run's start when this one is recorded,
-gives `this host's clock read no later than the start of the newest run
-recorded here`. Imported runs keep their own host's clock and move nothing.
+lists why: a run that started later and finished first gives the limitation
+`a run started N ms after this one and was recorded before it`; a clock set
+back, which still reads no later than that run's start when this one is
+recorded, gives `this host's clock read no later than the start of the
+newest run recorded here`. Imported runs keep their own host's clock and
+move nothing.
 
 `flot run` prints one line per step. A step that executed also shows the first
 and last lines of its output (the middle is marked as omitted when it exceeds

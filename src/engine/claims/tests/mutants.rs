@@ -47,6 +47,7 @@ fn only_a_proof_no_mutant_survives_unallowed_holds() {
         report_digest: Some("sha256:report".into()),
         judged: judged.map(Box::new),
         changed,
+        read: None,
     };
 
     // Every survivor allowed: verified, with what was tested recorded,
@@ -195,6 +196,7 @@ fn a_proof_that_caught_none_or_did_not_end_holds_nothing() {
             out_of_memory,
         })),
         changed: vec![],
+        read: Some(vec!["src/a.rs".into()]),
     };
     let ran = |caught: u32, untested: u32, timed_out: Vec<Survivor>| {
         ran_out(caught, untested, timed_out, vec![])

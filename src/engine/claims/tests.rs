@@ -9,6 +9,7 @@ use super::Proof;
 mod before;
 mod mutants;
 mod settle;
+mod unmade;
 
 fn step(extra: &str) -> Step {
     let text = format!("[flow]\nname = \"c\"\n\n[[step]]\nid = \"s\"\nrun = \"true\"\n{extra}\n");

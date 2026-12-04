@@ -1,6 +1,7 @@
 //! The mutants hold: a verified claim stands only when no mutant the allow
 //! list does not allow survives its proof.
 
+use crate::core::gate::Language;
 use crate::core::mutants::Survivor;
 use crate::core::receipt::{ClaimRecord, ClaimStatus, Mutated};
 
@@ -35,6 +36,9 @@ pub enum Mutation {
         judged: Result<Box<Judged>, String>,
         /// Files the verdict judged that the run changed.
         changed: Vec<String>,
+        /// The files the step reads that changed since `commit`; none
+        /// without one.
+        read: Option<Vec<String>>,
     },
 }
 
@@ -108,6 +112,7 @@ pub fn hold_mutants(
             report_digest,
             judged,
             changed,
+            read: reads,
         } => {
             let reason = if run.timed_out {
                 Some(format!("the mutation run timed out; {read}"))
@@ -124,7 +129,15 @@ pub fn hold_mutants(
                         "the mutation report shows nothing: {error}; {read}"
                     )),
                     Ok(judged) if judged.survived.is_empty() => unfinished(judged, allow_timeouts)
-                        .or_else(|| none_caught(judged, commit.as_deref())),
+                        .or_else(|| {
+                            match nothing_to_judge(judged, reads.as_deref(), commit.as_deref()) {
+                                Some(said) => {
+                                    limitations.push(said);
+                                    None
+                                }
+                                None => none_caught(judged, commit.as_deref()),
+                            }
+                        }),
                     Ok(judged) => {
                         let count = judged.survived.len();
                         let named: Vec<String> = judged
@@ -223,6 +236,33 @@ fn unfinished(judged: &Judged, allowed: bool) -> Option<String> {
     Some(format!(
         "{timed_out} timed out and {out_of_memory} ran out of memory, which no test caught: {}; `allow_timeouts = true` in the step's `[step.mutants]` lets them stand",
         named.join("; ")
+    ))
+}
+
+/// The limitation when no mutant was made and no file the step reads that
+/// changed since `commit` is source code, such as a change only to a
+/// version, a lock file or docs: there was nothing for a mutant to judge,
+/// as when no file it reads changed. A change to source that made no
+/// mutant (comments, layout, tests, moved code) still proves nothing.
+fn nothing_to_judge(
+    judged: &Judged,
+    read: Option<&[String]>,
+    commit: Option<&str>,
+) -> Option<String> {
+    let (read, commit) = (read?, commit?);
+    let made = judged.caught + judged.untested > 0;
+    if made || read.is_empty() || read.iter().any(|path| Language::of(path).is_some()) {
+        return None;
+    }
+    let shown: Vec<&str> = read.iter().take(3).map(String::as_str).collect();
+    let more = match read.len() {
+        n if n > 3 => format!(" and {} more", n - 3),
+        _ => String::new(),
+    };
+    Some(format!(
+        "no mutant was made: of the files the step reads, only {}{more} changed since {}, none of them source code, so its claims stand on the proof alone",
+        shown.join(", "),
+        &commit[..commit.len().min(12)]
     ))
 }
 

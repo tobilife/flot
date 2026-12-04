@@ -61,7 +61,7 @@ impl Runner<'_> {
                 .with_context(|| format!("cannot create {}", dir.display()))?;
             let commit = self.baseline.map(|baseline| baseline.commit.clone());
             let mut extra = vec![("FLOT_MUTANTS_DIR", dir.to_string_lossy().into_owned())];
-            let mut moved = None;
+            let (mut moved, mut read) = (None, None);
             if let Some(commit) = &commit {
                 extra.push(("FLOT_PROOFS_FROM", commit.clone()));
                 let changes = scratch.path.join("changes.diff");
@@ -72,7 +72,11 @@ impl Runner<'_> {
                     .into_iter()
                     .map(|file| file.path)
                     .collect();
-                if !reads_any(step, &changed) {
+                let reads: Vec<String> = changed
+                    .into_iter()
+                    .filter(|path| reads_any(step, std::slice::from_ref(path)))
+                    .collect();
+                if reads.is_empty() {
                     return Ok((
                         Mutation::Unchanged {
                             command: mutants.run.clone(),
@@ -86,6 +90,7 @@ impl Runner<'_> {
                 let diff = mutants::changes(&whole)
                     .context("cannot read what git says changed since the proofs' commit")?;
                 moved = Some(estimate::moved(&whole, &diff));
+                read = Some(reads);
                 std::fs::write(&changes, mutants::in_diff(&diff))
                     .with_context(|| format!("cannot write {}", changes.display()))?;
                 extra.push(("FLOT_CHANGES", changes.to_string_lossy().into_owned()));
@@ -190,6 +195,7 @@ impl Runner<'_> {
                     report_digest,
                     judged,
                     changed,
+                    read,
                 },
                 metrics,
                 notes,

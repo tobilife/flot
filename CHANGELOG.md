@@ -11,6 +11,17 @@ give the action, `.cargo/mutants.toml` and `#[mutants::skip]` the same way;
 before, it refused nothing where no flow was. The gate already took either
 for `UNPROVEN`, so the hook saves the agent the try.
 
+A flow's mutants step whose tester made no mutant of a change in which no
+file the step reads is source code, such as a release that changes only
+`Cargo.toml`, `Cargo.lock` and a plugin manifest, keeps its claims and
+lists `no mutant was made: of the files the step reads, only Cargo.toml,
+Cargo.lock changed since <commit>, none of them source code`. Before, its
+claims were unverified, so the same commit passed when pushed to `main`,
+where nothing changed since the revision, and was `UNVERIFIED` in its
+pull request, failing the action. A change to source that made no mutant,
+only to comments, layout, tests or moved code, still leaves them
+unverified.
+
 `docs/gate.md` shows how to register the gate's tools with Codex and
 Cursor, which get no skill or hook from flot.
 

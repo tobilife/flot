@@ -947,7 +947,14 @@ claims stand on the proof alone, `flot show` saying `mutants: nothing to
 judge` and the run listing the limitation `no mutant was made: no file the
 step reads changed since <commit>`. So a change only to the docs does not
 mutate the code, nor leave its run unverified, and no reader takes its
-claims as tested against mutants. `flot gate`, which has no proof of its own
+claims as tested against mutants. The same holds when the tester ran and
+made no mutant, and no file the step reads that changed is source code in a
+language flot knows by its extension (Rust, JavaScript and TypeScript,
+Python, Go and the others [the gate](gate.md#what-it-judges) names): a change to a
+version, a lock file or a manifest, which no mutant can be made of. The run
+names those files: `no mutant was made: of the files the step reads, only
+Cargo.toml, Cargo.lock changed since <commit>, none of them source code`.
+Source among them that made no mutant still leaves the claims unverified. `flot gate`, which has no proof of its own
 to stand on, calls a change with no mutant at all `UNPROVEN`
 ([limits](gate.md#limits)).
 

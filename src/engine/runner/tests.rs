@@ -85,3 +85,8 @@ mod stale;
 /// stand.
 #[cfg(unix)]
 mod unchanged;
+
+/// A mutation run that made no mutant of a change with no source in it:
+/// its claim left to stand, named so.
+#[cfg(unix)]
+mod unmade;

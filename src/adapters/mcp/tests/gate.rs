@@ -69,6 +69,7 @@ fn the_gate_judges_from_the_top_of_the_work_tree_and_its_receipt_is_checked() {
     assert_eq!(gated["next"], next(Verdict::Unproven));
     let receipt = out.join("receipt.json");
     assert_eq!(gated["receipt_path"], receipt.to_str().unwrap());
+    assert_eq!(gated["out"], out.to_str().unwrap());
 
     let checked = call(
         &server,
@@ -92,6 +93,7 @@ fn the_gate_judges_from_the_top_of_the_work_tree_and_its_receipt_is_checked() {
     assert_eq!(refused["isError"], true, "{refused}");
     let refused = &refused["structuredContent"];
     assert_eq!(refused["verified"], false);
+    assert_eq!(refused["verdict"], "REFUSED");
     assert!(
         !refused["refusals"].as_array().unwrap().is_empty(),
         "{refused}"

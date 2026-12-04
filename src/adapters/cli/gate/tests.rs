@@ -6,12 +6,20 @@ use std::process::ExitCode;
 
 use crate::core::gate::{Envelope, Language, Mutant, Unproven, Verdict};
 use crate::core::mutants::Tested;
+use crate::service::gate::Checked;
 
 use super::super::args::{GateAction, GateArgs};
 use super::*;
 
-/// A receipt as a pull request comment and as workflow commands.
+/// The receipt and the error as `--json` gives them, and what it is
+/// refused with.
+mod answers;
+/// A receipt as a pull request comment and as workflow commands, and a
+/// policy's allow entry.
 mod report;
+/// What a reader is told of a verdict: where the change left the base,
+/// where the output is, and what to do on a FAIL.
+mod said;
 
 /// A crate committed on `main` with nothing changed since, and a policy
 /// outside it.
@@ -104,14 +112,18 @@ fn the_gate_exits_as_its_verdict_and_a_receipt_that_does_not_hold_exits_4() {
 
     // What a reader is told.
     let envelope: Envelope = serde_json::from_str(&text).unwrap();
-    let said = gated_text(&envelope, &receipt);
+    let said = text::gated(&envelope, &receipt);
     let head = &envelope.receipt.head.commit[..12];
     assert!(
-        said.starts_with(&format!("UNPROVEN  0 mutants  (HEAD {head} since main at {head})\n  - no code changed since the base\n")),
+        said.starts_with(&format!("UNPROVEN  0 mutants  (HEAD {head} since it left main at {head})\n  - no code changed since the base\n")),
         "{said}"
     );
     assert!(
-        said.ends_with(&format!("\n\nreceipt  {}  (unsigned)", receipt.display())),
+        said.ends_with(&format!(
+            "\n\noutput  {}\nreceipt  {}  (unsigned)",
+            out.display(),
+            receipt.display()
+        )),
         "{said}"
     );
     let checked = |refusals: Vec<String>, signer: Option<String>| Checked {
@@ -121,25 +133,26 @@ fn the_gate_exits_as_its_verdict_and_a_receipt_that_does_not_hold_exits_4() {
     };
     let key = format!("ed25519:{}", "ab".repeat(32));
     assert_eq!(
-        verified_text(&checked(vec![], Some(key.clone())), &receipt),
+        text::verified(&checked(vec![], Some(key.clone())), &receipt),
         format!(
             "VERIFIED  UNPROVEN  {}  signed by ed25519:abababababababab",
             receipt.display()
         )
     );
-    assert!(verified_text(&checked(vec![], None), &receipt)
+    assert!(text::verified(&checked(vec![], None), &receipt)
         .ends_with("  unsigned: whoever can write the file could have written it"));
     let refused = checked(vec!["a".into(), "b".into()], None);
     assert_eq!(
-        verified_text(&refused, &receipt),
+        text::verified(&refused, &receipt),
         format!("REFUSED  {}\n  - a\n  - b", receipt.display())
     );
+    // Whatever the receipt says, one that does not hold is no PASS.
     assert_eq!(
-        verified_json(&refused),
-        r#"{"verified":false,"verdict":"UNPROVEN","signer":"unsigned","refusals":["a","b"]}"#
+        json::verified(&refused),
+        r#"{"verified":false,"verdict":"REFUSED","signer":"unsigned","refusals":["a","b"]}"#
     );
     assert_eq!(
-        verified_json(&checked(vec![], Some(key))),
+        json::verified(&checked(vec![], Some(key))),
         format!(
             r#"{{"verified":true,"verdict":"UNPROVEN","signer":"ed25519:{}","refusals":[]}}"#,
             "ab".repeat(32)
@@ -189,7 +202,8 @@ fn a_reader_is_told_each_mutant_no_test_caught_and_each_file_unproven() {
     receipt_of.scope.deleted = vec!["a.rs".into(), "b.rs".into()];
     receipt_of.scope.left_out = vec!["c.rs".into()];
     receipt_of.scope.excluded = vec!["d.rs".into()];
-    let said = gated_text(&envelope, &receipt);
+    receipt_of.scope.other = vec!["e.rs".into(), "f.md".into()];
+    let said = text::gated(&envelope, &receipt);
     let lines: Vec<&str> = said.lines().collect();
     assert!(
         lines[0].starts_with(
@@ -208,13 +222,13 @@ fn a_reader_is_told_each_mutant_no_test_caught_and_each_file_unproven() {
     ] {
         assert!(said.contains(&shown(what)), "{said}");
     }
-    assert!(said.contains("\n\nunproven  build.rs: why\ndeleted  a.rs, b.rs\nleft out  c.rs\nexcluded  d.rs\n\nreceipt  "), "{said}");
+    assert!(said.contains("\n\nunproven  build.rs: why\ndeleted  a.rs, b.rs\nleft out  c.rs\nexcluded  d.rs\nother  e.rs, f.md\n\noutput  "), "{said}");
     for verdict in [
         Verdict::Pass,
         Verdict::Fail,
         Verdict::Unproven,
         Verdict::Error,
     ] {
-        assert_eq!(word(verdict), serde_json::to_value(verdict).unwrap());
+        assert_eq!(text::word(verdict), serde_json::to_value(verdict).unwrap());
     }
 }

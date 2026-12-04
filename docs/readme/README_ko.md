@@ -44,7 +44,7 @@ flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-
 
 ```text
 $ flot gate
-FAIL  3 mutants, 2 caught, 1 missed  (HEAD 1259f2e9f1b2 since main at 47736559fd1f)
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD 1259f2e9f1b2 since it left main at 47736559fd1f)
   - 1 of 3 mutants no test catches
 
 src/lib.rs:7: replace is_adult -> bool with true
@@ -56,8 +56,9 @@ src/lib.rs:7: replace is_adult -> bool with true
 종료 코드는 1입니다. 17과 18을 확인하는 테스트를 더해 커밋하면 게이트가 통과하고 영수증을 씁니다:
 
 ```text
-PASS  3 mutants, 3 caught  (HEAD 975a152660c2 since main at 47736559fd1f)
+PASS  3 mutants, 3 caught  (HEAD 975a152660c2 since it left main at 47736559fd1f)
 
+output  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297770302
 receipt  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297770302/receipt.json  (unsigned)
 ```
 

@@ -26,18 +26,39 @@ pub struct Checked {
 pub struct Verified<'a> {
     /// Whether it holds.
     pub verified: bool,
-    /// What it says, which counts only when it holds.
-    pub verdict: Verdict,
+    /// What it comes to: its verdict when it holds, `REFUSED` when not.
+    pub verdict: Holds,
     /// The key that signed it, or `unsigned`.
     pub signer: &'a str,
     pub refusals: &'a [String],
 }
 
+/// What a receipt checked comes to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum Holds {
+    /// It holds: its verdict.
+    Verdict(Verdict),
+    /// It does not hold, whatever its verdict says.
+    Refused(Refused),
+}
+
+/// A receipt that does not hold says so in place of its verdict.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum Refused {
+    #[serde(rename = "REFUSED")]
+    Refused,
+}
+
 impl Checked {
     pub fn verified(&self) -> Verified<'_> {
+        let verified = self.refusals.is_empty();
         Verified {
-            verified: self.refusals.is_empty(),
-            verdict: self.envelope.receipt.verdict,
+            verified,
+            verdict: match verified {
+                true => Holds::Verdict(self.envelope.receipt.verdict),
+                false => Holds::Refused(Refused::Refused),
+            },
             signer: self.signer.as_deref().unwrap_or("unsigned"),
             refusals: &self.refusals,
         }

@@ -43,7 +43,7 @@ flot gate --base origin/main --policy /etc/gate/policy.toml --out /var/gate/run-
 
 ```text
 $ flot gate
-FAIL  3 mutants, 2 caught, 1 missed  (HEAD 1259f2e9f1b2 since main at 47736559fd1f)
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD 1259f2e9f1b2 since it left main at 47736559fd1f)
   - 1 of 3 mutants no test catches
 
 src/lib.rs:7: replace is_adult -> bool with true
@@ -55,8 +55,9 @@ src/lib.rs:7: replace is_adult -> bool with true
 退出码为 1。智能体补上检查 17 和 18 的测试并提交后，门禁通过并写出收据：
 
 ```text
-PASS  3 mutants, 3 caught  (HEAD 975a152660c2 since main at 47736559fd1f)
+PASS  3 mutants, 3 caught  (HEAD 975a152660c2 since it left main at 47736559fd1f)
 
+output  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297770302
 receipt  /home/tobilife/.local/state/flot/gate/15f5ad4fa8ff/975a152660c2-1796297770302/receipt.json  (unsigned)
 ```
 

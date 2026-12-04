@@ -151,8 +151,8 @@ from the shell.
 | `flot_read_object` | one stored object by digest, with `max_bytes` |
 | `flot_runs` | recorded runs with verdicts and roots, and any that cannot be read |
 | `flot_search` | text in recorded runs' output, proofs, claims and limitations, newest first (`query`, `runs`, `limit`) |
-| `flot_gate` | [`flot gate --json`](gate.md) on HEAD's committed change (`base`, `policy`, `out`; never a key, so the receipt is unsigned), with `verdict`, `receipt_path` and `next`; needs no flow |
-| `flot_gate_verify` | `flot gate verify --json` on a receipt (`receipt`, `policy`, `trust`); `isError` when it does not hold |
+| `flot_gate` | [`flot gate --json`](gate.md) on HEAD's committed change (`base`, `policy`, `out`; never a key, so the receipt is unsigned): `verdict`, `out`, `receipt_path` and the receipt, with `next`; needs no flow |
+| `flot_gate_verify` | `flot gate verify --json` on a receipt (`receipt`, `policy`, `trust`); `verdict` `REFUSED` and `isError` when it does not hold |
 
 ## Replies and errors
 
@@ -169,9 +169,9 @@ the flow changed since the run (`stale` lists each step with why; `flot_show`
 carries both too) and `broken` when the evidence does not authenticate. `broken` is also `isError`, as `flot verify` exits 1
 for it; the reply's `verdict` is then only what the altered record says.
 
-`flot_gate` replies with the receipt as `flot gate --json` prints it, and
-adds `verdict`, `receipt_path` and `next`, what the agent does on that
-verdict: on `FAIL`, write a test that fails on each mutant under
+`flot_gate` replies as `flot gate --json` prints it, with `verdict`, `out`,
+the directory written to, `receipt_path` and the receipt, and adds `next`,
+what the agent does on that verdict: on `FAIL`, write a test that fails on each mutant under
 `receipt.mutants` with a `diff`, commit it and call the gate again, and
 never change the policy, exclude code or add `#[mutants::skip]`; on
 `UNPROVEN`, report `receipt.reasons` as they are. `PASS`, `FAIL` and

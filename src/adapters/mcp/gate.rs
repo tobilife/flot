@@ -78,6 +78,7 @@ impl Server {
         let verdict = gated.envelope.receipt.verdict;
         let mut value = serde_json::to_value(&gated.envelope)?;
         value["verdict"] = serde_json::to_value(verdict)?;
+        value["out"] = json!(gated.path.parent());
         value["receipt_path"] = json!(gated.path);
         value["next"] = json!(next(verdict));
         Ok(value)

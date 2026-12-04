@@ -1,4 +1,5 @@
-//! A receipt as a pull request comment and as workflow commands.
+//! A receipt as a pull request comment and as workflow commands, and a
+//! policy's allow entry.
 
 use std::process::ExitCode;
 
@@ -6,14 +7,15 @@ use crate::core::gate::{Envelope, Language, Mutant, Unproven, Verdict};
 use crate::core::mutants::Tested;
 
 use super::super::super::args::GateAction;
+use super::super::allow;
 use super::super::main;
-use super::super::report::{allow, annotations, markdown};
+use super::super::report::{annotations, markdown};
 use super::{gate_args, repository};
 
 /// A receipt the gate wrote, then given a missed mutant, one that timed
 /// out, one caught, one the policy allows and a file unproven, with names
 /// that need escaping.
-fn receipt() -> (Envelope, tempfile::TempDir, tempfile::TempDir) {
+pub(super) fn receipt() -> (Envelope, tempfile::TempDir, tempfile::TempDir) {
     let (repo, outside, policy) = repository();
     let out = outside.path().join("out");
     let gated = main(&gate_args(&policy, &out, None), false, repo.path());
@@ -73,7 +75,7 @@ fn a_comment_leads_with_its_marker_and_verdict_and_shows_each_mutant_no_test_cau
         "<!-- flot-gate -->
 ### flot gate: **FAIL** · 4 mutants, 1 caught, 1 missed, 1 timed out, 1 allowed
 
-HEAD `{head}` since `main` at `{head}`
+HEAD `{head}` since it left `main` at `{head}` · unsigned: whoever can write the receipt could have written it
 
 - 1 of 3 mutants no test catches
 
@@ -148,33 +150,76 @@ fn a_report_is_of_a_receipt_read_and_an_unreadable_one_is_an_error() {
 }
 
 #[test]
+fn a_comment_names_the_key_that_signed_its_receipt() {
+    let (envelope, _repo, _outside) = receipt();
+    let signed = envelope.receipt.clone().sign(&[7; 32]);
+    let crate::core::gate::Signature::Signed(signature) = &signed.signature else {
+        panic!("signed");
+    };
+    let key = crate::core::attest::fingerprint(&signature.key);
+    let said = markdown(&signed);
+    let line = said.lines().nth(3).unwrap();
+    assert!(line.ends_with(&format!(" · signed by `{key}`")), "{said}");
+    assert!(!said.contains("unsigned"), "{said}");
+}
+
+#[test]
 fn an_allow_entry_names_a_mutant_no_test_caught_and_reads_back_as_a_policy() {
     let (envelope, _repo, _outside) = receipt();
-    let entry = allow(
-        &envelope,
-        "src/lib.rs:7: `a` += 1 as *=",
-        "it only loops longer",
-    )
-    .unwrap();
+    let named = "src/lib.rs:7: `a` += 1 as *=";
+    let entry = allow::entry(&envelope, named, "it only loops longer").unwrap();
+    let text = allow::toml(&entry).unwrap();
     assert_eq!(
-        entry,
+        text,
         "[[allow]]\nfile = \"src/lib.rs\"\nmutation = \"`a` += 1 as *=\"\ncode = \"sha256:code\"\nreason = \"it only loops longer\"\n"
     );
-    let policy = crate::core::gate::parse_policy(&entry).unwrap();
+    let policy = crate::core::gate::parse_policy(&text).unwrap();
     assert_eq!(
         policy.allowed("src/lib.rs", "`a` += 1 as *=", "sha256:code"),
         Some("it only loops longer")
     );
-    for (named, reason, said) in [
-        (
-            "src/lib.rs:8: `a` += 1 as *=",
-            "r",
-            "the receipt has no mutant",
-        ),
-        ("src/lib.rs:7: replace a with b", "r", "nothing to allow"),
-        ("src/lib.rs:7: `a` += 1 as *=", " ", "gives no reason"),
-    ] {
-        let error = format!("{:#}", allow(&envelope, named, reason).unwrap_err());
-        assert!(error.contains(said), "{named}: {error}");
+    let refused = |named: &str, reason: &str| {
+        format!("{:#}", allow::entry(&envelope, named, reason).unwrap_err())
+    };
+    assert_eq!(
+        refused("src/lib.rs:7: replace a with b", "r"),
+        "a test caught `src/lib.rs:7: replace a with b`, or it did not build: there is nothing to allow"
+    );
+    // An empty reason is the flag's, not an allow list's.
+    for reason in ["", " "] {
+        assert_eq!(
+            refused(named, reason),
+            format!("--reason is empty; say why no test can tell `{named}` apart from the code")
+        );
     }
+}
+
+#[test]
+fn a_mutant_the_receipt_does_not_have_is_answered_with_the_nearest_it_has() {
+    let (mut envelope, _repo, _outside) = receipt();
+    let refused = |envelope: &Envelope, named: &str| {
+        format!("{:#}", allow::entry(envelope, named, "r").unwrap_err())
+    };
+    // One line off, then one letter short: the nearest of the three no
+    // test caught, all of them named.
+    let standing = "the mutants of it no test caught are `src/a,b:c%.rs:7: replace `x` -> u8 with 0\n::stop-commands::`, `src/lib.rs:7: `a` += 1 as *=`, `src/lib.rs:7: replace > with >= in larger`";
+    assert_eq!(
+        refused(&envelope, "src/lib.rs:8: `a` += 1 as *="),
+        format!("the receipt has no mutant `src/lib.rs:8: `a` += 1 as *=`; did you mean `src/lib.rs:7: `a` += 1 as *=`? {standing}")
+    );
+    assert_eq!(
+        refused(&envelope, "src/lib.rs:7: replace > with >= in large"),
+        format!("the receipt has no mutant `src/lib.rs:7: replace > with >= in large`; did you mean `src/lib.rs:7: replace > with >= in larger`? {standing}")
+    );
+    // The one there is; then none.
+    envelope.receipt.mutants.drain(1..3);
+    assert_eq!(
+        refused(&envelope, "x"),
+        "the receipt has no mutant `x`; did you mean `src/lib.rs:7: replace > with >= in larger`, the one mutant of it no test caught?"
+    );
+    envelope.receipt.mutants.truncate(1);
+    assert_eq!(
+        refused(&envelope, "x"),
+        "the receipt has no mutant `x`, nor any other that no test caught: there is nothing to allow"
+    );
 }

@@ -37,7 +37,7 @@ branch off `main` (here with `XDG_STATE_HOME=/tmp/gatestate`):
 
 ```text
 $ flot gate
-FAIL  3 mutants, 2 caught, 1 missed  (HEAD 1259f2e9f1b2 since main at 47736559fd1f)
+FAIL  3 mutants, 2 caught, 1 missed  (HEAD 1259f2e9f1b2 since it left main at 47736559fd1f)
   - 1 of 3 mutants no test catches
 
 src/lib.rs:7: replace is_adult -> bool with true
@@ -45,15 +45,25 @@ src/lib.rs:7: replace is_adult -> bool with true
     +    true /* ~ changed by cargo-mutants ~ */
   no test catches this mutation
 
+output  /tmp/gatestate/flot/gate/15f5ad4fa8ff/1259f2e9f1b2-1796297699739
 receipt  /tmp/gatestate/flot/gate/15f5ad4fa8ff/1259f2e9f1b2-1796297699739/receipt.json  (unsigned)
+next  write or tighten a test that fails on each mutation above and passes on the code as committed, and commit it
+      a mutant no test can tell apart from the code is a person's to allow: flot gate allow /tmp/gatestate/flot/gate/15f5ad4fa8ff/1259f2e9f1b2-1796297699739/receipt.json 'src/lib.rs:7: replace is_adult -> bool with true' --reason '…'
 ```
 
-It exits 1. With the test checking 17 and 18 as well, committed:
+It exits 1. The header names where HEAD left the base (`git merge-base`),
+which is where the base still is unless it moved on since. Below the
+mutants, each changed file the gate did not judge is listed by what it is
+(see [What it judges](#what-it-judges)): `unproven`, `deleted`, `left out`,
+`excluded` and `other`. `output` is the directory the gate wrote to,
+with cargo-mutants' log in it. With the test checking 17 and 18 as well,
+committed:
 
 ```text
 $ flot gate
-PASS  3 mutants, 3 caught  (HEAD 975a152660c2 since main at 47736559fd1f)
+PASS  3 mutants, 3 caught  (HEAD 975a152660c2 since it left main at 47736559fd1f)
 
+output  /tmp/gatestate/flot/gate/15f5ad4fa8ff/975a152660c2-1796297706915
 receipt  /tmp/gatestate/flot/gate/15f5ad4fa8ff/975a152660c2-1796297706915/receipt.json  (unsigned)
 
 $ flot gate verify /tmp/gatestate/flot/gate/15f5ad4fa8ff/975a152660c2-1796297706915/receipt.json
@@ -90,12 +100,18 @@ cargo-mutants  3 mutants, the tests unmutated first
 cargo-mutants  3/3
 ```
 
-`--json` prints the receipt itself (or `{"verdict": "ERROR", "error": …}`).
+`--json` prints the receipt led by `verdict`, `out`, the directory written
+to, and `receipt_path`, where the receipt is, as
+[`flot_gate`](#for-agents) replies; when the gate could not judge,
+`{"verdict": "ERROR", "error": …}`. So `verdict` is in the same place on
+all four.
 `flot gate report RECEIPT --markdown` prints it as a pull request comment,
 led by `<!-- flot-gate -->` so a later run can find and update it, and
-`--annotations` as GitHub workflow commands: `::error` on the line of each
+saying who signed the receipt, or that it is unsigned; `--annotations`
+prints it as GitHub workflow commands: `::error` on the line of each
 mutant no test caught, `::warning` on each file unproven, with `%`, CR, LF,
-and in a property `:` and `,`, escaped as actions/toolkit escapes them. It
+and in a property `:` and `,`, escaped as actions/toolkit escapes them.
+Either is its own format, so `report` refuses `--json`. It
 does not check the receipt against the repository, `flot gate verify` does,
 but refuses one that changed since it was written.
 
@@ -220,9 +236,12 @@ reason = "a == b returns the same value either way"
 mutant holds it; the line is not asked, so the entry holds as other code
 moves it, and stops holding when that code changes. `flot gate allow
 RECEIPT "src/lib.rs:7: replace > with >= in larger" --reason "…"` prints
-the entry for a mutant of a receipt; it does not write the policy. An entry
-with no reason is refused, and one no mutant of the change matches is
-fine: another change may need it.
+the entry for a mutant of a receipt (with `--json`, as `{"allow": [...]}`);
+it does not write the policy. An empty `--reason` is refused, and so is a
+mutant the receipt does not have, naming the mutants of it no test caught
+and the one nearest the name given. In the policy, an entry with no reason
+is refused, and one no mutant of the change matches is fine: another
+change may need it.
 
 A mutant the policy allows, missed, timed out or out of memory, does not
 fail the gate and is not counted as caught: a change whose only mutants
@@ -284,7 +303,8 @@ to run again. `diff_digest` is of
 `git diff --raw` from the merge base to HEAD, the same whatever git is
 configured to show.
 
-`--key PATH` signs it with an Ed25519 key, `flot gate key PATH` makes one;
+`--key PATH` signs it with an Ed25519 key, `flot gate key PATH` makes one
+and prints its public key (with `--json`, `{"path": …, "public_key": …}`);
 keep it where the agent cannot read it. Without a key, `signature` is
 `"unsigned"`: the digest still shows an edit that did not write it anew, but
 anyone who can write the file could have written it.
@@ -301,6 +321,9 @@ holds what HEAD does not. Committing what it holds would make another HEAD,
 so the refusal says to stash it (`git stash --include-untracked`) or remove
 it, or to verify in a clean checkout of the receipt's HEAD. A receipt that
 holds exits as its verdict.
+With `--json` it prints `verified`, `verdict`, `signer` and `refusals`,
+`verdict` being the receipt's when it holds and `REFUSED` when it does
+not, whatever the receipt says.
 
 ## Running it outside the agent
 

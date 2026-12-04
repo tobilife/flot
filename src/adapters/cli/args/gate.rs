@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use clap::{Args, Subcommand};
+use clap::{ArgGroup, Args, Subcommand};
 
 #[derive(Args, Debug)]
 #[command(args_conflicts_with_subcommands = true)]
@@ -53,14 +53,11 @@ pub(in super::super) enum GateAction {
     /// repository but refused if it changed since it was written: a comment
     /// in Markdown, or GitHub workflow commands marking each line no test
     /// caught a mutant of.
+    #[command(group(ArgGroup::new("format").required(true).args(["markdown", "annotations"])))]
     Report {
         receipt: PathBuf,
         /// A pull request comment, led by `<!-- flot-gate -->`.
-        #[arg(
-            long,
-            conflicts_with = "annotations",
-            required_unless_present = "annotations"
-        )]
+        #[arg(long)]
         markdown: bool,
         /// `::error` on each mutant's line, `::notice` where the policy
         /// allows it, `::warning` on each file unproven.

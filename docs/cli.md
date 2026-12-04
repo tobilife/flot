@@ -4,7 +4,7 @@
 |---|---|
 | `flot init` | write a starter `flot.toml` in the current directory; in a clone whose `origin` names a default branch it sets `proofs_from` to it |
 | `flot plan [--only STEP] [--force] [--proofs-from REV]` | predicted execution, reuse and evidence gaps; runs nothing; reuse that rests on an [`always`](flows.md#steps-that-always-run) step coming out as last time is marked `?` |
-| `flot run [--only STEP] [--force] [--jobs N] [--max-cost USD] [--sign] [--proofs-from REV] [--progress WHEN]` | execute and record receipts; `--only` runs a step and what it needs, a [partial](flows.md#verdict) run; `--sign` then signs the run; `--proofs-from` holds each proof to a git revision ([proofs from a revision](flows.md#proofs-from-a-revision)); `--progress` (`auto`, `live`, `plain`, `off`) chooses how the steps are shown on stderr as they run ([progress](#progress)) |
+| `flot run [--only STEP] [--force] [--jobs N] [--max-cost USD] [--sign] [--proofs-from REV] [--progress WHEN]` | execute and record receipts; `--only` runs a step and what it needs, a [partial](flows.md#verdict) run (a step the flow does not have is refused with the steps it has); `--sign` then signs the run; `--proofs-from` holds each proof to a git revision ([proofs from a revision](flows.md#proofs-from-a-revision)); `--progress` (`auto`, `live`, `plain`, `off`) chooses how the steps are shown on stderr as they run ([progress](#progress)) |
 | `flot sign [RUN]` | sign a run executed here with the host key |
 | `flot show [RUN]` | steps, claims and limitations of a run |
 | `flot explain [STEP] [RUN]` | why a run did not pass: what keeps the run from passing (evidence that does not authenticate, only some steps run, only the proofs differ) and, for each step that did not hold, each cause (failed, timed out, not run, a sandbox this host cannot enforce, a proof changed since `proofs_from`, no proof, refuted, `held`, `fails_before`, surviving mutants) with the command to read next; with `STEP`, only that step. As with `flot log`, the step comes first; a lone argument that names no step of the latest run is read as a run, so `flot explain RUN` explains that whole run. Exits as `flot verify` would |
@@ -27,7 +27,7 @@
 | `flot key rotate [-o FILE]` | replace the host key, keep the old secret beside it, write a handover both keys sign |
 | `flot trust add NAME KEY` / `remove` / `list` | decide which signers this host believes for this store |
 | `flot trust rotate HANDOVER [--revoke]` | follow a trusted signer to the key their handover names |
-| `flot gate [--base REV] [--policy PATH] [--out DIR] [--key PATH] [--json]` | judge HEAD's change since `REV` by whether its tests catch the mutants cargo-mutants makes of it, by a policy outside the work tree, writing a receipt to `DIR`, outside it too; without them, the first of `origin/HEAD`'s branch, `origin/main`, `origin/master`, `main`, `master` that is not HEAD's commit, the default policy, and a new directory under `$XDG_STATE_HOME/flot/gate` (`~/.local/state`; `%LOCALAPPDATA%` on Windows); needs no `flot.toml`; tells each step on stderr as it runs; exits `0` PASS, `1` FAIL, `2` UNPROVEN, `3` ERROR ([gate](gate.md)) |
+| `flot gate [--base REV] [--policy PATH] [--out DIR] [--key PATH] [--json]` | judge HEAD's change since `REV` by whether its tests catch the mutants cargo-mutants makes of it, by a policy outside the work tree, writing a receipt to `DIR`, outside it too; without them, the first of `origin/HEAD`'s branch, `origin/main`, `origin/master`, `main`, `master` that is not HEAD's commit, the default policy, and a new directory under `$XDG_STATE_HOME/flot/gate` (`~/.local/state`; `%LOCALAPPDATA%` on Windows); a `REV` that names no commit is an `ERROR` that names the branches here; needs no `flot.toml`; tells each step on stderr as it runs; exits `0` PASS, `1` FAIL, `2` UNPROVEN, `3` ERROR ([gate](gate.md)) |
 | `flot gate verify RECEIPT [--policy PATH] [--trust KEY] [--json]` | check a gate receipt against HEAD here and the policy, the default one without `--policy`: exits as its verdict when it holds, `4` when it does not, which `--json` gives as the `verdict` `REFUSED` |
 | `flot gate key PATH [--json]` | make a key to sign gate receipts with, and print its public key |
 | `flot gate report RECEIPT (--markdown \| --annotations)` | print a gate receipt, not checked against the repository but refused if it changed since it was written, as a pull request comment led by `<!-- flot-gate -->` that says who signed the receipt or that it is unsigned, or as GitHub workflow commands: `::error` on the line of each mutant no test caught, `::notice` where the policy allows it, `::warning` on each file unproven; refuses `--json` |
@@ -53,15 +53,22 @@ and move nothing.
 
 `flot run` prints one line per step. A step that executed also shows the first
 and last lines of its output (the middle is marked as omitted when it exceeds
-`max_inline_bytes`) and, when something was left out, the `flot log` command
-that prints all of it. A reused step prints only its line; its output is still
-one `flot log` away. A step reused from an imported signed run ends its line
+`max_inline_bytes`) and, when something was left out, the `flot log` commands
+that print all of it: `complete output: flot log STEP RUN` for its stdout and
+`complete stderr: flot log STEP --stderr RUN` for its stderr, each when the
+step printed there. A reused step prints only its line; its output is still
+one `flot log` away. After the steps come what the run spent, its limitations
+and what the guard refused, then the signature `--sign` made, for a run that
+did not pass the command that says why (`why: flot explain RUN`), and last
+the verdict (`PASSED`, `FAILED`, `PARTIAL` or `UNVERIFIED`, the run id, its
+root and its time), so the last line of a CI log is the verdict. A step reused from an imported signed run ends its line
 with `vouched for by NAME`: the name this store trusts the signer under, when
 the store holds a run that signer signed that kept the same receipt for the
 step. Otherwise the signer's key is followed by `(not trusted here)`, once
 the trust list no longer holds it, or `(not confirmed here)`, when no such
 run is here. `flot show` and `flot verify` name signers the same way.
-`flot show` points each failed step at its `flot log`. A step whose claim was
+`flot show` points each failed step at its `flot log`, and at
+`flot log STEP --stderr` too when the step wrote to stderr. A step whose claim was
 refuted is pointed, by `flot run` and `flot show`, at what its proof printed
 (`proof output: flot log STEP --proof RUN`); the step's own output is not
 why the claim failed.
@@ -183,7 +190,10 @@ right 1795738950533-a7b9115bcf58  passed
 The flow is the nearest `flot.toml` in the current directory or above it, or
 exactly the file `-f` names (relative to the current directory). Paths in the
 flow and the `.flot` store are relative to the flow file's directory, so one
-flow always has one store, however it is named.
+flow always has one store, however it is named. Where there is neither, a
+command that needs a flow says so (`no flot.toml in DIR or any directory
+above it`) and exits 3; `flot init` writes one. `flot gate` reads no flow, so
+it refuses `-f`, and its help does not show it.
 
 ## Machine-readable output
 

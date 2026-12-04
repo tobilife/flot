@@ -1,13 +1,13 @@
 //! A flow's plan, and a run as it ends: each step, what the run spent, its
-//! limitations, and what the guard refused.
+//! limitations, what the guard refused, and last its verdict.
 
 use crate::core::digest;
 use crate::core::receipt::{RunManifest, StepStatus};
 use crate::service::audit::Outcome;
-use crate::service::{Plan, RunReport};
+use crate::service::{Plan, RunReport, SignReport};
 
 use super::super::terminal_safe;
-use super::audit::{vouched_of, vouched_suffix};
+use super::audit::{render_signed, vouched_of, vouched_suffix};
 
 pub(in super::super) fn render_plan(plan: &Plan) {
     say!("flow {} ({})", plan.flow, digest::short(&plan.flow_digest));
@@ -40,7 +40,9 @@ pub(in super::super) fn render_plan(plan: &Plan) {
     }
 }
 
-pub(in super::super) fn render_run(report: &RunReport) {
+/// A run as it ended, and the signature `signed` gave it. The verdict comes
+/// last, where the tail of a CI log shows it.
+pub(in super::super) fn render_run(report: &RunReport, signed: Option<&SignReport>) {
     for step in &report.steps {
         let mode = if step.cached {
             "cached"
@@ -97,41 +99,58 @@ pub(in super::super) fn render_run(report: &RunReport) {
                 report.manifest.run_id
             );
         }
+        // Where the inline view left something out, every stream it showed
+        // is one command away.
         if step.stdout_truncated || step.stderr_truncated {
-            say!(
-                "    complete output: flot log {}{} {}",
-                step.step_id,
-                if step.stdout_truncated {
-                    ""
-                } else {
-                    " --stderr"
-                },
-                report.manifest.run_id
-            );
+            let run = &report.manifest.run_id;
+            if !step.stdout_inline.is_empty() {
+                say!("    complete output: flot log {} {run}", step.step_id);
+            }
+            if !step.stderr_inline.is_empty() {
+                say!(
+                    "    complete stderr: flot log {} --stderr {run}",
+                    step.step_id
+                );
+            }
         }
     }
     let manifest = &report.manifest;
     say!();
+    if spends(manifest) || !manifest.limitations.is_empty() || !manifest.refusals.is_empty() {
+        render_spend(manifest);
+        render_limitations(manifest);
+        render_refusals(manifest);
+        say!();
+    }
+    if let Some(signed) = signed {
+        render_signed(signed);
+    }
+    let outcome = Outcome::of_run(manifest);
+    if outcome != Outcome::Passed {
+        say!("why: flot explain {}", manifest.run_id);
+    }
     say!(
         "{} {}  root {}  {}ms",
-        Outcome::of_run(manifest).label().to_uppercase(),
+        outcome.label().to_uppercase(),
         manifest.run_id,
         digest::short(&manifest.root_digest),
         manifest.duration_ms
     );
-    render_spend(manifest);
-    render_limitations(manifest);
-    render_refusals(manifest);
+}
+
+/// Whether [`render_spend`] has anything to say of `manifest`.
+fn spends(manifest: &RunManifest) -> bool {
+    let spend = &manifest.spend;
+    spend.reporting_steps > 0
+        || spend.reused_cost_micro_usd > 0
+        || manifest.max_cost_micro_usd.is_some()
 }
 
 pub(super) fn render_spend(manifest: &RunManifest) {
-    let spend = &manifest.spend;
-    if spend.reporting_steps == 0
-        && spend.reused_cost_micro_usd == 0
-        && manifest.max_cost_micro_usd.is_none()
-    {
+    if !spends(manifest) {
         return;
     }
+    let spend = &manifest.spend;
     let mut line = format!(
         "spent {} (in {} / out {} tokens, {} reporting step(s)",
         crate::core::metrics::format_usd(spend.cost_micro_usd),

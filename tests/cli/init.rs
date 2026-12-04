@@ -68,3 +68,37 @@ fn init_in_a_subdirectory_leaves_the_parent_project_alone() {
     assert_eq!(read(&project, "flot.toml"), TWO_STEPS);
     assert!(project.path().join("sub/flot.toml").exists());
 }
+
+#[test]
+fn where_there_is_no_flow_each_command_says_to_write_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project { dir };
+    let missing = "no flot.toml in ";
+    let above = " or any directory above it";
+    let hint = "; write one with `flot init`, or name one with -f";
+    for command in ["run", "plan"] {
+        let output = project.flot(&[command]);
+        assert_eq!(output.code, 3, "{command}: {}", output.stderr);
+        output
+            .has(missing)
+            .has(&format!("{above}{hint}"))
+            .lacks("os error");
+    }
+    let doctor = project.flot(&["doctor"]);
+    assert_eq!(doctor.code, 1, "{}", doctor.stdout);
+    doctor.has(missing).lacks("os error");
+    // Nothing to read, and `flot run` could not record anything yet.
+    for command in ["verify", "show", "log"] {
+        let output = project.flot(&[command]);
+        assert_eq!(output.code, 3, "{command}: {}", output.stderr);
+        output
+            .has(&format!("no runs recorded yet, and {missing}"))
+            .has(&format!("{above} to run{hint}"))
+            .lacks("run `flot run` first");
+    }
+    // With a flow, running it is what records a run.
+    project.write("flot.toml", TWO_STEPS);
+    let verify = project.flot(&["verify"]);
+    assert_eq!(verify.code, 3, "{}", verify.stderr);
+    verify.has("run `flot run` first").lacks(missing);
+}

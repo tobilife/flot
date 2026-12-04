@@ -66,10 +66,7 @@ pub(super) fn dispatch(cli: &Cli, workspace: &Workspace) -> Result<ExitCode> {
                 }
                 print_json(&value)?;
             } else {
-                render_run(&report);
-                if let Some(signed) = &signed {
-                    render_signed(signed);
-                }
+                render_run(&report, signed.as_ref());
             }
             Ok(exit_for(Outcome::of_run(&report.manifest)))
         }

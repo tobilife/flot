@@ -1,10 +1,14 @@
 //! What one step of a run printed, by candidate, attempt and stream, and the
 //! stored objects that hold it.
 
+use std::collections::BTreeSet;
+
 use anyhow::{bail, Result};
 use serde::Serialize;
 
+use crate::core::digest;
 use crate::core::preview::inline_preview;
+use crate::core::receipt::Receipt;
 use crate::service::Workspace;
 
 /// Which execution of a step [`Workspace::step_output`] reads.
@@ -41,6 +45,16 @@ pub struct ObjectView {
     pub recovery: Option<String>,
 }
 
+/// The steps of `receipts` whose command wrote anything to stderr.
+pub(super) fn wrote_stderr(receipts: &[Receipt]) -> BTreeSet<String> {
+    let empty = digest::bytes(b"");
+    receipts
+        .iter()
+        .filter(|receipt| receipt.identity.stderr_digest != empty)
+        .map(|receipt| receipt.identity.step_id.clone())
+        .collect()
+}
+
 impl Workspace {
     /// The digest of the complete output one step of a run printed, or its
     /// proof printed, as `stream` says. Read it with [`Workspace::object`] or
@@ -54,7 +68,8 @@ impl Workspace {
         which: &OutputOf,
         stream: Stream,
     ) -> Result<String> {
-        let manifest = self.store()?.resolve_run(run)?;
+        let store = self.store()?;
+        let manifest = self.recorded(&store, run)?;
         let steps = || {
             manifest
                 .steps

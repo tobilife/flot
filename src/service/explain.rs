@@ -99,7 +99,7 @@ impl Workspace {
     pub fn explain(&self, run: &str, step: Option<&str>) -> Result<Explanation> {
         let audit = self.verify(run, None)?;
         let store = self.store()?;
-        let manifest = store.resolve_run(run)?;
+        let manifest = self.recorded(&store, run)?;
         if let Some(step) = step {
             if !manifest.steps.iter().any(|entry| entry.step_id == step) {
                 let known: Vec<&str> = manifest.steps.iter().map(|s| s.step_id.as_str()).collect();

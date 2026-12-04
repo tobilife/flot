@@ -2,7 +2,7 @@
 //! one run, its audit, a diff of two, a receipt, the list, a search and the
 //! flaky steps.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
 use serde::Serialize;
@@ -36,6 +36,9 @@ pub struct RunDetail {
     /// Claims by step id. A step whose receipt is unreadable or does not
     /// authenticate is absent here; `verify` reports why.
     pub step_claims: BTreeMap<String, Vec<ClaimRecord>>,
+    /// The steps whose command wrote to stderr, as their receipts say.
+    #[serde(skip)]
+    pub wrote_stderr: BTreeSet<String>,
     /// Steps the run reused from imported runs, with who vouched for each,
     /// as [`audit::vouched`] judges them now.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -133,7 +136,7 @@ impl Workspace {
     /// with the steps that no longer match the workspace.
     pub fn show(&self, run: &str) -> Result<RunDetail> {
         let store = self.store()?;
-        let manifest = store.resolve_run(run)?;
+        let manifest = self.recorded(&store, run)?;
         let receipts = authentic(&store, &manifest);
         let step_claims = receipts
             .iter()
@@ -162,6 +165,7 @@ impl Workspace {
             revision,
         )?;
         Ok(RunDetail {
+            wrote_stderr: super::output::wrote_stderr(&receipts),
             imported: store.is_imported(&manifest.run_id),
             result: Outcome::of_run_now(&manifest, &stale),
             manifest,
@@ -176,7 +180,7 @@ impl Workspace {
     /// to that revision.
     pub fn verify(&self, run: &str, proofs_from: Option<&str>) -> Result<Audit> {
         let store = self.store()?;
-        let manifest = store.resolve_run(run)?;
+        let manifest = self.recorded(&store, run)?;
         let mut audit = audit::audit(&store, &manifest)?;
         // The flow is optional here: a run can be verified without one.
         let flow = self.flow().ok();
@@ -218,7 +222,7 @@ impl Workspace {
 
     pub fn diff(&self, left: &str, right: &str) -> Result<RunDiff> {
         let store = self.store()?;
-        let (left, right) = (store.resolve_run(left)?, store.resolve_run(right)?);
+        let (left, right) = (self.recorded(&store, left)?, self.recorded(&store, right)?);
         // Only a receipt whose body still hashes to its id can say why.
         let receipts = left
             .steps

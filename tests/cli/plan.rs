@@ -108,6 +108,16 @@ fn plan_only_plans_the_requested_step_and_its_dependencies() {
 }
 
 #[test]
+fn a_step_the_flow_does_not_have_is_refused_with_the_steps_it_has() {
+    let project = Project::new(TWO_STEPS);
+    for command in ["plan", "run"] {
+        let output = project.flot(&[command, "--only", "bb"]);
+        assert_eq!(output.code, 3, "{command}: {}", output.stderr);
+        output.has("unknown step `bb`; the flow's steps are a, b");
+    }
+}
+
+#[test]
 fn plan_sees_the_files_reuse_will_restore() {
     let project = Project::new(
         "[flow]\nname = \"p\"\n\n[[step]]\nid = \"gen\"\nrun = \"echo data > gen.txt\"\noutputs = [\"gen.txt\"]\n\n[[step]]\nid = \"use\"\nneeds = [\"gen\"]\nrun = \"cat gen.txt\"\ninputs = [\"gen.txt\"]\n",

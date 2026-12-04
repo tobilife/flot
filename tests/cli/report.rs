@@ -201,8 +201,9 @@ fn limitations_of_the_whole_run_that_end_alike_are_not_grouped_as_a_steps() {
     let project = Project::new(CLASHING);
     let run = project.flot(&["run"]);
     assert!(
-        run.ok().stdout.ends_with(
-            "\nlimitations:\n  - no step declares a claim; the run's success proves nothing\n  - steps a and b both produce x: out and neither needs the other; which content survives depends on scheduling\n  - steps a and b both produce y: out and neither needs the other; which content survives depends on scheduling\n"
+        // The verdict follows, after a blank line.
+        run.ok().stdout.contains(
+            "\nlimitations:\n  - no step declares a claim; the run's success proves nothing\n  - steps a and b both produce x: out and neither needs the other; which content survives depends on scheduling\n  - steps a and b both produce y: out and neither needs the other; which content survives depends on scheduling\n\n"
         ),
         "{}",
         run.stdout
@@ -229,8 +230,8 @@ fn a_run_lists_twenty_refusals_one_by_one_and_counts_the_rest() {
     note_refusals(&project, 20);
     let twenty = project.flot(&["run"]);
     assert!(
-        twenty.ok().stdout.ends_with(&format!(
-            "\nrefused by the guard since the previous run:\n{listed}"
+        twenty.ok().stdout.contains(&format!(
+            "\nrefused by the guard since the previous run:\n{listed}\n"
         )),
         "{}",
         twenty.stdout
@@ -238,8 +239,8 @@ fn a_run_lists_twenty_refusals_one_by_one_and_counts_the_rest() {
     note_refusals(&project, 21);
     let more = project.flot(&["run"]);
     assert!(
-        more.ok().stdout.ends_with(&format!(
-            "\nrefused by the guard since the previous run:\n{listed}  - and 1 more\n"
+        more.ok().stdout.contains(&format!(
+            "\nrefused by the guard since the previous run:\n{listed}  - and 1 more\n\n"
         )),
         "{}",
         more.stdout

@@ -46,7 +46,7 @@ pub fn change(root: &Path, base: Option<&str>) -> Result<Change> {
         Some(base) => base.to_string(),
         None => git.default_base()?,
     };
-    let base_commit = git.commit_of(&rev)?;
+    let base_commit = base::commit(&git, &rev)?;
     let merge_base = git.merge_base(&base_commit, &head)?;
     Ok(Change {
         tree: git.tree_of(&head)?,
@@ -216,6 +216,7 @@ fn past_budget(policy: &Policy, while_: &str) -> OutOfTime {
     ))
 }
 
+mod base;
 mod named;
 mod schemata;
 mod step;

@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, Context, Result};
 
 use crate::core::flow::Flow;
-use crate::core::receipt::Refusal;
+use crate::core::receipt::{Refusal, RunManifest};
 // The request and report types are part of this contract; adapters take them
 // from here and never reach into the engine.
 pub use crate::core::fault::FaultKind;
@@ -122,13 +122,41 @@ impl Workspace {
     }
 
     pub fn flow(&self) -> Result<Flow> {
+        if let Some(missing) = self.missing_flow() {
+            bail!("{missing}; write one with `flot init`, or name one with -f");
+        }
         let text = std::fs::read_to_string(&self.flow_path)
             .with_context(|| format!("cannot read flow file {}", self.flow_path.display()))?;
         Flow::parse(&text)
     }
 
+    /// What is missing when no flow file was named and none was found: a
+    /// `flot.toml` here or in any directory above.
+    fn missing_flow(&self) -> Option<String> {
+        let searched = self.flow_path == self.root.join(DEFAULT_FLOW_FILE);
+        (searched && !self.flow_path.exists()).then(|| {
+            format!(
+                "no {DEFAULT_FLOW_FILE} in {} or any directory above it",
+                self.root.display()
+            )
+        })
+    }
+
     fn store(&self) -> Result<Store> {
         Store::open(&self.root, keys::host_secret()?)
+    }
+
+    /// The run `spec` names in `store`. With none recorded and no flow to
+    /// record one, the flow is what is missing first.
+    fn recorded(&self, store: &Store, spec: &str) -> Result<RunManifest> {
+        store.resolve_run(spec).map_err(|error| {
+            match self.missing_flow() {
+                Some(missing) if store.list_runs().is_ok_and(|runs| runs.is_empty()) => {
+                    anyhow::anyhow!("no runs recorded yet, and {missing} to run; write one with `flot init`, or name one with -f")
+                }
+                _ => error,
+            }
+        })
     }
 
     /// Note that the guard refused `tool` for `reasons`, for this flow's next

@@ -70,7 +70,7 @@ impl Workspace {
     /// bundle of the run carries it.
     pub fn sign(&self, run: &str) -> Result<SignReport> {
         let store = self.store()?;
-        let manifest = store.resolve_run(run)?;
+        let manifest = self.recorded(&store, run)?;
         sign_recorded(&store, &manifest, &keys::load(&keys::default_path()?)?)
     }
 
@@ -79,7 +79,7 @@ impl Workspace {
     /// `sign` does.
     pub fn bundle(&self, run: &str, out: Option<&Path>, share: Sharing) -> Result<ExportReport> {
         let store = self.store()?;
-        let manifest = store.resolve_run(run)?;
+        let manifest = self.recorded(&store, run)?;
         let path = out.map(Path::to_path_buf).unwrap_or_else(|| {
             self.root
                 .join(format!("{}.flotbundle.json", manifest.run_id))
@@ -91,7 +91,7 @@ impl Workspace {
     /// the run first, as `sign` does.
     pub fn push(&self, run: &str, remote: &str, share: Sharing) -> Result<share::PushReport> {
         let store = self.store()?;
-        let manifest = store.resolve_run(run)?;
+        let manifest = self.recorded(&store, run)?;
         let bundle = shareable(&store, &manifest, share)?;
         share::push(&self.root, remote, &manifest, &bundle)
     }

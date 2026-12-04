@@ -105,6 +105,58 @@ run = "for i in $(seq 1 3000); do echo line $i; done; echo oops >&2; exit 1"
 }
 
 #[test]
+fn a_step_that_wrote_to_stderr_is_pointed_at_it_too() {
+    let project = Project::new(
+        r#"
+[flow]
+name = "streams"
+
+[[step]]
+id = "breaks"
+run = "echo starting; echo 'assertion failed: left 3 right 4' >&2; exit 1"
+
+[[step]]
+id = "quiet"
+run = "echo only stdout; exit 1"
+
+[[step]]
+id = "noisy"
+run = "for i in $(seq 1 3000); do echo line $i; done; echo err-at-end >&2"
+"#,
+    );
+    let run = project.flot(&["run"]);
+    assert_eq!(run.code, 1, "stderr:\n{}", run.stderr);
+    let id = run_id(&project);
+    // Where the view was cut, each stream it showed is one command away.
+    let hinted = |label: &str| -> Vec<String> {
+        let hint = run
+            .stdout
+            .lines()
+            .find_map(|line| line.trim().strip_prefix(label))
+            .unwrap_or_else(|| panic!("no {label:?} in\n{}", run.stdout));
+        hint.split_whitespace().map(str::to_string).collect()
+    };
+    let stdout = hinted("complete output: flot ");
+    let stderr = hinted("complete stderr: flot ");
+    assert_eq!(stdout, ["log", "noisy", &id]);
+    assert_eq!(stderr, ["log", "noisy", "--stderr", &id]);
+    let args: Vec<&str> = stderr.iter().map(String::as_str).collect();
+    assert_eq!(project.flot(&args).ok().stdout, "err-at-end\n");
+    run.lacks("flot log breaks").lacks("flot log quiet");
+
+    let show = project.flot(&["show"]);
+    show.has(&format!(
+        "      output: flot log breaks {id}\n      stderr: flot log breaks --stderr {id}\n"
+    ))
+    .has(&format!("      output: flot log quiet {id}\n"))
+    .lacks("flot log quiet --stderr");
+    project
+        .flot(&["log", "breaks", "--stderr"])
+        .ok()
+        .has("assertion failed: left 3 right 4");
+}
+
+#[test]
 fn log_prints_what_a_refuted_proof_printed_and_the_run_points_at_it() {
     let project = Project::new(
         r#"

@@ -179,6 +179,10 @@ run = "echo side"
 "#;
     let flow = flow(text).unwrap();
     assert_eq!(flow.closure("b").unwrap(), vec!["a", "b"]);
+    assert_eq!(
+        flow.closure("bb").unwrap_err().to_string(),
+        "unknown step `bb`; the flow's steps are a, b, side"
+    );
 }
 
 #[test]

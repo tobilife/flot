@@ -107,6 +107,13 @@ pub(in super::super) fn render_detail(detail: &RunDetail) {
                 step.step_id,
                 manifest.run_id
             );
+            if detail.wrote_stderr.contains(&step.step_id) {
+                say!(
+                    "      stderr: flot log {} --stderr {}",
+                    step.step_id,
+                    manifest.run_id
+                );
+            }
         }
         if step.claims.refuted > 0 {
             say!(

@@ -44,7 +44,11 @@ impl Flow {
     /// Transitive dependency closure of a step, in dependency order.
     pub fn closure(&self, id: &str) -> Result<Vec<String>> {
         if self.step(id).is_none() {
-            bail!("unknown step `{}`", id);
+            let steps: Vec<&str> = self.steps.iter().map(|step| step.id.as_str()).collect();
+            bail!(
+                "unknown step `{id}`; the flow's steps are {}",
+                steps.join(", ")
+            );
         }
         let wanted: BTreeSet<String> = {
             let mut acc = BTreeSet::new();

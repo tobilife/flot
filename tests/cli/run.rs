@@ -1,6 +1,6 @@
 //! What a run concludes from its steps and their claims.
 
-use crate::support::{step_flow, Project, PROVEN};
+use crate::support::{run_id, step_flow, Project, PROVEN, TWO_STEPS};
 
 #[test]
 fn a_proven_claim_passes_with_exit_zero() {
@@ -210,4 +210,56 @@ fn allow_failure_keeps_the_run_going_but_proves_nothing() {
     output
         .has("exited 7 but the step is declared allow_failure")
         .has("claims 0v/1u/0r");
+}
+
+#[test]
+fn the_verdict_is_the_last_line_a_run_prints_and_one_that_did_not_pass_says_why() {
+    // The last two lines of what a run printed.
+    let tail = |stdout: &str| -> (String, String) {
+        let lines: Vec<&str> = stdout.lines().collect();
+        let line = |back: usize| {
+            lines
+                .len()
+                .checked_sub(back)
+                .map(|at| lines[at].to_string())
+        };
+        (line(2).unwrap_or_default(), line(1).unwrap_or_default())
+    };
+    let project = Project::new(TWO_STEPS);
+    let partial = project.flot(&["run", "--only", "a"]);
+    // Limitations come first, and the verdict after them.
+    partial.partial().has("limitations:");
+    let id = run_id(&project);
+    let (why, verdict) = tail(&partial.stdout);
+    assert_eq!(why, format!("why: flot explain {id}"), "{}", partial.stdout);
+    assert!(
+        verdict.starts_with(&format!("PARTIAL {id}")),
+        "{}",
+        partial.stdout
+    );
+
+    project.flot(&["key", "init"]).ok();
+    let signed = project.flot(&["run", "--sign"]);
+    signed
+        .ok()
+        .has("signed run ")
+        .has("limitations:")
+        .lacks("why: ");
+    assert!(
+        tail(&signed.stdout).1.starts_with("PASSED "),
+        "{}",
+        signed.stdout
+    );
+
+    let failed = Project::new(&step_flow("run = \"echo before; exit 1\""));
+    let output = failed.flot(&["run"]);
+    assert_eq!(output.code, 1, "{}", output.stdout);
+    let id = run_id(&failed);
+    let (why, verdict) = tail(&output.stdout);
+    assert_eq!(why, format!("why: flot explain {id}"), "{}", output.stdout);
+    assert!(
+        verdict.starts_with(&format!("FAILED {id}")),
+        "{}",
+        output.stdout
+    );
 }

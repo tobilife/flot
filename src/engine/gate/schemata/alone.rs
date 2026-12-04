@@ -63,10 +63,7 @@ pub(super) fn attribute(
         let tests: Vec<String> = reached.tests[at].iter().cloned().collect();
         let alone = run(fast, (at, &binaries[at]), reached, &tests)?;
         ran += alone.len();
-        if alone.len() < tests.len() {
-            continue;
-        }
-        name(&mut reached.by, at, &alone);
+        name(&mut reached.by, at, &alone, tests.len());
     }
     Ok(ran)
 }
@@ -128,8 +125,11 @@ fn run(
 
 /// Name to each function the `at`th binary had no tests named for the
 /// tests that reached it alone, unless one of them failed alone or none
-/// reached it.
-fn name(by: &mut BTreeMap<u32, BTreeMap<usize, Tests>>, at: usize, alone: &[Alone]) {
+/// reached it, once all `tests` of the binary have run alone.
+fn name(by: &mut BTreeMap<u32, BTreeMap<usize, Tests>>, at: usize, alone: &[Alone], tests: usize) {
+    if alone.len() < tests {
+        return;
+    }
     for (function, binaries) in by.iter_mut() {
         let Some(tests @ None) = binaries.get_mut(&at) else {
             continue;
@@ -152,43 +152,4 @@ fn name(by: &mut BTreeMap<u32, BTreeMap<usize, Tests>>, at: usize, alone: &[Alon
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::{BTreeMap, BTreeSet};
-
-    use super::name;
-
-    fn set(names: &[&str]) -> Option<BTreeSet<String>> {
-        Some(names.iter().map(|name| name.to_string()).collect())
-    }
-
-    #[test]
-    fn a_function_no_named_test_reached_is_named_to_the_tests_that_reached_it_alone() {
-        let mut by = BTreeMap::from([
-            (1, BTreeMap::from([(0, None), (1, None)])),
-            (2, BTreeMap::from([(0, set(&["t::a"]))])),
-            (3, BTreeMap::from([(0, None)])),
-        ]);
-        let alone = [
-            ("t::a".to_string(), Some(BTreeSet::from([1, 2]))),
-            ("t::b".to_string(), Some(BTreeSet::from([1]))),
-        ];
-        name(&mut by, 0, &alone);
-        assert_eq!(by[&1][&0], set(&["t::a", "t::b"]));
-        // Another binary's is left as it was.
-        assert_eq!(by[&1][&1], None);
-        assert_eq!(by[&2][&0], set(&["t::a"]));
-        // None reached it alone: the whole binary still runs.
-        assert_eq!(by[&3][&0], None);
-    }
-
-    #[test]
-    fn a_test_that_fails_alone_leaves_every_function_to_the_whole_binary() {
-        let mut by = BTreeMap::from([(1, BTreeMap::from([(0, None)]))]);
-        let alone = [
-            ("t::a".to_string(), Some(BTreeSet::from([1]))),
-            ("t::b".to_string(), None),
-        ];
-        name(&mut by, 0, &alone);
-        assert_eq!(by[&1][&0], None);
-    }
-}
+mod tests;

@@ -61,6 +61,10 @@ pub struct Report {
     /// Mutants whose tests ran out of the memory a process may hold: no
     /// assertion caught them, an allocation that failed did.
     pub out_of_memory: Vec<Survivor>,
+    /// The code files of a change that holds no other code, each changed
+    /// only in moved lines, comments, layout or tests, which no mutant can
+    /// be made of. Only a flot gate receipt tells them apart.
+    pub left_out: Option<Vec<String>>,
 }
 
 /// Read a report. `planned` is the `mutants.json` cargo-mutants wrote beside

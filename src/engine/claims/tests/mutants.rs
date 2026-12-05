@@ -32,6 +32,7 @@ fn only_a_proof_no_mutant_survives_unallowed_holds() {
         allowed,
         timed_out: vec![survivor(3)],
         out_of_memory: vec![survivor(4)],
+        left_out: None,
     };
     let ran = |exit_code: Option<i32>,
                timed_out: bool,
@@ -194,6 +195,7 @@ fn a_proof_that_caught_none_or_did_not_end_holds_nothing() {
             allowed: vec![],
             timed_out,
             out_of_memory,
+            left_out: None,
         })),
         changed: vec![],
         read: Some(vec!["src/a.rs".into()]),

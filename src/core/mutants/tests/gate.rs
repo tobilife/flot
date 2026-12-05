@@ -85,6 +85,7 @@ fn a_receipt_reports_each_mutant_as_the_gate_found_it() {
             survived: vec![survivor(2, "replace add -> u32 with 1")],
             timed_out: vec![survivor(4, "replace < with <= in loop")],
             out_of_memory: vec![survivor(5, "replace grow -> Vec<u8> with vec![]")],
+            left_out: None,
         }
     );
     let none = read(&receipt("UNPROVEN", json!([]), json!([]), json!([]))).unwrap();
@@ -154,4 +155,40 @@ fn a_receipt_of_an_error_or_of_another_schema_is_not_read_as_one() {
         error.starts_with("the flot gate receipt does not read as one"),
         "{error}"
     );
+}
+
+#[test]
+fn a_change_whose_code_is_only_left_out_names_those_files() {
+    let scoped = |scope: [&str; 4], mutants: Value| {
+        let mut value: Value =
+            serde_json::from_slice(&receipt("UNPROVEN", mutants, json!([]), json!([]))).unwrap();
+        for (field, file) in ["judged", "deleted", "excluded", "left_out"]
+            .iter()
+            .zip(scope)
+        {
+            value["receipt"]["scope"][field] = match file {
+                "" => json!([]),
+                file => json!([file]),
+            };
+        }
+        read(&serde_json::to_vec(&value).unwrap()).unwrap().left_out
+    };
+    let tests = "src/a/tests.rs";
+    assert_eq!(
+        scoped(["", "", "", tests], json!([])),
+        Some(vec![tests.into()])
+    );
+    // Code judged, deleted or excluded changed too, of which what is left
+    // out tells nothing; nor does a change with a mutant made, nor one with
+    // nothing left out.
+    for scope in [
+        ["src/lib.rs", "", "", tests],
+        ["", "src/b.rs", "", tests],
+        ["", "", "src/c.rs", tests],
+        ["", "", "", ""],
+    ] {
+        assert_eq!(scoped(scope, json!([])), None, "{scope:?}");
+    }
+    let made = json!([mutant(1, "replace a with b", "unviable")]);
+    assert_eq!(scoped(["", "", "", tests], made), None);
 }

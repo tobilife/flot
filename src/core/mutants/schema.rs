@@ -66,6 +66,7 @@ pub(super) fn schema(value: serde_json::Value, root: &std::path::Path) -> Result
         survived: Vec::new(),
         timed_out: Vec::new(),
         out_of_memory: Vec::new(),
+        left_out: None,
     };
     for (path, file) in &report.files {
         let file_name = if is_contained(path) {

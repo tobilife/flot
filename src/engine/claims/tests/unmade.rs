@@ -1,6 +1,7 @@
 //! Tests of a mutation run that made no mutant: a change with no source
-//! among the files the step reads leaves its claims standing, named so; a
-//! change to source that made none still proves nothing.
+//! among the files the step reads, or whose code the report tells changed
+//! only where no mutant can be made, leaves its claims standing, named so;
+//! another change to source that made none still proves nothing.
 
 use crate::core::receipt::{ClaimStatus, StepStatus};
 
@@ -29,12 +30,8 @@ fn no_mutant_of_a_change_to_no_source_leaves_the_claims_standing() {
         },
         report_digest: Some("sha256:report".into()),
         judged: Ok(Box::new(Judged {
-            caught: 0,
             untested,
-            survived: vec![],
-            allowed: vec![],
-            timed_out: vec![],
-            out_of_memory: vec![],
+            ..Judged::default()
         })),
         changed: vec![],
         read: read.map(|read| read.iter().map(|path| path.to_string()).collect()),
@@ -87,4 +84,47 @@ fn no_mutant_of_a_change_to_no_source_leaves_the_claims_standing() {
             "{limitations:?}"
         );
     }
+}
+
+#[test]
+fn no_mutant_of_code_the_report_left_out_leaves_the_claims_standing() {
+    let step = step("claims = [\"x\"]\nverify = \"true\"");
+    let ran = |untested: u32, left_out: &[&str]| Mutation::Ran {
+        command: "m".into(),
+        commit: Some("0123456789abcdef".into()),
+        run: Proof {
+            exit_code: Some(0),
+            timed_out: false,
+            output_digest: "sha256:mutants".into(),
+        },
+        report_digest: Some("sha256:report".into()),
+        judged: Ok(Box::new(Judged {
+            untested,
+            left_out: Some(left_out.iter().map(|path| path.to_string()).collect()),
+            ..Judged::default()
+        })),
+        changed: vec![],
+        read: Some(vec!["src/a/tests.rs".into(), "src/b.rs".into()]),
+    };
+    let hold = |mutation| {
+        let verified = settle(
+            &step,
+            StepStatus::Ok,
+            false,
+            ProofOutcome::Ran(proof(Some(0), false)),
+            &mut Vec::new(),
+        );
+        let mut limitations = Vec::new();
+        let held = hold_mutants("s", verified, mutation, false, &mut limitations);
+        (statuses(&held), limitations)
+    };
+    let (held, limitations) = hold(ran(0, &["src/a/tests.rs", "src/b.rs"]));
+    assert_eq!(held, vec![ClaimStatus::Verified]);
+    assert_eq!(
+        limitations,
+        ["no mutant was made: the code that changed since 0123456789ab (src/a/tests.rs, src/b.rs) changed only in moved lines, comments, layout or tests, so its claims stand on the proof alone"]
+    );
+    // Mutants made, though none built: they show nothing.
+    let (held, _) = hold(ran(2, &["src/a/tests.rs"]));
+    assert_eq!(held, vec![ClaimStatus::Unverified]);
 }

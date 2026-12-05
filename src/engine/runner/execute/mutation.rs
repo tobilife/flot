@@ -268,6 +268,7 @@ impl Runner<'_> {
             allowed,
             timed_out: read.timed_out,
             out_of_memory: read.out_of_memory,
+            left_out: read.left_out,
         })
     }
 }

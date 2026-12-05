@@ -221,6 +221,7 @@ pub(super) fn cargo_mutants(
         survived: Vec::new(),
         timed_out: Vec::new(),
         out_of_memory: Vec::new(),
+        left_out: None,
     };
     for outcome in outcomes(value, planned, log)? {
         match outcome.tested {

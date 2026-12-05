@@ -58,7 +58,17 @@ pub(super) fn gate(value: serde_json::Value) -> Result<Report> {
         survived: Vec::new(),
         timed_out: Vec::new(),
         out_of_memory: Vec::new(),
+        left_out: None,
     };
+    let scope = &receipt.scope;
+    if receipt.mutants.is_empty()
+        && scope.judged.is_empty()
+        && scope.deleted.is_empty()
+        && scope.excluded.is_empty()
+        && !scope.left_out.is_empty()
+    {
+        report.left_out = Some(scope.left_out.clone());
+    }
     for mutant in &receipt.mutants {
         match mutant.result {
             Tested::Caught => report.caught += 1,

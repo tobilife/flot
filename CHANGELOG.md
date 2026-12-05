@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+A flow's `[step.mutants]` whose report is a `flot gate` receipt that tells
+the code that changed changed only in moved lines, comments, layout or
+tests, with no other code changed, leaves its claims standing on the proof
+alone, as a change only to docs or a lock file does, with the limitation
+`no mutant was made: the code that changed since <commit> (…) changed only
+in moved lines, comments, layout or tests`. A change that only adds a test
+no longer leaves the run unverified. Other reports, which do not tell such a
+change from one to code no mutant is made of, still leave it unverified.
+
 A flow's `[step.mutants]` reads a `flot gate` receipt as its report, besides
 the mutation testing report schema and cargo-mutants' `outcomes.json`:
 missed counts as survived, timed out and out of memory as such, unviable as

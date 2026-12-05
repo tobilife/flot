@@ -955,9 +955,8 @@ the step's `mutants` sets `allow_timeouts = true`; `flot show` counts and
 names each either way.
 
 A proof that caught no mutant shows nothing of the tests, so its claims
-stay unverified too: when the tester made none of the change, as of one
-only to comments, layout, tests or moved code, or none of those it made
-built. Nothing to judge is another thing: when a step held to a revision
+stay unverified too: when the tester made none of the change, or none of
+those it made built. Nothing to judge is another thing: when a step held to a revision
 reads no file that changed since it (its `inputs`, or every file when it
 declares none, and its proof inputs), the tester is not run, and the
 claims stand on the proof alone, `flot show` saying `mutants: nothing to
@@ -971,9 +970,15 @@ Python, Go and the others [the gate](gate.md#what-it-judges) names): a change to
 version, a lock file or a manifest, which no mutant can be made of. The run
 names those files: `no mutant was made: of the files the step reads, only
 Cargo.toml, Cargo.lock changed since <commit>, none of them source code`.
-Source among them that made no mutant still leaves the claims unverified. `flot gate`, which has no proof of its own
-to stand on, calls a change with no mutant at all `UNPROVEN`
-([limits](gate.md#limits)).
+So too when the report is a `flot gate` receipt that tells the code that
+changed changed only in moved lines, comments, layout or tests, which no
+mutant can be made of, and no other code changed: `no mutant was made: the
+code that changed since <commit> (src/a/tests.rs) changed only in moved
+lines, comments, layout or tests`. Other source among them that made no
+mutant still leaves the claims unverified: a tester's report that is not
+the gate's does not tell such a change from one to code it makes no mutant
+of, as a constant. `flot gate`, which has no proof of its own to stand on,
+calls a change with no mutant at all `UNPROVEN` ([limits](gate.md#limits)).
 
 Real output on open-design, after a test of a new `sidecarStampArgs` was
 loosened to `expect(sidecarStampArgs(validStamp)).toHaveLength(5)`:

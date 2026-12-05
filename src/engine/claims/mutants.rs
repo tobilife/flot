@@ -43,7 +43,7 @@ pub enum Mutation {
 }
 
 /// A complete report, its survivors split by the allow list.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Judged {
     pub caught: u32,
     pub untested: u32,
@@ -51,6 +51,9 @@ pub struct Judged {
     pub allowed: Vec<Survivor>,
     pub timed_out: Vec<Survivor>,
     pub out_of_memory: Vec<Survivor>,
+    /// Code files changed only where no mutant can be made, as the report
+    /// tells them apart.
+    pub left_out: Option<Vec<String>>,
 }
 
 /// Hold the claims verified so far to the mutants of the work: one whose
@@ -164,17 +167,7 @@ pub fn hold_mutants(
                     }
                 }
             };
-            let judged = judged.map_or_else(
-                |_| Judged {
-                    caught: 0,
-                    untested: 0,
-                    survived: Vec::new(),
-                    allowed: Vec::new(),
-                    timed_out: Vec::new(),
-                    out_of_memory: Vec::new(),
-                },
-                |judged| *judged,
-            );
+            let judged = judged.map(|judged| *judged).unwrap_or_default();
             (
                 Some(Mutated {
                     command,
@@ -239,30 +232,45 @@ fn unfinished(judged: &Judged, allowed: bool) -> Option<String> {
     ))
 }
 
-/// The limitation when no mutant was made and no file the step reads that
-/// changed since `commit` is source code, such as a change only to a
-/// version, a lock file or docs: there was nothing for a mutant to judge,
-/// as when no file it reads changed. A change to source that made no
-/// mutant (comments, layout, tests, moved code) still proves nothing.
+/// The limitation when no mutant was made and there was nothing for one
+/// to judge, as when no file the step reads changed since `commit`: no
+/// file it reads that changed is source code, such as a change only to a
+/// version, a lock file or docs, or the report tells the code changed
+/// only in moved lines, comments, layout or tests. A change to source that
+/// made no mutant, of which the report tells nothing more, still proves
+/// nothing.
 fn nothing_to_judge(
     judged: &Judged,
     read: Option<&[String]>,
     commit: Option<&str>,
 ) -> Option<String> {
     let (read, commit) = (read?, commit?);
-    let made = judged.caught + judged.untested > 0;
-    if made || read.is_empty() || read.iter().any(|path| Language::of(path).is_some()) {
+    if judged.caught + judged.untested > 0 {
         return None;
     }
-    let shown: Vec<&str> = read.iter().take(3).map(String::as_str).collect();
-    let more = match read.len() {
-        n if n > 3 => format!(" and {} more", n - 3),
-        _ => String::new(),
+    let since = &commit[..commit.len().min(12)];
+    let named = |files: &[String]| {
+        let shown: Vec<&str> = files.iter().take(3).map(String::as_str).collect();
+        match files.len() {
+            n if n > 3 => format!("{} and {} more", shown.join(", "), n - 3),
+            _ => shown.join(", "),
+        }
+    };
+    let how = match &judged.left_out {
+        Some(left_out) => format!(
+            "the code that changed since {since} ({}) changed only in moved lines, comments, layout or tests",
+            named(left_out)
+        ),
+        None if !read.is_empty() && !read.iter().any(|path| Language::of(path).is_some()) => {
+            format!(
+                "of the files the step reads, only {} changed since {since}, none of them source code",
+                named(read)
+            )
+        }
+        None => return None,
     };
     Some(format!(
-        "no mutant was made: of the files the step reads, only {}{more} changed since {}, none of them source code, so its claims stand on the proof alone",
-        shown.join(", "),
-        &commit[..commit.len().min(12)]
+        "no mutant was made: {how}, so its claims stand on the proof alone"
     ))
 }
 

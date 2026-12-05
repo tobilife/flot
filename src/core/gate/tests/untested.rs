@@ -42,7 +42,7 @@ fn mutants_the_budget_left_untested_keep_a_change_from_a_pass_but_not_from_a_fai
     assert_eq!(verdict, Verdict::Unproven);
     assert_eq!(
         reasons,
-        ["1 changed files no mutant can prove: web/a.ts", said]
+        ["1 changed file no mutant can prove: web/a.ts", said]
     );
     // A mutant the tests miss fails it, however many are untested.
     let missed = [mutant(Tested::Caught), mutant(Tested::Missed)];

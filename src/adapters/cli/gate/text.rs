@@ -5,6 +5,7 @@ use std::path::Path;
 
 use crate::core::gate::{Envelope, Mutant, Signature, Verdict};
 use crate::core::mutants::Tested;
+use crate::core::words::counted;
 use crate::service::gate::Checked;
 
 /// The lines of `diff` a mutation removes and adds.
@@ -34,7 +35,7 @@ pub(super) fn tally(mutants: &[Mutant]) -> String {
             .filter(|m| m.result == result && m.allowed.is_none())
             .count()
     };
-    let mut said = format!("{} mutants", mutants.len());
+    let mut said = counted(mutants.len(), "mutant");
     for (result, what) in [
         (Tested::Caught, "caught"),
         (Tested::Missed, "missed"),
@@ -162,17 +163,17 @@ fn next(envelope: &Envelope, path: &Path) -> Option<String> {
     let receipt = &envelope.receipt;
     if let Some(shard) = &receipt.shard {
         return Some(format!(
-            "next  this is shard {}/{}, of {} mutants in all: merge it with the other shards' receipts, flot gate merge --out DIR {} …",
+            "next  this is shard {}/{}, of {} in all: merge it with the other shards' receipts, flot gate merge --out DIR {} …",
             shard.k,
             shard.n,
-            shard.planned,
+            counted(shard.planned, "mutant"),
             quoted(&path.display().to_string())
         ));
     }
     if receipt.verdict == Verdict::Unproven && !receipt.untested.is_empty() {
         return Some(format!(
-            "next  the receipt lists the {} mutants untested; raise the policy's `budget_secs` so the gate can test them all",
-            receipt.untested.len()
+            "next  the receipt lists {} untested; raise the policy's `budget_secs` so the gate can test them all",
+            counted(receipt.untested.len(), "mutant")
         ));
     }
     let first = envelope

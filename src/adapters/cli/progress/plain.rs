@@ -5,6 +5,7 @@ use std::io::Write;
 use std::sync::mpsc;
 
 use crate::core::receipt::StepStatus;
+use crate::core::words::counted;
 use crate::service::progress::Event;
 
 use super::super::terminal_safe;
@@ -25,13 +26,6 @@ pub(super) fn show_plain(receiver: &mpsc::Receiver<Message>, mut out: impl Write
     }
 }
 
-fn plural(count: usize, noun: &str) -> String {
-    match count {
-        1 => format!("1 {noun}"),
-        _ => format!("{count} {noun}s"),
-    }
-}
-
 /// The plain view, which remembers only how many attempts each step may
 /// take, for the line that tells how one ended.
 #[derive(Default)]
@@ -43,7 +37,7 @@ impl Plain {
     pub(super) fn line(&mut self, event: &Event) -> String {
         match event {
             Event::RunStarted { steps, jobs } => {
-                format!("run {}, {}", plural(*steps, "step"), plural(*jobs, "job"))
+                format!("run {}, {}", counted(*steps, "step"), counted(*jobs, "job"))
             }
             Event::StepStarted {
                 step,

@@ -145,12 +145,14 @@ fn a_mutant_with_no_diff_is_named_with_what_to_do_next() {
 #[test]
 fn an_unproven_the_budget_cut_short_says_to_give_it_more() {
     let mut cut = envelope(Verdict::Unproven, Vec::new());
-    cut.receipt.untested = vec!["src/lib.rs:3: replace a with b".into(); 2];
-    let said = text::gated(&cut, Path::new("/out/receipt.json"));
-    assert_eq!(
-        said.lines().last().unwrap(),
-        "next  the receipt lists the 2 mutants untested; raise the policy's `budget_secs` so the gate can test them all"
-    );
+    for (untested, lists) in [(1, "1 mutant"), (2, "2 mutants")] {
+        cut.receipt.untested = vec!["src/lib.rs:3: replace a with b".into(); untested];
+        let said = text::gated(&cut, Path::new("/out/receipt.json"));
+        assert_eq!(
+            said.lines().last().unwrap(),
+            format!("next  the receipt lists {lists} untested; raise the policy's `budget_secs` so the gate can test them all")
+        );
+    }
     // A FAIL is still to be caught first.
     cut.receipt.verdict = Verdict::Fail;
     let said = text::gated(&cut, Path::new("/out/receipt.json"));
@@ -167,7 +169,10 @@ fn a_shard_says_it_is_one_and_to_merge_it() {
         planned_digest: "sha256:planned".into(),
     });
     let said = text::gated(&shard, Path::new("/out/receipt.json"));
-    assert!(said.starts_with("SHARD 1/4  FAIL  1 mutant"), "{said}");
+    assert!(
+        said.starts_with("SHARD 1/4  FAIL  1 mutant, 1 missed  "),
+        "{said}"
+    );
     assert_eq!(
         said.lines().last().unwrap(),
         "next  this is shard 1/4, of 9 mutants in all: merge it with the other shards' receipts, flot gate merge --out DIR /out/receipt.json …"

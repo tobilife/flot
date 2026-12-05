@@ -5,6 +5,8 @@
 use std::fmt;
 use std::path::PathBuf;
 
+use crate::core::words::counted;
+
 /// A part of the gate's work as it starts, or how far one has come.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
@@ -63,14 +65,6 @@ impl Step {
             Step::Pit { .. } => "pit",
             Step::Still { step, .. } => step.tag(),
         }
-    }
-}
-
-/// `count` of `noun`, as many as there are.
-fn counted(count: usize, noun: &str) -> String {
-    match count {
-        1 => format!("1 {noun}"),
-        _ => format!("{count} {noun}s"),
     }
 }
 

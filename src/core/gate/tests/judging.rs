@@ -187,7 +187,7 @@ fn a_mutant_that_did_not_end_fails_unless_the_policy_allows_it() {
         let (verdict, reasons) = judge(&mutants, 0, &judged(), &timeouts(false));
         assert_eq!(verdict, Verdict::Fail);
         assert!(
-            reasons[0].starts_with("1 mutants whose tests timed out"),
+            reasons[0].starts_with("1 mutant whose tests timed out"),
             "{reasons:?}"
         );
         assert_eq!(

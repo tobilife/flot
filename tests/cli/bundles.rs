@@ -27,7 +27,10 @@ fn a_bundle_moves_a_run_to_another_host_and_still_authenticates() {
         .has("integrity: intact")
         .has("verdict passed")
         .has("  - write: inputs changed: seed.txt");
-    target.flot(&["runs"]).ok().has("(imported)");
+    target
+        .flot(&["runs"])
+        .ok()
+        .has(" 1 step  claims 1v/0u/0r  (imported)");
     let runs = target.flot(&["runs", "--json"]);
     assert_eq!(runs.json()["runs"][0]["imported"], true);
 

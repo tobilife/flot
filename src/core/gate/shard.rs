@@ -10,6 +10,7 @@ use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::core::digest;
+use crate::core::words::counted;
 
 use super::{in_project, judge, Language, Policy, Receipt, SCHEMA};
 
@@ -178,16 +179,17 @@ pub fn merge(receipts: &[Receipt], digests: &[String], policy: &Policy) -> Resul
     let untested = all(|r| &r.untested);
     // The mutants of the other languages are sharded by runs of changed
     // lines, not one by one: not counted.
-    let counted =
+    let listable =
         |file: &str| matches!(Language::of(file), Some(Language::Rust | Language::Python));
-    let listed = mutants.iter().filter(|m| counted(&m.file)).count()
+    let listed = mutants.iter().filter(|m| listable(&m.file)).count()
         + untested
             .iter()
-            .filter(|u| counted(u.split_once(':').map_or(u.as_str(), |(file, _)| file)))
+            .filter(|u| listable(u.split_once(':').map_or(u.as_str(), |(file, _)| file)))
             .count();
     if listed != one.planned {
         bail!(
-            "the shards hold {listed} mutants of Rust and Python, tested or not, but the change has {}",
+            "the shards hold {} of Rust and Python, tested or not, but the change has {}",
+            counted(listed, "mutant"),
             one.planned
         );
     }

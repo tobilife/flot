@@ -15,6 +15,7 @@ use anyhow::{bail, Context, Result};
 use crate::core::gate::schemata::{self, Function};
 use crate::core::gate::Policy;
 use crate::core::mutants::CargoMutant;
+use crate::core::words::{counted, counted_as};
 use crate::engine::exec::{self, Limits, StopSignal};
 
 use super::{past_budget, quoted, Step, Told, ITS_VARIABLES, PRINTED};
@@ -134,8 +135,8 @@ pub fn caught(
     let mut note =
         |what: String| notes.push(format!("{:>7.1}s  {what}", started.elapsed().as_secs_f64()));
     note(format!(
-        "{} mutants, {} in no function the schemata hold",
-        mutants.len(),
+        "{}, {} in no function the schemata hold",
+        counted(mutants.len(), "mutant"),
         left.len()
     ));
     std::fs::create_dir_all(fast.cache)
@@ -160,10 +161,10 @@ pub fn caught(
     work::copy(root, &copy)?;
     let unbuilt = built::unbuilt(fast, &copy, &built.binaries, mutants);
     note(format!(
-        "built in {} tries, {} mutants left out, {} test binaries",
-        built.tries,
-        built.left.len(),
-        built.binaries.len()
+        "built in {}, {} left out, {}",
+        counted_as(built.tries, "try", "tries"),
+        counted(built.left.len(), "mutant"),
+        counted_as(built.binaries.len(), "test binary", "test binaries")
     ));
     let functions: BTreeMap<u32, u32> = files
         .values()
@@ -177,13 +178,13 @@ pub fn caught(
     let whole = alone::whole(&reached, &built.binaries, mutants, &functions);
     if whole.values().any(|&mutants| mutants >= alone::WORTH) {
         let ran = alone::attribute(fast, &built.binaries, &mut reached, &whole)?;
-        note(format!("ran {ran} tests alone, unmutated"));
+        note(format!("ran {} alone, unmutated", counted(ran, "test")));
     }
     // Past the budget, what it caught stands, and the rest is untested.
     let (caught, each) = trace::run_mutants(fast, &built.binaries, &reached, mutants, &functions);
     note(format!(
-        "ran {} mutants, {} caught",
-        functions.len(),
+        "ran {}, {} caught",
+        counted(functions.len(), "mutant"),
         caught.len()
     ));
     if fast.left().is_zero() {

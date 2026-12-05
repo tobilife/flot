@@ -86,7 +86,7 @@ pub fn options() -> Opts {
     let out = gated.path.parent().unwrap();
     let log = std::fs::read_to_string(out.join("schemata.log")).unwrap();
     assert!(
-        log.contains("built in 2 tries, 4 mutants left out, 1 test binaries\n"),
+        log.contains("built in 2 tries, 4 mutants left out, 1 test binary\n"),
         "{log}"
     );
     assert!(log.contains("s  ran 6 mutants, 6 caught\n"), "{log}");
@@ -199,7 +199,7 @@ fn a_policy_naming_the_test_threads_runs_the_mutants_with_them_and_an_arm_that_d
     let gated = fixture.gate(&policy, None).unwrap();
     let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
     assert!(
-        log.contains("built in 2 tries, 1 mutants left out, 3 test binaries\n"),
+        log.contains("built in 2 tries, 1 mutant left out, 3 test binaries\n"),
         "{log}"
     );
     assert!(log.contains("s  ran 5 mutants, 4 caught\n"), "{log}");

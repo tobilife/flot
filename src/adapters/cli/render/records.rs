@@ -3,6 +3,7 @@
 
 use crate::core::compare::RunDiff;
 use crate::core::receipt::{Partial, Verdict};
+use crate::core::words::counted;
 use crate::service::flaky::FlakyReport;
 use crate::service::search::SearchReport;
 use crate::service::RunList;
@@ -122,10 +123,10 @@ pub(in super::super) fn render_runs(list: &RunList) {
     } else {
         for run in &list.runs {
             say!(
-                "{}  {:<10} {} steps  claims {}v/{}u/{}r{}",
+                "{}  {:<10} {}  claims {}v/{}u/{}r{}",
                 run.run_id,
                 run.verdict.label(),
-                run.steps,
+                counted(run.steps, "step"),
                 run.claims.verified,
                 run.claims.unverified,
                 run.claims.refuted,

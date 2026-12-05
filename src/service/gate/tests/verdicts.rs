@@ -248,7 +248,7 @@ pub fn count_to(n: u64) -> u64 {
         ["src/lib.rs:9: replace += with *= in count_to"]
     );
     assert!(
-        receipt.reasons[0].starts_with("1 mutants whose tests timed out"),
+        receipt.reasons[0].starts_with("1 mutant whose tests timed out"),
         "{:?}",
         receipt.reasons
     );

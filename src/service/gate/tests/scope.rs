@@ -74,7 +74,7 @@ fn a_change_none_of_whose_mutants_build_is_unproven() {
         (verdict, reasons),
         (
             Verdict::Unproven,
-            vec!["none of the 1 mutants made of the change built, so none was tested".into()]
+            vec!["the one mutant made of the change did not build, so it was not tested".into()]
         )
     );
 }

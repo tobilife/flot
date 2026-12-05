@@ -32,8 +32,13 @@ cargo-mutants tests the rest; its `list` estimate is gone, the gate's budget
 bounding the run instead. CI's `action` job checks out the whole history,
 which the gate needs to find where HEAD left main.
 
-A gate receipt whose budget left one mutant untested says "1 mutant its
-budget left untested", not "1 mutants".
+A count of one reads in the singular wherever flot says it: the gate's
+summary (`PASS  1 mutant, 1 caught`), its reasons ("1 of 1 mutant no test
+catches", "1 changed file no mutant can prove", "the one mutant made of the
+change did not build"), its next steps, `schemata.log`, the mutation
+estimate's refusal, a shard merge's refusal, and `flot runs` (`1 step`); a
+gate receipt whose budget left one mutant untested says "1 mutant its
+budget left untested".
 
 A process that left its step's process group is named in the limitation by
 the program it ran, beside its pid: "was stopped (`sh`, pid 2638031)". The

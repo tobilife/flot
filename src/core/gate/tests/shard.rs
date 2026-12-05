@@ -129,7 +129,7 @@ fn shards_not_of_one_judgment_or_not_all_of_it_are_not_merged() {
     let short = shard(1, 2, 2, Vec::new(), &[]);
     assert_eq!(
         refused(vec![zero(), short]),
-        "the shards hold 1 mutants of Rust and Python, tested or not, but the change has 2"
+        "the shards hold 1 mutant of Rust and Python, tested or not, but the change has 2"
     );
 }
 

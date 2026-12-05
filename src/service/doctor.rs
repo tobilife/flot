@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use crate::core::words::counted;
 use crate::engine::git::Git;
 use crate::service::{keys, Workspace};
 
@@ -35,13 +36,6 @@ pub struct Check {
     pub check: &'static str,
     pub status: Status,
     pub detail: String,
-}
-
-fn counted(count: usize, noun: &str) -> String {
-    match count {
-        1 => format!("1 {noun}"),
-        _ => format!("{count} {noun}s"),
-    }
 }
 
 fn check(check: &'static str, status: Status, detail: impl Into<String>) -> Check {

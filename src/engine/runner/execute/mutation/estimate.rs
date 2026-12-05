@@ -4,6 +4,8 @@
 
 use std::time::Duration;
 
+use crate::core::words::counted;
+
 /// The files most of the cost is in that a refusal names.
 const NAMED_FILES: usize = 3;
 
@@ -72,10 +74,10 @@ pub fn past_budget(
         None => String::new(),
     };
     Some(format!(
-        "the mutation run would take about {}, past its budget of {}, so no mutant was tested: {} mutants, {} at a time, {} each as the proof took; most are in {}{moved}; test fewer at once (`cargo mutants --shard k/n` or `--file`), split the change, or raise the step's budget",
+        "the mutation run would take about {}, past its budget of {}, so no mutant was tested: {}, {} at a time, {} each as the proof took; most are in {}{moved}; test fewer at once (`cargo mutants --shard k/n` or `--file`), split the change, or raise the step's budget",
         span(estimate.secs),
         span(budget),
-        estimate.mutants,
+        counted(estimate.mutants, "mutant"),
         jobs.max(1),
         match each.as_secs_f64() {
             short if short < 10.0 => format!("{short:.1}s"),

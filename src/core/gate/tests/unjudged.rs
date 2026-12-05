@@ -46,7 +46,7 @@ fn code_the_policy_does_not_judge_is_named_not_said_unchanged() {
         reasons(build),
         (
             Verdict::Unproven,
-            vec!["1 changed files no mutant can prove: build.rs".into()]
+            vec!["1 changed file no mutant can prove: build.rs".into()]
         )
     );
 }

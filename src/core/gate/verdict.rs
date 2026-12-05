@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::core::mutants::Tested;
+use crate::core::words::counted;
 
 use super::{Language, Mutant, Policy, Scope};
 
@@ -65,21 +66,22 @@ pub fn judge(
     let mut failed = Vec::new();
     if missed > 0 {
         failed.push(format!(
-            "{missed} of {} mutants no test catches",
-            mutants.len()
+            "{missed} of {} no test catches",
+            counted(mutants.len(), "mutant")
         ));
     }
     if unfinished > 0 && !policy.allow_timeouts {
         failed.push(format!(
-            "{unfinished} mutants whose tests timed out or ran out of memory, which no test caught; the policy does not allow them"
+            "{} whose tests timed out or ran out of memory, which no test caught; the policy does not allow them",
+            counted(unfinished, "mutant")
         ));
     }
     // How many the budget left untested, which a FAIL says as well.
     let budget = (untested > 0).then(|| {
         format!(
-            "tested {} of {} mutants within the budget of {} s, the policy's `budget_secs`; {untested} untested",
+            "tested {} of {} within the budget of {} s, the policy's `budget_secs`; {untested} untested",
             mutants.len(),
-            mutants.len() + untested,
+            counted(mutants.len() + untested, "mutant"),
             policy.budget_secs
         )
     });
@@ -91,8 +93,8 @@ pub fn judge(
     if !scope.unproven.is_empty() {
         let paths: Vec<&str> = scope.unproven.iter().map(|u| u.path.as_str()).collect();
         unproven.push(format!(
-            "{} changed files no mutant can prove: {}",
-            paths.len(),
+            "{} no mutant can prove: {}",
+            counted(paths.len(), "changed file"),
             paths.join(", ")
         ));
     }
@@ -100,9 +102,13 @@ pub fn judge(
         unproven.push(budget);
     } else if caught == 0 {
         unproven.extend(if !mutants.is_empty() && unviable == mutants.len() {
-            Some(format!(
-                "none of the {unviable} mutants made of the change built, so none was tested"
-            ))
+            Some(match unviable {
+                1 => "the one mutant made of the change did not build, so it was not tested"
+                    .to_string(),
+                _ => format!(
+                    "none of the {unviable} mutants made of the change built, so none was tested"
+                ),
+            })
         } else if !mutants.is_empty() {
             Some("the tests caught no mutant of the change".to_string())
         } else if !scope.judged.is_empty() {

@@ -15,6 +15,7 @@ mod reading;
 pub mod receipt;
 pub mod secrets;
 pub mod shell;
+pub mod words;
 
 #[cfg(test)]
 mod props;

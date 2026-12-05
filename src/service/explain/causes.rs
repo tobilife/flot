@@ -2,6 +2,7 @@
 //! records rather than from its wording, each with what to read or do next.
 
 use crate::core::receipt::{ClaimRecord, ClaimStatus, Receipt, StepStatus};
+use crate::core::words::counted;
 use crate::engine::runner::UNCONFINED;
 
 use super::{Cause, Kind};
@@ -188,11 +189,4 @@ fn claim_cause(claim: &ClaimRecord, log: &dyn Fn(&str) -> String, run: &str) -> 
 
 fn short(commit: &str) -> &str {
     &commit[..commit.len().min(12)]
-}
-
-fn counted(count: usize, noun: &str) -> String {
-    match count {
-        1 => format!("1 {noun}"),
-        _ => format!("{count} {noun}s"),
-    }
 }

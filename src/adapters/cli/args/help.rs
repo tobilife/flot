@@ -101,6 +101,4 @@ fn template(command: &Command) -> String {
 }
 
 #[cfg(test)]
-mod shown;
-#[cfg(test)]
 mod tests;

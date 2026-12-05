@@ -1,5 +1,7 @@
 use super::*;
 
+mod shown;
+
 /// What `args` would print as help, as plain text.
 fn help(args: &[&str]) -> String {
     let error = command()

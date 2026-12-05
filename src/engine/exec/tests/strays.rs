@@ -41,7 +41,7 @@ fn a_process_that_leaves_the_group_cannot_hold_the_step_open() {
     // stopped with the rest.
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     assert!(
-        !outcome.output_detached && outcome.escaped.len() == 1,
+        !outcome.output_detached && traced(&outcome) == 1,
         "{outcome:?}"
     );
     #[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
@@ -63,6 +63,20 @@ fn a_process_that_leaves_the_group_cannot_hold_the_step_open() {
 
 /// `command` with `setsid sh` as this system runs it: macOS ships no
 /// `setsid` command, so perl's POSIX::setsid stands in.
+/// How many processes that left the command's group kept its token. One
+/// that carries no token of this process's, as a process another test
+/// leaves while this one runs, or one that a flot running these tests
+/// started, is charged to every command running then: nothing tells
+/// which started it.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn traced(outcome: &Outcome) -> usize {
+    outcome
+        .escaped
+        .iter()
+        .filter(|escaped| escaped.traced)
+        .count()
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn with_setsid(command: &str) -> String {
     if cfg!(target_os = "macos") {
@@ -93,8 +107,8 @@ fn a_process_that_leaves_the_group_is_stopped_before_it_can_write() {
     )
     .unwrap();
     assert!(outcome.succeeded());
-    assert_eq!(outcome.escaped.len(), 1, "{outcome:?}");
-    assert!(outcome.escaped[0].traced, "it kept the command's token");
+    // It kept the command's token.
+    assert_eq!(traced(&outcome), 1, "{outcome:?}");
     assert!(!outcome.strays_stopped, "it left the group: not a stray");
     assert!(!outcome.output_detached);
     std::thread::sleep(Duration::from_millis(1500));
@@ -103,8 +117,8 @@ fn a_process_that_leaves_the_group_is_stopped_before_it_can_write() {
         "the escapee outlived the step"
     );
     // What stays in the group and ends with it escaped nothing.
-    assert!(run("sleep 0.01 & wait").escaped.is_empty());
-    assert!(run("sleep 30 &").escaped.is_empty());
+    assert_eq!(traced(&run("sleep 0.01 & wait")), 0);
+    assert_eq!(traced(&run("sleep 30 &")), 0);
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -128,8 +142,8 @@ fn a_daemon_whose_parent_exited_at_once_is_stopped() {
     )
     .unwrap();
     assert!(outcome.succeeded());
-    assert_eq!(outcome.escaped.len(), 1, "{outcome:?}");
-    assert!(outcome.escaped[0].traced, "it kept the command's token");
+    // It kept the command's token.
+    assert_eq!(traced(&outcome), 1, "{outcome:?}");
     std::thread::sleep(Duration::from_millis(1500));
     assert!(
         !dir.path().join("late").exists(),

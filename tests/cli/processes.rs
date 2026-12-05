@@ -143,8 +143,10 @@ verify = "grep -q 1 out.txt"
     ));
     let run = project.flot(&["run"]);
     assert_eq!(run.code, 2, "{}", run.stdout);
+    // Each escapee is named by the program it ran: `sh` on Linux, and on
+    // macOS the shell /bin/sh runs, bash.
     run.has("claims 0v/1u/0r")
-        .has("  - work: a process it started left its process group and was stopped (pid ");
+        .has("  - work: a process it started left its process group and was stopped (`");
     std::thread::sleep(std::time::Duration::from_millis(1500));
     assert_eq!(
         read(&project, "out.txt"),
@@ -178,7 +180,7 @@ rm .left
         let run = proof.flot(&["run"]);
         assert_eq!(run.code, code, "{}", run.stdout);
         run.has(claims)
-            .has("  - work: a process it started left its process group and was stopped (pid ");
+            .has("  - work: a process it started left its process group and was stopped (`");
     }
 
     // One that dropped its environment cannot be traced, so every step
@@ -196,7 +198,7 @@ rm .left
     assert_eq!(untraced.code, 2, "{}", untraced.stdout);
     if cfg!(target_os = "macos") {
         untraced
-            .has("  - leaves: a process it started left its process group and was stopped (pid ")
+            .has("  - leaves: a process it started left its process group and was stopped (`")
             .lacks("while this step ran");
         assert!(
             untraced
@@ -208,7 +210,7 @@ rm .left
         );
     } else {
         untraced.has(
-            "  - leaves, stays: a process that left its process group was stopped while this step ran (pid ",
+            "  - leaves, stays: a process that left its process group was stopped while this step ran (`",
         );
     }
     // One that kept it is charged to the step that started it alone.
@@ -222,7 +224,7 @@ rm .left
     });
     assert_eq!(traced.code, 2, "{}", traced.stdout);
     traced
-        .has("  - leaves: a process it started left its process group and was stopped (pid ")
+        .has("  - leaves: a process it started left its process group and was stopped (`")
         .lacks("while this step ran");
     assert!(
         traced

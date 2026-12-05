@@ -114,12 +114,12 @@ fn an_orphan_whose_environment_reads_empty_is_looked_at_again_first() {
     // Still empty once the wait is over: it has no environment.
     state.unread.insert(pid, Instant::now() - UNREAD);
     pass(&mut state, me, own_group, 0);
-    let charged: Vec<(u32, bool)> = state.running[&0]
+    let charged: Vec<(u32, bool, &str)> = state.running[&0]
         .escaped
         .iter()
-        .map(|(&pid, &traced)| (pid, traced))
+        .map(|(&pid, (traced, name))| (pid, *traced, name.as_str()))
         .collect();
-    assert_eq!(charged, [(pid as u32, false)]);
+    assert_eq!(charged, [(pid as u32, false, "sleep")]);
     assert!(!state.unread.contains_key(&pid));
     assert!(parent.wait().is_ok());
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+A process that left its step's process group is named in the limitation by
+the program it ran, beside its pid: "was stopped (`sh`, pid 2638031)". The
+pid alone, of a process already stopped, told nothing of what to look for.
+
 ## 0.6.0
 
 `flot gate` judges Go with gremlins: a changed `.go` file is judged in the

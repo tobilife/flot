@@ -64,6 +64,9 @@ pub struct Escaped {
     /// tells which command started it, and it is charged to every command
     /// that was running when it was found.
     pub traced: bool,
+    /// The name of the program it ran, as the kernel keeps it (cut to 15
+    /// bytes on Linux); empty if it could not be read.
+    pub name: String,
 }
 
 /// Which of a command's output streams a line came from.

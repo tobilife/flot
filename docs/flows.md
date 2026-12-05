@@ -459,13 +459,15 @@ a second later:
 
 ```text
 $ flot run
-ran      work                 ok        23ms  claims 0v/1u/0r  receipt 493883b23970
+ran      work                 ok        32ms  claims 0v/1u/0r  receipt c373e92add25
 
-UNVERIFIED 1795654346706-ec7374f98a1c  root ec7374f98a1c  61ms
 limitations:
   - work: step declares no inputs; only its command and dependencies key it, so it is reused even when files it reads change
-  - work: a process it started left its process group and was stopped (pid 2496231)
+  - work: a process it started left its process group and was stopped (`sh`, pid 2638031)
   - proofs are held to no revision: an edited proof passes here; set proofs_from (flows.md#proofs-from-a-revision)
+
+why: flot explain 1796455535795-94e2f3f2d836
+UNVERIFIED 1796455535795-94e2f3f2d836  root 94e2f3f2d836  52ms
 ```
 
 flot tells which step started such a process by `FLOT_COMMAND_ID` in its

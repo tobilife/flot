@@ -61,8 +61,9 @@ struct Running {
     token: String,
     /// Its leader has exited and its own sweep has begun.
     ended: bool,
-    /// Pid of each process charged to it, and whether it was traced.
-    escaped: BTreeMap<u32, bool>,
+    /// Pid of each process charged to it, whether it was traced, and the
+    /// name of the program it ran.
+    escaped: BTreeMap<u32, (bool, String)>,
     /// The leader and every live process recorded below it, by pid, each
     /// with the time it started: a pid that is reused names a process
     /// that started later.
@@ -177,7 +178,11 @@ impl Watch {
                 running
                     .escaped
                     .iter()
-                    .map(|(&pid, &traced)| super::Escaped { pid, traced })
+                    .map(|(&pid, (traced, name))| super::Escaped {
+                        pid,
+                        traced: *traced,
+                        name: name.clone(),
+                    })
                     .collect()
             })
             .unwrap_or_default()

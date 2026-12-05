@@ -51,6 +51,18 @@ pub(super) fn inspect(pid: libc::pid_t) -> Option<Process> {
     })
 }
 
+/// The name of the program `pid` runs, empty if it cannot be read.
+fn name_of(pid: libc::pid_t) -> String {
+    let mut name = [0u8; 2 * libc::MAXCOMLEN + 1];
+    // SAFETY: libproc writes at most the buffer's size into it.
+    let written = unsafe { libc::proc_name(pid, name.as_mut_ptr().cast(), name.len() as u32) };
+    usize::try_from(written)
+        .ok()
+        .and_then(|written| name.get(..written))
+        .map(|name| String::from_utf8_lossy(name).into_owned())
+        .unwrap_or_default()
+}
+
 /// The pids a libproc listing writes, given a buffer and its size in
 /// bytes, and returning how many it wrote. A full buffer may have cut
 /// the list short, so the listing is retried with twice the room.
@@ -208,12 +220,16 @@ pub(super) fn pass(
             // Its command is still running, and will sweep it itself.
             Some(owner) if !owner.ended => continue,
             Some(owner) => {
-                owner.escaped.insert(pid, true);
+                owner.escaped.insert(pid, (true, name_of(process.pid)));
             }
             None if super::swept_here(token.as_deref()) => {}
             None => {
+                let name = name_of(process.pid);
                 for running in state.running.values_mut() {
-                    running.escaped.entry(pid).or_insert(false);
+                    running
+                        .escaped
+                        .entry(pid)
+                        .or_insert_with(|| (false, name.clone()));
                 }
             }
         }

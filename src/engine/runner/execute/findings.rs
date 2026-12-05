@@ -128,23 +128,24 @@ impl Findings {
         if self.escaped.is_empty() {
             return;
         }
+        // Each escapee by the program it ran, so a reader can tell what to
+        // look for, and by its pid.
         let pids = |traced: bool| -> Option<String> {
-            let mut pids: Vec<u32> = self
+            let mut escapees: Vec<&exec::Escaped> = self
                 .escaped
                 .iter()
                 .filter(|escapee| escapee.traced == traced)
-                .map(|escapee| escapee.pid)
                 .collect();
-            pids.sort_unstable();
-            pids.dedup();
-            let named: Vec<String> = pids.iter().map(u32::to_string).collect();
-            (!named.is_empty()).then(|| {
-                format!(
-                    "{} {}",
-                    if named.len() == 1 { "pid" } else { "pids" },
-                    named.join(", ")
-                )
-            })
+            escapees.sort_unstable_by_key(|escapee| escapee.pid);
+            escapees.dedup_by_key(|escapee| escapee.pid);
+            let named: Vec<String> = escapees
+                .iter()
+                .map(|escapee| match escapee.name.as_str() {
+                    "" => format!("pid {}", escapee.pid),
+                    name => format!("`{name}`, pid {}", escapee.pid),
+                })
+                .collect();
+            (!named.is_empty()).then(|| named.join("; "))
         };
         if let Some(pids) = pids(true) {
             self.limitations.push(format!(

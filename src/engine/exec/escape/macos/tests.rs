@@ -69,7 +69,10 @@ fn daemon(token: &str) -> (libc::pid_t, Process) {
         .unwrap();
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
-        if let Some(process) = inspect(pid).filter(|process| process.pgid == pid) {
+        // Once it leads its group and runs `sleep`, past perl's `exec`.
+        if let Some(process) =
+            inspect(pid).filter(|process| process.pgid == pid && name_of(pid) == "sleep")
+        {
             return (leader, process);
         }
         assert!(Instant::now() < deadline, "{pid} never left its group");
@@ -160,12 +163,12 @@ fn an_orphan_is_charged_to_the_command_its_token_names_and_to_no_other_flot() {
     let (leader, ours) = daemon("1-0");
     let mut state = ended(leader, "1-0", Vec::new());
     pass(&mut state, flot, own_group, leader);
-    let charged: Vec<(u32, bool)> = state.running[&0]
+    let charged: Vec<(u32, bool, &str)> = state.running[&0]
         .escaped
         .iter()
-        .map(|(&pid, &traced)| (pid, traced))
+        .map(|(&pid, (traced, name))| (pid, *traced, name.as_str()))
         .collect();
-    assert_eq!(charged, [(ours.pid as u32, true)]);
+    assert_eq!(charged, [(ours.pid as u32, true, "sleep")]);
     assert!(gone(&ours), "the orphan outlived the sweep");
 
     let (leader, theirs) = daemon("2-0");

@@ -103,6 +103,14 @@ pub(in crate::engine::exec) fn marked(prefix: &str) -> Vec<(libc::pid_t, bool)> 
         .collect()
 }
 
+/// The name of the program `pid` runs, empty if it cannot be read. Only
+/// for a child of flot not yet reaped, whose pid names it and nothing else.
+fn name_of(pid: libc::pid_t) -> String {
+    std::fs::read_to_string(format!("/proc/{pid}/comm"))
+        .map(|name| name.trim_end_matches('\n').to_owned())
+        .unwrap_or_default()
+}
+
 /// Reap `process` if it has exited, else stop it. Only for a child of
 /// flot not yet reaped, whose pid therefore names it and nothing else.
 fn finish(process: &Process) {
@@ -188,12 +196,16 @@ pub(super) fn pass(
             // Its command is still running, and will sweep it itself.
             Some(owner) if !owner.ended => continue,
             Some(owner) => {
-                owner.escaped.insert(pid, true);
+                owner.escaped.insert(pid, (true, name_of(process.pid)));
             }
             None if super::swept_here(token.as_deref()) => {}
             None => {
+                let name = name_of(process.pid);
                 for running in state.running.values_mut() {
-                    running.escaped.entry(pid).or_insert(false);
+                    running
+                        .escaped
+                        .entry(pid)
+                        .or_insert_with(|| (false, name.clone()));
                 }
             }
         }

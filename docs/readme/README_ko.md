@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-최신 릴리스 **0.7.0**: gate가 도는 플랫폼에서 `cargo test`가 빌드하지 않는 Rust 파일은 이제 `FAIL`이 아니라 `UNPROVEN`입니다 · [변경 기록](../../CHANGELOG.md)
+최신 릴리스 **0.7.1**: [게이트를 믿을 수 있는가](../trust.md)에 릴리스 사이에 고정되는 것과 flot 없이 영수증을 확인하는 법을 적었고, 빌드되지 않는 Rust 뮤턴트는 다시 빌드하지 않고 판정합니다 · [변경 기록](../../CHANGELOG.md)
 
 </div>
 
@@ -88,7 +88,7 @@ pull request에서는 action이 gate를 돌리고, 정책을 base 브랜치의 �
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # HEAD가 base를 떠난 지점
-      - uses: tobilife/flot/gate@v0.7.0
+      - uses: tobilife/flot/gate@v0.7.1
         with:
           policy: .github/flot-gate.toml   # 선택
 ```

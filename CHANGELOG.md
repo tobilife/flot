@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1
 
 The README is about the gate, in about a quarter of its length: what it
 does, installing and running it, reading the result, why not run a mutation

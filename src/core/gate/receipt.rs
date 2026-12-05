@@ -126,6 +126,14 @@ pub struct Envelope {
     pub signature: Signature,
 }
 
+impl Mutant {
+    /// Whether no test caught it, though it built: what the gate names, and
+    /// what a person may allow. Not every engine gives such a one a diff.
+    pub fn unproved(&self) -> bool {
+        !matches!(self.result, Tested::Caught | Tested::Unviable)
+    }
+}
+
 impl Receipt {
     /// The digest a signature covers.
     pub fn digest(&self) -> String {

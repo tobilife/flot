@@ -56,7 +56,7 @@ pub(super) fn markdown(envelope: &Envelope) -> String {
         text.push(String::new());
         text.extend(receipt.reasons.iter().map(|reason| format!("- {reason}")));
     }
-    for mutant in receipt.mutants.iter().filter(|m| m.diff.is_some()) {
+    for mutant in receipt.mutants.iter().filter(|m| m.unproved()) {
         let lines: Vec<&str> = mutant.diff.iter().flat_map(|diff| changed(diff)).collect();
         let fence = "`".repeat(
             lines
@@ -73,9 +73,12 @@ pub(super) fn markdown(envelope: &Envelope) -> String {
             code(&format!("{}:{}", mutant.file, mutant.line)),
             code(&mutant.mutation)
         ));
-        text.push(format!("{fence}diff"));
-        text.extend(lines.iter().map(|line| line.to_string()));
-        text.push(fence);
+        // PIT gives no diff: the mutation names what it changes.
+        if !lines.is_empty() {
+            text.push(format!("{fence}diff"));
+            text.extend(lines.iter().map(|line| line.to_string()));
+            text.push(fence);
+        }
         text.push(why(mutant));
     }
     let scope = &receipt.scope;
@@ -117,7 +120,7 @@ fn property(text: &str) -> String {
 pub(super) fn annotations(envelope: &Envelope) -> String {
     let receipt = &envelope.receipt;
     let mut lines = Vec::new();
-    for mutant in receipt.mutants.iter().filter(|m| m.diff.is_some()) {
+    for mutant in receipt.mutants.iter().filter(|m| m.unproved()) {
         lines.push(format!(
             "::{} file={},line={},title={}::{}",
             if mutant.allowed.is_some() {

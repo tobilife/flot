@@ -109,6 +109,39 @@ fn a_fail_says_what_to_do_next_and_how_a_person_allows_a_mutant() {
     }
 }
 
+/// Before, a mutant was named only with its diff, which PIT gives none: a
+/// FAIL of Java named no mutant and said nothing to do next.
+#[test]
+fn a_mutant_with_no_diff_is_named_with_what_to_do_next() {
+    let pitted = Mutant {
+        file: "src/main/java/a/Age.java".into(),
+        line: 9,
+        mutation: "changed conditional boundary in Age.isAdult".into(),
+        language: Language::Java,
+        diff: None,
+        ..missed("", None)
+    };
+    let caught = Mutant {
+        result: Tested::Caught,
+        diff: None,
+        ..pitted.clone()
+    };
+    let said = text::gated(
+        &envelope(Verdict::Fail, vec![caught, pitted]),
+        Path::new("/out/receipt.json"),
+    );
+    assert!(
+        said.contains("\n\nsrc/main/java/a/Age.java:9: changed conditional boundary in Age.isAdult\n  no test catches this mutation\n"),
+        "{said}"
+    );
+    assert_eq!(
+        said.matches("changed conditional boundary").count(),
+        2,
+        "{said}"
+    );
+    assert!(said.ends_with("flot gate allow /out/receipt.json 'src/main/java/a/Age.java:9: changed conditional boundary in Age.isAdult' --reason '…'"), "{said}");
+}
+
 #[test]
 fn an_unproven_the_budget_cut_short_says_to_give_it_more() {
     let mut cut = envelope(Verdict::Unproven, Vec::new());

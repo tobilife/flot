@@ -6,7 +6,7 @@ use anyhow::{bail, Result};
 use serde::Serialize;
 
 use crate::core::gate::Envelope;
-use crate::core::mutants::{Allowed, Tested};
+use crate::core::mutants::Allowed;
 
 use super::text::name;
 
@@ -20,7 +20,7 @@ pub(super) fn entry(envelope: &Envelope, named: &str, reason: &str) -> Result<Al
     let Some(mutant) = mutants.iter().find(|m| name(m) == named) else {
         bail!("{}", unknown(envelope, named));
     };
-    if matches!(mutant.result, Tested::Caught | Tested::Unviable) {
+    if !mutant.unproved() {
         bail!("a test caught `{named}`, or it did not build: there is nothing to allow");
     }
     Ok(Allowed {
@@ -47,7 +47,7 @@ fn unknown(envelope: &Envelope, named: &str) -> String {
         .receipt
         .mutants
         .iter()
-        .filter(|m| !matches!(m.result, Tested::Caught | Tested::Unviable))
+        .filter(|m| m.unproved())
         .map(name)
         .collect();
     let Some(nearest) = standing.iter().min_by_key(|n| distance(named, n)) else {

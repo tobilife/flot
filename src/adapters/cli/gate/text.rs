@@ -104,7 +104,7 @@ pub(super) fn gated(envelope: &Envelope, path: &Path) -> String {
     for reason in &receipt.reasons {
         text.push(format!("  - {reason}"));
     }
-    for mutant in receipt.mutants.iter().filter(|m| m.diff.is_some()) {
+    for mutant in receipt.mutants.iter().filter(|m| m.unproved()) {
         text.push(String::new());
         text.push(name(mutant));
         // The lines it changes; the receipt holds the whole diff.
@@ -179,7 +179,7 @@ fn next(envelope: &Envelope, path: &Path) -> Option<String> {
         .receipt
         .mutants
         .iter()
-        .find(|m| m.diff.is_some() && m.allowed.is_none())
+        .find(|m| m.unproved() && m.allowed.is_none())
         .filter(|_| envelope.receipt.verdict == Verdict::Fail)?;
     Some(format!(
         "next  write or tighten a test that fails on each mutation above and passes on the code as committed, and commit it\n      a mutant no test can tell apart from the code is a person's to allow: flot gate allow {} {} --reason '…'",

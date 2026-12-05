@@ -35,6 +35,11 @@ read only a function's lines up to the end of its signature, and refused
 such a mutant as the same as the code it mutates: on pallets/itsdangerous,
 commits that changed `TimestampSigner.unsign` were an ERROR.
 
+A Java mutant no test caught is named: in `flot gate`'s output, with what
+to do next, in the pull request comment and as an annotation on its line.
+Before, only a mutant with a diff was, and PIT gives none, so a FAIL of
+Java named none of the mutants it failed on.
+
 ## 0.5.0
 
 `flot gate` judges Python with the project's own mutmut, JavaScript and

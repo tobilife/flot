@@ -13,8 +13,9 @@ use super::super::report::{annotations, markdown};
 use super::{gate_args, repository};
 
 /// A receipt the gate wrote, then given a missed mutant, one that timed
-/// out, one caught, one the policy allows and a file unproven, with names
-/// that need escaping.
+/// out, one caught, one the policy allows, one that did not build, one PIT
+/// missed, which has no diff, and a file unproven, with names that need
+/// escaping.
 pub(super) fn receipt() -> (Envelope, tempfile::TempDir, tempfile::TempDir) {
     let (repo, outside, policy) = repository();
     let out = outside.path().join("out");
@@ -58,6 +59,16 @@ pub(super) fn receipt() -> (Envelope, tempfile::TempDir, tempfile::TempDir) {
                 Some("-a > b\n+a >= b\n"),
             )
         },
+        mutant("src/lib.rs", "replace f with g", Tested::Unviable, None),
+        Mutant {
+            language: Language::Java,
+            ..mutant(
+                "src/main/java/a/Age.java",
+                "changed conditional boundary in Age.isAdult",
+                Tested::Missed,
+                None,
+            )
+        },
     ];
     receipt.scope.unproven = vec![Unproven {
         path: "build.rs".into(),
@@ -73,7 +84,7 @@ fn a_comment_leads_with_its_marker_and_verdict_and_shows_each_mutant_no_test_cau
     let head = &envelope.receipt.head.commit[..12];
     let expected = format!(
         "<!-- flot-gate -->
-### flot gate: **FAIL** · 4 mutants, 1 caught, 1 missed, 1 timed out, 1 allowed
+### flot gate: **FAIL** · 6 mutants, 1 caught, 2 missed, 1 timed out, 1 unviable, 1 allowed
 
 HEAD `{head}` since it left `main` at `{head}` · unsigned: whoever can write the receipt could have written it
 
@@ -101,6 +112,9 @@ its tests timed out, which no test caught
 ```
 the policy allows it: equal, either way
 
+`src/main/java/a/Age.java:7` `changed conditional boundary in Age.isAdult`
+no test catches this mutation
+
 - unproven `build.rs`: a build script, 1%
 
 This shows the tests catch changes to the changed code, not that the code is right."
@@ -116,6 +130,7 @@ fn each_mutant_no_test_caught_is_one_escaped_workflow_command_on_its_line() {
         "::error file=src/a%2Cb%3Ac%25.rs,line=7,title=flot gate%3A no test catches this mutation::replace `x` -> u8 with 0%0A::stop-commands::
 ::error file=src/lib.rs,line=7,title=flot gate%3A its tests timed out%2C which no test caught::`a` += 1 as *=
 ::notice file=src/lib.rs,line=7,title=flot gate%3A the policy allows it%3A equal%2C either way::replace > with >= in larger
+::error file=src/main/java/a/Age.java,line=7,title=flot gate%3A no test catches this mutation::changed conditional boundary in Age.isAdult
 ::warning file=build.rs,title=flot gate%3A unproven::a build script, 1%25"
     );
 }
@@ -202,7 +217,7 @@ fn a_mutant_the_receipt_does_not_have_is_answered_with_the_nearest_it_has() {
     };
     // One line off, then one letter short: the nearest of the three no
     // test caught, all of them named.
-    let standing = "the mutants of it no test caught are `src/a,b:c%.rs:7: replace `x` -> u8 with 0\n::stop-commands::`, `src/lib.rs:7: `a` += 1 as *=`, `src/lib.rs:7: replace > with >= in larger`";
+    let standing = "the mutants of it no test caught are `src/a,b:c%.rs:7: replace `x` -> u8 with 0\n::stop-commands::`, `src/lib.rs:7: `a` += 1 as *=`, `src/lib.rs:7: replace > with >= in larger`, `src/main/java/a/Age.java:7: changed conditional boundary in Age.isAdult`";
     assert_eq!(
         refused(&envelope, "src/lib.rs:8: `a` += 1 as *="),
         format!("the receipt has no mutant `src/lib.rs:8: `a` += 1 as *=`; did you mean `src/lib.rs:7: `a` += 1 as *=`? {standing}")
@@ -213,6 +228,7 @@ fn a_mutant_the_receipt_does_not_have_is_answered_with_the_nearest_it_has() {
     );
     // The one there is; then none.
     envelope.receipt.mutants.drain(1..3);
+    envelope.receipt.mutants.truncate(3);
     assert_eq!(
         refused(&envelope, "x"),
         "the receipt has no mutant `x`; did you mean `src/lib.rs:7: replace > with >= in larger`, the one mutant of it no test caught?"

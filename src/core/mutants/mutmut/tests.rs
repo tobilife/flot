@@ -219,3 +219,69 @@ fn a_meta_that_does_not_place_a_mutant_is_refused() {
         Some("mutmut's .meta is malformed")
     );
 }
+
+/// Functions as mutmut 3.10 writes them: a method whose signature takes
+/// lines, a comment and a string among them, and a function whose default
+/// mutmut mutates on its `def` line.
+const SIGNED: &str = r#"class Signer:
+    def xǁSignerǁunsign__mutmut_orig(  # (
+        self,
+        value: str = "(",
+    ) -> bytes:
+        try:
+            return decode(value)
+        except ValueError:
+            raise Bad("Malformed")
+
+    def xǁSignerǁunsign__mutmut_1(  # (
+        self,
+        value: str = "(",
+    ) -> bytes:
+        try:
+            return decode(value)
+        except ValueError:
+            raise Bad(None)
+
+    def xǁSignerǁunsign__mutmut_2(  # (
+        self,
+        value: str = "XX(XX",
+    ) -> bytes:
+        try:
+            return decode(value)
+        except ValueError:
+            raise Bad("Malformed")
+
+
+def x_sha__mutmut_orig(string: bytes = b"") -> t.Any:
+    return sha1(string)
+
+
+def x_sha__mutmut_1(string: bytes = b"XXXX") -> t.Any:
+    return sha1(string)
+"#;
+
+#[test]
+fn a_mutant_past_a_signature_of_many_lines_or_in_a_default_is_read() {
+    let said = |name: &str| change(SIGNED, name).unwrap();
+    assert_eq!(
+        said("m.xǁSignerǁunsign__mutmut_1"),
+        (
+            "replace raise Bad(\"Malformed\") with raise Bad(None) in Signer.unsign".to_string(),
+            "-            raise Bad(\"Malformed\")\n+            raise Bad(None)\n".to_string()
+        )
+    );
+    assert_eq!(
+        said("m.xǁSignerǁunsign__mutmut_2"),
+        (
+            "replace value: str = \"(\", with value: str = \"XX(XX\", in Signer.unsign".to_string(),
+            "-        value: str = \"(\",\n+        value: str = \"XX(XX\",\n".to_string()
+        )
+    );
+    assert_eq!(
+        said("m.x_sha__mutmut_1"),
+        (
+            "replace def sha(string: bytes = b\"\") -> t.Any: with def sha(string: bytes = b\"XXXX\") -> t.Any: in sha".to_string(),
+            "-def sha(string: bytes = b\"\") -> t.Any:\n+def sha(string: bytes = b\"XXXX\") -> t.Any:\n".to_string()
+        )
+    );
+}

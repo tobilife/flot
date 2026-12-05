@@ -29,6 +29,12 @@ the v6 timestamp, all bit shifts and masks, had no mutant before and was
 unproven; it now fails, 8 to 10 of its 14 mutants missed (which, as uuid's
 v6 test reads the clock, varies from run to run).
 
+A Python mutant mutmut made past a signature that takes more than one line,
+or in the `def` line itself, as in a default, is judged. Before, the gate
+read only a function's lines up to the end of its signature, and refused
+such a mutant as the same as the code it mutates: on pallets/itsdangerous,
+commits that changed `TimestampSigner.unsign` were an ERROR.
+
 ## 0.5.0
 
 `flot gate` judges Python with the project's own mutmut, JavaScript and

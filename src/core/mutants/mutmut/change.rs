@@ -3,9 +3,11 @@
 
 use anyhow::{bail, Context, Result};
 
-/// The lines of the function `name` defines in `text`, but its `def` line:
-/// those past it that are blank or indented more than it.
-fn body<'a>(text: &'a str, name: &str) -> Option<Vec<&'a str>> {
+/// The lines of the function `name` defines in `text`, read alike for
+/// each copy mutmut makes of it: its signature, however many lines it
+/// takes, with `name` made `own`, and its body, the lines past the
+/// signature that are blank or indented more than its `def`.
+fn body(text: &str, name: &str, own: &str) -> Option<Vec<String>> {
     let mut lines = text.lines();
     let indent = |line: &str| line.len() - line.trim_start().len();
     let def = lines.by_ref().find(|line| {
@@ -16,11 +18,36 @@ fn body<'a>(text: &'a str, name: &str) -> Option<Vec<&'a str>> {
             .is_some_and(|rest| rest.starts_with('('))
     })?;
     let depth = indent(def);
-    Some(
+    let mut read = vec![def.replacen(name, own, 1)];
+    let mut open = brackets(def);
+    while open > 0 {
+        let line = lines.next()?;
+        open += brackets(line);
+        read.push(line.to_string());
+    }
+    read.extend(
         lines
             .take_while(|line| line.trim().is_empty() || indent(line) > depth)
-            .collect(),
-    )
+            .map(String::from),
+    );
+    Some(read)
+}
+
+/// How many more brackets `line` opens than it closes, outside its strings
+/// and its comment.
+fn brackets(line: &str) -> i64 {
+    let (mut open, mut quote) = (0, None);
+    for c in line.chars() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (None, '"' | '\'') => quote = Some(c),
+            (None, '#') => break,
+            (None, '(' | '[' | '{') => open += 1,
+            (None, ')' | ']' | '}') => open -= 1,
+            _ => {}
+        }
+    }
+    open
 }
 
 /// The function a mutant's name names, as a person reads it: `Gate.ok` for
@@ -43,9 +70,12 @@ pub fn change(mutated: &str, name: &str) -> Result<(String, String)> {
         .map(|(mangled, _)| mangled)
         .with_context(|| format!("{name} is not the name of a mutant of mutmut's"))?;
     let missing = || format!("mutmut wrote no function of {name}");
-    let mutant = body(mutated, own).with_context(missing)?;
-    let original = body(mutated, &format!("{mangled}__mutmut_orig")).with_context(missing)?;
-    let trailing = |lines: &[&str]| {
+    let read = function(mangled);
+    let read = read.rsplit('.').next().unwrap_or(&read);
+    let mutant = body(mutated, own, read).with_context(missing)?;
+    let orig = format!("{mangled}__mutmut_orig");
+    let original = body(mutated, &orig, read).with_context(missing)?;
+    let trailing = |lines: &[String]| {
         lines
             .iter()
             .rev()
@@ -54,12 +84,12 @@ pub fn change(mutated: &str, name: &str) -> Result<(String, String)> {
     };
     let mutant = &mutant[..mutant.len() - trailing(&mutant)];
     let original = &original[..original.len() - trailing(&original)];
-    let same = |a: &[&str], b: &[&str]| a.iter().zip(b).take_while(|(a, b)| a == b).count();
+    let same = |a: &[String], b: &[String]| a.iter().zip(b).take_while(|(a, b)| a == b).count();
     let head = same(original, mutant);
     let rest = (original.len().min(mutant.len())) - head;
     let tail = same(
-        &original.iter().rev().copied().collect::<Vec<_>>(),
-        &mutant.iter().rev().copied().collect::<Vec<_>>(),
+        &original.iter().rev().cloned().collect::<Vec<_>>(),
+        &mutant.iter().rev().cloned().collect::<Vec<_>>(),
     )
     .min(rest);
     let removed = &original[head..original.len() - tail];
@@ -67,7 +97,7 @@ pub fn change(mutated: &str, name: &str) -> Result<(String, String)> {
     if removed.is_empty() && added.is_empty() {
         bail!("{name} is the same as the code it mutates");
     }
-    let joined = |lines: &[&str]| {
+    let joined = |lines: &[String]| {
         let words: Vec<&str> = lines
             .iter()
             .map(|line| line.trim())
@@ -84,7 +114,7 @@ pub fn change(mutated: &str, name: &str) -> Result<(String, String)> {
             function(mangled)
         ),
     };
-    let lines = |sign: char, lines: &[&str]| -> String {
+    let lines = |sign: char, lines: &[String]| -> String {
         lines.iter().map(|line| format!("{sign}{line}\n")).collect()
     };
     Ok((mutation, lines('-', removed) + &lines('+', added)))

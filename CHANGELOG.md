@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 `docs/agents.md` is now `docs/coding-agents.md`: on a case-insensitive file
 system it was the same file as `docs/AGENTS.md`, which coding agents load as

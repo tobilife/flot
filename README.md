@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-Latest release **0.6.0**: `flot gate` judges Go with gremlins and Java with PIT, and is measured on public projects in all five languages it judges · [changelog](CHANGELOG.md)
+Latest release **0.7.0**: flot proves its own changes with `flot gate`, a change only to tests or moved code stands on its proof, and a count of one reads in the singular · [changelog](CHANGELOG.md)
 
 </div>
 
@@ -46,7 +46,7 @@ though a flow's step can run a mutation tester as well.
 | To | Run |
 |---|---|
 | check an agent's commit on your machine | `flot gate` in the repository: HEAD since where it left `main` |
-| fail a pull request whose tests do not catch its change | the action `tobilife/flot/gate@v0.6.0` in a workflow ([in CI](docs/ci.md#the-gate-action)) |
+| fail a pull request whose tests do not catch its change | the action `tobilife/flot/gate@v0.7.0` in a workflow ([in CI](docs/ci.md#the-gate-action)) |
 | let the agent check itself before it says "tested" | `claude mcp add flot -- flot mcp`, or the Claude Code plugin ([Connect your agent](#connect-your-agent-mcp)) |
 | accept a mutant no test could tell apart from the code | `flot gate allow RECEIPT 'FILE:LINE: MUTATION' --reason '…'`, and add what it prints to the policy |
 | show a receipt came from your gate, not the agent | `flot gate key`, `flot gate --key`, `flot gate verify --trust` |
@@ -123,7 +123,7 @@ and an annotation on each line no test caught a mutant of
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # where HEAD left the base
-      - uses: tobilife/flot/gate@v0.6.0
+      - uses: tobilife/flot/gate@v0.7.0
         with:
           policy: .github/flot-gate.toml   # optional
 ```

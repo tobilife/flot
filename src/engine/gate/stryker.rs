@@ -19,6 +19,7 @@ use super::{past_budget, quoted, Step, Told};
 
 mod config;
 mod events;
+mod plugins;
 
 pub use config::{config, runner};
 
@@ -107,7 +108,14 @@ pub fn test(stryker: &Stryker, scratch: &Scratch, root: &Path) -> Result<Tested>
     let report = named(out, project, "stryker-report.json");
     let events = named(out, project, "stryker-events");
     let runner = runner(stryker.policy, &packages(scratch, project));
-    let config = config(stryker, &runner, &report, &events);
+    let mut config = config(stryker, &runner, &report, &events);
+    let dirs: Vec<_> = crate::core::gate::ancestors(project)
+        .iter()
+        .map(|dir| scratch.at(dir))
+        .collect();
+    if let Some(plugins) = plugins::plugins(&dirs) {
+        config["plugins"] = plugins.into();
+    }
     let path = named(out, project, "stryker.config.json");
     std::fs::write(&path, serde_json::to_vec_pretty(&config)?)
         .with_context(|| format!("cannot write {}", path.display()))?;

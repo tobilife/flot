@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 `flot gate` judges Go with gremlins: a changed `.go` file is judged in the
 nearest directory above it with a `go.mod`, in a checkout of HEAD outside

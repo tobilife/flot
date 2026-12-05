@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-最新版本 **0.5.0**：`flot gate` 用项目自己的 mutmut 评判 Python，评判工作区中以及预算用尽时的 JavaScript 和 TypeScript，并可将所有语言分片；在 flot 自身一个含 199 个 mutant 的改动上，比单独使用 cargo-mutants 快约六倍 · [更新日志](../../CHANGELOG.md)
+最新版本 **0.6.0**：`flot gate` 用 gremlins 评判 Go，用 PIT 评判 Java，并在它评判的全部五种语言的公开项目上做了测量 · [更新日志](../../CHANGELOG.md)
 
 </div>
 
@@ -42,7 +42,7 @@
 | 想要 | 运行 |
 |---|---|
 | 在本机检查智能体的提交 | 在仓库中运行 `flot gate`：HEAD 自离开 `main` 以来的改动 |
-| 让测试发现不了改动的 pull request 失败 | 在工作流中使用 action `tobilife/flot/gate@v0.5.0`（[在 CI 中](../ci.md#the-gate-action)） |
+| 让测试发现不了改动的 pull request 失败 | 在工作流中使用 action `tobilife/flot/gate@v0.6.0`（[在 CI 中](../ci.md#the-gate-action)） |
 | 让智能体在说"已测试"之前先自查 | `claude mcp add flot -- flot mcp`，或 Claude Code 插件（[MCP 服务器](../mcp.md)） |
 | 接受任何测试都无法与代码区分的 mutant | `flot gate allow RECEIPT 'FILE:LINE: MUTATION' --reason '…'`，把它的输出加入策略 |
 | 证明收据来自你的门禁而不是智能体 | `flot gate key`、`flot gate --key`、`flot gate verify --trust` |
@@ -111,7 +111,7 @@ gremlins 生成），以及 Java（mutant 由 PIT 生成）。
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # where HEAD left the base
-      - uses: tobilife/flot/gate@v0.5.0
+      - uses: tobilife/flot/gate@v0.6.0
         with:
           policy: .github/flot-gate.toml   # optional
 ```

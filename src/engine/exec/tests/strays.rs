@@ -52,8 +52,10 @@ fn a_process_that_leaves_the_group_cannot_hold_the_step_open() {
         "{outcome:?}"
     );
     assert_eq!(outcome.stdout, b"early\n");
+    // Well short of the escapee's 30 s, which a step it held open would
+    // take; a loaded Windows runner has taken over 9 s to start perl.
     assert!(
-        started.elapsed() < Duration::from_secs(8),
+        started.elapsed() < Duration::from_secs(20),
         "{:?}",
         started.elapsed()
     );

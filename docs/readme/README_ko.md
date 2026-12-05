@@ -20,7 +20,7 @@
 
 <code>cargo install flot-cli</code>
 
-최신 릴리스 **0.4.0**: `flot gate`가 프로젝트의 StrykerJS로 TypeScript와 JavaScript를 판정하고, 예산이 다하면 테스트한 것만으로 판정을 내리며, 큰 변경은 `--shard`와 `flot gate merge`로 CI 러너 여럿에 나눠 돌립니다 · [변경 기록](../../CHANGELOG.md)
+최신 릴리스 **0.5.0**: `flot gate`가 프로젝트의 mutmut으로 Python을 판정하고, 워크스페이스와 예산 초과 시의 JavaScript·TypeScript를 판정하며, 모든 언어를 샤드로 나눕니다. 뮤턴트 199개인 flot 자신의 변경에서 cargo-mutants만 쓸 때보다 약 6배 빠릅니다 · [변경 기록](../../CHANGELOG.md)
 
 </div>
 
@@ -44,7 +44,7 @@
 | 하려는 일 | 실행할 것 |
 |---|---|
 | 내 컴퓨터에서 에이전트의 커밋 검사 | 저장소에서 `flot gate`: HEAD가 `main`에서 갈라진 이후의 변경 |
-| 테스트가 변경을 잡지 못하는 pull request 실패시키기 | 워크플로에 action `tobilife/flot/gate@v0.4.0` ([CI에서](../ci.md#the-gate-action)) |
+| 테스트가 변경을 잡지 못하는 pull request 실패시키기 | 워크플로에 action `tobilife/flot/gate@v0.5.0` ([CI에서](../ci.md#the-gate-action)) |
 | 에이전트가 "테스트했다"고 말하기 전에 스스로 검사하게 하기 | `claude mcp add flot -- flot mcp`, 또는 Claude Code 플러그인 ([MCP 서버](../mcp.md)) |
 | 어떤 테스트로도 코드와 구별할 수 없는 뮤턴트 받아들이기 | `flot gate allow RECEIPT 'FILE:LINE: MUTATION' --reason '…'`가 출력한 것을 정책에 추가 |
 | 영수증을 에이전트가 아니라 내 게이트가 썼음을 보이기 | `flot gate key`, `flot gate --key`, `flot gate verify --trust` |
@@ -117,7 +117,7 @@ StrykerJS가 만듦), Python(뮤턴트는 mutmut이 만듦)을 판정합니다.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # where HEAD left the base
-      - uses: tobilife/flot/gate@v0.4.0
+      - uses: tobilife/flot/gate@v0.5.0
         with:
           policy: .github/flot-gate.toml   # optional
 ```

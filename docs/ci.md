@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # where HEAD left the base
-      - uses: tobilife/flot/gate@v0.4.0
+      - uses: tobilife/flot/gate@v0.5.0
         with:
           policy: .github/flot-gate.toml   # optional
 ```
@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: tobilife/flot/gate@v0.4.0
+      - uses: tobilife/flot/gate@v0.5.0
         with:
           policy: .github/flot-gate.toml
           shard: ${{ matrix.shard }}/4
@@ -78,7 +78,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # the policy as the base has it
-      - uses: tobilife/flot/gate@v0.4.0
+      - uses: tobilife/flot/gate@v0.5.0
         with:
           policy: .github/flot-gate.toml
           merge: "true"
@@ -110,7 +110,7 @@ jobs:
       pull-requests: write   # for the comment
     steps:
       - uses: actions/checkout@v4
-      - uses: tobilife/flot@v0.4.0
+      - uses: tobilife/flot@v0.5.0
 ```
 
 The report goes to the job summary and, on a pull request, into one comment

@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+`flot gate` judges Python with the project's own mutmut, JavaScript and
+TypeScript in workspaces and past the budget, and every language in
+shards; it runs about six times faster than cargo-mutants alone on flot's
+own change of 199 mutants, and cargo-nextest can run its tests.
 
 `flot gate --shard k/n` judges JavaScript, TypeScript and Python too:
 Python by every `n`th mutant mutmut lists of the changed lines, across the

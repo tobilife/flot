@@ -34,7 +34,7 @@
 
 | 问题 | 命令 | 需要什么 | 得到什么 |
 |---|---|---|---|
-| 测试能发现这次改动吗？ | `flot gate` | Rust（已安装 cargo-mutants）、JavaScript 和 TypeScript（项目 `devDependencies` 中有 StrykerJS）或 Python（开发依赖中有 mutmut）的 git 仓库；无需配置 | 带理由的 `PASS`、`FAIL`、`UNPROVEN` 或 `ERROR`，测试发现不了改动的每一行，以及可签名、合并前会被检查的收据 |
+| 测试能发现这次改动吗？ | `flot gate` | Rust（已安装 cargo-mutants）、JavaScript 和 TypeScript（项目 `devDependencies` 中有 StrykerJS）、Python（开发依赖中有 mutmut）或 Go（已安装 gremlins）的 git 仓库；无需配置 | 带理由的 `PASS`、`FAIL`、`UNPROVEN` 或 `ERROR`，测试发现不了改动的每一行，以及可签名、合并前会被检查的收据 |
 | 工作的每一步都执行了吗，每项声明都得到证明了吗？ | `flot run` | 列出各步骤的 `flot.toml`，每项声明配一条证明它的命令 | 只有在每项声明都被证明时才是 `passed` 的运行记录；输入未变的步骤会被复用，可签名并交给评审者 |
 
 两者各自独立：门禁不需要流程，流程也不需要门禁，不过流程的步骤也可以运行变异测试工具。
@@ -100,7 +100,8 @@ receipt  /home/tobilife/.local/state/flot/gate/19230cfeabd7/b545277a8683-1796369
 构建的 mutant、只有删除、改动了构建文件、代码所用的语言没有对应的测试工具），`3` ERROR，每种
 都附带原因。**局限：** 它只说明测试能发现对改动代码的改动，不说明代码正确；固定了错误行为的
 测试也会捕获它的每个 mutant。它评判 Rust（mutant 由 cargo-mutants 生成）、JavaScript 和
-TypeScript（mutant 由 StrykerJS 生成），以及 Python（mutant 由 mutmut 生成）。
+TypeScript（mutant 由 StrykerJS 生成）、Python（mutant 由 mutmut 生成），以及 Go（mutant 由
+gremlins 生成）。
 
 **在 pull request 上**，action 对每个提交运行门禁，按基准分支中的版本读取策略，并把报告写进
 作业摘要和一条评论，还会在每一行没有测试捕获其 mutant 的代码上加一条注解
@@ -131,8 +132,9 @@ TypeScript 用项目自己的 StrykerJS：项目在 `devDependencies` 中写上 
 其上方最近的、`package.json` 写明 StrykerJS 的包中评判，并从最近的 lockfile 所在处安装。Python
 用项目自己的 mutmut（3.10 或更高）：项目把它和 pytest 一起写在开发依赖中。门禁在检出的 HEAD
 中安装项目（策略未另行指定时为 `uv sync`）并在那里运行 mutmut，每个改动的文件在其上方最近的、
-有 `pyproject.toml`、`setup.py` 或 `setup.cfg` 的目录中评判。有多种语言的仓库由各语言的测试
-工具共同评判，只有一份收据。
+有 `pyproject.toml`、`setup.py` 或 `setup.cfg` 的目录中评判。Go 用 gremlins：
+`go install github.com/go-gremlins/gremlins/cmd/gremlins@latest`，每个改动的文件在其上方最近的、
+有 `go.mod` 的目录中评判。有多种语言的仓库由各语言的测试工具共同评判，只有一份收据。
 
 **运行。** 门禁评判的是提交，所以先提交：工作树中有 HEAD 没有的改动时结果是 `ERROR`。
 
@@ -190,7 +192,7 @@ flot gate verify /tmp/gate-42/receipt.json --policy ~/gate/policy.toml --trust e
 `--annotations` 打印在每个测试未发现 mutant 的行上做标记的 GitHub 工作流命令。
 
 **一个 runner 跑不完的改动**可以分片，每片在各自的 runner 上运行，再合并成与整体运行一次门禁相同
-的判定（Rust 和 Python 按变异体分片，JavaScript 和 TypeScript 按改动行的连续段分片，
+的判定（Rust 和 Python 按变异体分片，JavaScript、TypeScript 和 Go 按改动行的连续段分片，
 [分片](../gate.md#shards)）：
 
 ```bash
@@ -557,10 +559,11 @@ flot 根据命令、每个输入的内容、证明命令以及上游步骤的收
 <details>
 <summary><strong>门禁评判哪些语言？</strong></summary>
 
-Rust、JavaScript 和 TypeScript，以及 Python。Rust 的 mutant 由 cargo-mutants 生成；JavaScript 和
+Rust、JavaScript 和 TypeScript、Python，以及 Go。Rust 的 mutant 由 cargo-mutants 生成；JavaScript 和
 TypeScript 的 mutant 由项目自己的 StrykerJS 在工作树之外检出的 HEAD 中、按门禁写出的配置生成
 （[JavaScript 和 TypeScript](../gate.md#javascript-and-typescript)）；Python 的 mutant 由项目自己的
-mutmut 在那里生成，只测试改动行的 mutant（[Python](../gate.md#python)）。门禁识别为 Go、
+mutmut 在那里生成，只测试改动行的 mutant（[Python](../gate.md#python)）；Go 的 mutant 由
+gremlins 在那里只对改动行生成（[Go](../gate.md#go)）。门禁识别为
 Java、Kotlin、C#、Scala、PHP、Ruby、Swift、C、C++、Dart 或 Elixir 的改动文件，会被标明尚无
 变异测试工具，因此该改动是 `UNPROVEN`，而不是只评判了其余部分的 `PASS`。文档和配置被列为
 `other`。流程的 `mutants` 步骤可以运行任何按变异测试报告格式（mutation testing report schema）

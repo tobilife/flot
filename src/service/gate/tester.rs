@@ -14,10 +14,12 @@ use crate::engine::exec::StopSignal;
 use crate::engine::gate::Told;
 
 mod cargo;
+mod gremlins;
 mod mutmut;
 mod stryker;
 
 pub(super) use cargo::CargoMutants;
+pub(super) use gremlins::{go_module, Gremlins};
 pub(super) use mutmut::{python_project, Mutmut};
 pub(super) use stryker::{js_package, StrykerJs};
 

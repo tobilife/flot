@@ -118,7 +118,7 @@ pub fn gate(request: &Request) -> Result<Gated> {
         None => None,
     };
     let change = run::change(root, request.base)?;
-    // A project of JavaScript, TypeScript or Python may be a directory
+    // A project of JavaScript, TypeScript, Python or Go may be a directory
     // below the top.
     let projects = || {
         crate::core::mutants::files(&change.whole).is_ok_and(|files| {
@@ -132,16 +132,19 @@ pub fn gate(request: &Request) -> Result<Gated> {
                         gate::project_of(&file.path, |dir| tester::python_project(root, dir))
                             .is_some()
                     }
+                    Some(gate::Language::Go) => {
+                        gate::project_of(&file.path, |dir| tester::go_module(root, dir)).is_some()
+                    }
                     _ => false,
                 })
         })
     };
-    let tops = ["Cargo.toml", "package.json"]
+    let tops = ["Cargo.toml", "package.json", "go.mod"]
         .iter()
         .chain(&gate::PY_PROJECT)
         .any(|name| root.join(name).is_file());
     if !tops && !projects() {
-        bail!("flot gate judges Rust, JavaScript or TypeScript, and Python: the work tree has no Cargo.toml, package.json, pyproject.toml, setup.py or setup.cfg at its top, nor above a changed JavaScript, TypeScript or Python file");
+        bail!("flot gate judges Rust, JavaScript or TypeScript, Python, and Go: the work tree has no Cargo.toml, package.json, pyproject.toml, setup.py, setup.cfg or go.mod at its top, nor above a changed JavaScript, TypeScript, Python or Go file");
     }
     let out = match request.out {
         Some(out) => out.to_path_buf(),

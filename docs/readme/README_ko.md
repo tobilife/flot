@@ -35,7 +35,7 @@
 
 | 질문 | 명령 | 필요한 것 | 얻는 것 |
 |---|---|---|---|
-| 테스트가 변경을 잡아내는가? | `flot gate` | Rust(cargo-mutants 설치), JavaScript·TypeScript(프로젝트 `devDependencies`에 StrykerJS), Python(개발 의존성에 mutmut)인 git 저장소. 설정은 필요 없음 | 이유와 함께 `PASS`, `FAIL`, `UNPROVEN`, `ERROR` 중 하나, 테스트가 변경을 잡지 못하는 모든 줄, 서명할 수 있고 머지 전에 검사하는 영수증 |
+| 테스트가 변경을 잡아내는가? | `flot gate` | Rust(cargo-mutants 설치), JavaScript·TypeScript(프로젝트 `devDependencies`에 StrykerJS), Python(개발 의존성에 mutmut), Go(gremlins 설치)인 git 저장소. 설정은 필요 없음 | 이유와 함께 `PASS`, `FAIL`, `UNPROVEN`, `ERROR` 중 하나, 테스트가 변경을 잡지 못하는 모든 줄, 서명할 수 있고 머지 전에 검사하는 영수증 |
 | 작업의 모든 단계가 실행됐고 모든 주장이 증명됐는가? | `flot run` | 단계를 적은 `flot.toml`. 주장마다 그것을 증명하는 명령 | 모든 주장이 증명됐을 때만 `passed`인 기록된 실행. 입력이 그대로인 단계는 재사용되고, 서명해 리뷰어에게 넘길 수 있음 |
 
 둘은 따로 씁니다. 게이트는 플로우가 필요 없고, 플로우도 게이트가 필요 없습니다. 다만 플로우의
@@ -107,7 +107,8 @@ receipt  /home/tobilife/.local/state/flot/gate/19230cfeabd7/b545277a8683-1796369
 이유를 함께 알립니다. **한계:** 게이트는 바뀐 코드의 변경을 테스트가 잡는다는 것을 보일
 뿐, 코드가 옳다는 것을 보이지는 않습니다. 틀린 동작을 고정한 테스트도 그 동작의 뮤턴트를
 모두 잡습니다. Rust(뮤턴트는 cargo-mutants가 만듦), JavaScript·TypeScript(뮤턴트는
-StrykerJS가 만듦), Python(뮤턴트는 mutmut이 만듦)을 판정합니다.
+StrykerJS가 만듦), Python(뮤턴트는 mutmut이 만듦), Go(뮤턴트는 gremlins가 만듦)를
+판정합니다.
 
 **풀 리퀘스트에서는** 액션이 커밋마다 게이트를 돌리고, 정책은 기준 브랜치에 있는 그대로
 읽으며, 보고서를 잡 요약과 댓글 하나, 그리고 어떤 테스트도 뮤턴트를 잡지 못한 줄마다
@@ -141,8 +142,10 @@ JavaScript와 TypeScript는 프로젝트의 StrykerJS입니다. 프로젝트가 
 lockfile이 있는 곳에서 설치합니다. Python은 프로젝트의 mutmut(3.10 이상)입니다. 프로젝트가
 pytest와 함께 개발 의존성에 적어 둡니다. 게이트는 체크아웃한 HEAD에서 프로젝트를 설치하고(정책이
 따로 정하지 않으면 `uv sync`) 거기서 mutmut을 돌리며, 바뀐 파일마다 그 위로 가장 가까운
-`pyproject.toml`, `setup.py`, `setup.cfg`가 있는 디렉터리에서 판정합니다. 여러 언어가 있는
-저장소는 언어마다 그 테스트 도구로 판정하며 영수증은 하나입니다.
+`pyproject.toml`, `setup.py`, `setup.cfg`가 있는 디렉터리에서 판정합니다. Go는 gremlins입니다:
+`go install github.com/go-gremlins/gremlins/cmd/gremlins@latest`. 바뀐 파일마다 그 위로 가장
+가까운 `go.mod`가 있는 디렉터리에서 판정합니다. 여러 언어가 있는 저장소는 언어마다 그 테스트
+도구로 판정하며 영수증은 하나입니다.
 
 **실행.** 게이트는 커밋을 판정합니다. 먼저 커밋하세요. HEAD에 없는 변경이 워크트리에 있으면
 `ERROR`입니다.
@@ -205,7 +208,7 @@ flot gate verify /tmp/gate-42/receipt.json --policy ~/gate/policy.toml --trust e
 출력합니다.
 
 **러너 하나로는 버거운 변경**은 샤드로 나눠 러너마다 돌리고, 전체를 게이트 하나로 돌렸을 때와
-같은 판정으로 합칩니다(Rust와 Python은 뮤턴트로, JavaScript와 TypeScript는 바뀐 줄의 묶음으로
+같은 판정으로 합칩니다(Rust와 Python은 뮤턴트로, JavaScript, TypeScript, Go는 바뀐 줄의 묶음으로
 나눕니다, [샤드](../gate.md#shards)):
 
 ```bash
@@ -613,11 +616,12 @@ CLI가 있는 모든 에이전트입니다. Claude Code와 Codex 등록 방법�
 <details>
 <summary><strong>게이트는 어떤 언어를 판정하나요?</strong></summary>
 
-Rust, JavaScript·TypeScript, Python입니다. Rust의 뮤턴트는 cargo-mutants가 만들고,
+Rust, JavaScript·TypeScript, Python, Go입니다. Rust의 뮤턴트는 cargo-mutants가 만들고,
 JavaScript·TypeScript의 뮤턴트는 프로젝트의 StrykerJS가 워크트리 밖에 체크아웃한 HEAD에서
 게이트가 쓴 설정으로 만듭니다([JavaScript와 TypeScript](../gate.md#javascript-and-typescript)).
 Python의 뮤턴트는 프로젝트의 mutmut이 거기서 만들고, 바뀐 줄의 뮤턴트만 테스트합니다
-([Python](../gate.md#python)). 바뀐 파일이 게이트가 Go, Java, Kotlin, C#, Scala, PHP, Ruby, Swift, C, C++, Dart,
+([Python](../gate.md#python)). Go의 뮤턴트는 gremlins가 거기서 바뀐 줄에만 만듭니다
+([Go](../gate.md#go)). 바뀐 파일이 게이트가 Java, Kotlin, C#, Scala, PHP, Ruby, Swift, C, C++, Dart,
 Elixir로 알아보는 파일이면 아직 뮤테이션 테스트 도구가 없는 파일로 표시되므로, 그 변경은
 나머지만 판정한 `PASS`가 아니라 `UNPROVEN`이 됩니다. 문서와 설정 파일은 `other`로
 나열됩니다. 플로우의 `mutants` 단계는 뮤테이션 테스트 보고서 스키마(mutation testing

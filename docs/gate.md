@@ -145,18 +145,19 @@ changed file then is one of these, all in the receipt's `scope`:
 
 - **judged**: Rust cargo-mutants mutates, JavaScript and TypeScript
   with a `package.json` above it, which StrykerJS mutates
-  ([JavaScript and TypeScript](#javascript-and-typescript)), or Python with
+  ([JavaScript and TypeScript](#javascript-and-typescript)), Python with
   a `pyproject.toml`, `setup.py` or `setup.cfg` above it, which mutmut
-  mutates ([Python](#python)), its mutants tested;
+  mutates ([Python](#python)), or Go with a `go.mod` above it, which
+  gremlins mutates ([Go](#go)), its mutants tested;
 - **unproven**, with why: a file the policy names for review (by default
   `build.rs`, `.cargo/**`, `rust-toolchain*`: they change what is built
   without code a mutant changes), code cargo-mutants does not mutate (in no
   library, binary or proc-macro target, as an example or a build script),
   a file with `#[mutants::skip]`, which hides code from the mutants,
   JavaScript or TypeScript with no `package.json` above it, Python with no
-  project above it or that mutmut does not mutate, or code in a language
-  the gate has no mutation tester for yet, named with it ("flot gate has no
-  mutation tester for Go yet");
+  project above it or that mutmut does not mutate, Go with no `go.mod`
+  above it, or code in a language the gate has no mutation tester for yet,
+  named with it ("flot gate has no mutation tester for Java yet");
 - **deleted**: deleted, or a file the change only deletes lines of. A
   change that only deletes is `UNPROVEN`: no mutant shows a test catches a
   deletion;
@@ -164,15 +165,16 @@ changed file then is one of these, all in the receipt's `scope`:
 - **excluded**: by the policy's `exclude`;
 - **other**: not code, such as docs, styles or configuration, and Rust the
   policy's `rust.code` does not name, JavaScript and TypeScript its
-  `js.code` does not, or Python its `python.code` does not.
+  `js.code` does not, Python its `python.code` does not, or Go its
+  `go.code` does not.
 
 A file's language is told by its extension: JavaScript and TypeScript
 (`.ts .tsx .mts .cts .js .jsx .mjs .cjs`), Python (`.py`), Go (`.go`), Java
 (`.java`), Kotlin (`.kt .kts`), C# (`.cs`), Scala (`.scala`), PHP (`.php`),
 Ruby (`.rb`), Swift (`.swift`), C (`.c .h`), C++ (`.cc .cpp .cxx .hpp
 .hh`), Dart (`.dart`) and Elixir (`.ex .exs`). Rust, JavaScript,
-TypeScript and Python have a tester, so a change to any of the others that
-is not deleted or excluded is unproven.
+TypeScript, Python and Go have a tester, so a change to any of the others
+that is not deleted or excluded is unproven.
 
 A renamed file is a deletion and a new file: its new path is judged, what it
 only moved is left out. Code behind a feature is built and tested, since the
@@ -265,6 +267,42 @@ numbers its mutants anew.
 
 Tests that fail unmutated are an `ERROR` that shows mutmut's log.
 
+## Go
+
+A changed `.go` file is judged by
+[gremlins](https://github.com/go-gremlins/gremlins) in its module: the
+nearest directory above the file with a `go.mod`. gremlins is a program,
+not a dependency of the module, so the gate runs the one the policy's
+`go.gremlins` names (`gremlins`, from `go install
+github.com/go-gremlins/gremlins/cmd/gremlins@latest`; `go tool gremlins`
+for a module that pins it as a tool); the version that judged is in the
+receipt's `engines` (`gremlins 0.7.0`). Files of tests (`*_test.go`) are
+left out; `go.mod`, `go.sum`, `go.work`, `go.work.sum` and gremlins' own
+`.gremlins.yaml` are for review.
+
+The gate checks HEAD out into `scratch` in its output directory. gremlins
+mutates the lines a git diff adds since a commit, so the gate makes the
+module there a repository whose one commit holds each changed file without
+its changed lines, and leaves the files as HEAD has them: since that
+commit, the diff adds the changed lines alone. gremlins runs twice, by
+`--diff HEAD`, with its default mutators and `&&`/`||` and
+`break`/`continue` swapped: once dry, which runs the tests unmutated for
+their coverage and lists the mutants, and once to test them, `--workers`
+the policy's `jobs`. A mutant's mutation is the operator it replaces, what
+with, and the function, `replace >= with > in IsAdult`, and its code the
+digest of its line.
+
+| gremlins | The gate |
+|---|---|
+| `KILLED` | caught |
+| `LIVED`, `NOT COVERED` | missed: no test caught it, or none ran its code |
+| `TIMED OUT` | timed out |
+| `NOT VIABLE` | unviable |
+| `SKIPPED` | not counted |
+| one listed but never tested once gremlins is done | an `ERROR` |
+
+Tests that fail unmutated are an `ERROR` that shows gremlins' log.
+
 ## The policy
 
 The policy is a TOML file the orchestrator owns, outside the work tree, and
@@ -291,7 +329,7 @@ test_args = ["--", "--test-threads=4"]
 
 | Key | Default | What |
 |---|---|---|
-| `review` | Rust's `build.rs`, `**/build.rs`, `.cargo/**`, `**/.cargo/**`, `rust-toolchain`, `rust-toolchain.toml`, JavaScript's `package.json`, lockfiles, `.npmrc`, `tsconfig*.json` and the configuration of StrykerJS, vitest, vite, jest, mocha and babel, and Python's ([Python](#python)) | files a change to which is unproven |
+| `review` | Rust's `build.rs`, `**/build.rs`, `.cargo/**`, `**/.cargo/**`, `rust-toolchain`, `rust-toolchain.toml`, JavaScript's `package.json`, lockfiles, `.npmrc`, `tsconfig*.json` and the configuration of StrykerJS, vitest, vite, jest, mocha and babel, Python's ([Python](#python)) and Go's ([Go](#go)) | files a change to which is unproven |
 | `exclude` | `[]` | code files left unjudged (to cargo-mutants, `--exclude`) |
 | `jobs` | one a core, as many as fit in memory, at most 8 | mutants tested at once, never more than 8 |
 | `memory_mb` | 3072 | the MiB each process may hold, on Linux |
@@ -315,6 +353,8 @@ test_args = ["--", "--test-threads=4"]
 | `python.code` | `["**/*.py"]` | the files that are Python code |
 | `python.install` | `uv sync` | the command that installs the project in a checkout of HEAD outside the work tree |
 | `python.mutmut` | `uv run --no-sync mutmut` | the command that runs the project's mutmut there, as `.venv/bin/mutmut` for a project pip installs |
+| `go.code` | `["**/*.go"]` | the files that are Go code |
+| `go.gremlins` | `gremlins` | the command that runs gremlins in the module's directory of a checkout of HEAD outside the work tree |
 
 An empty file is a policy of the defaults, and so is no `--policy`: the
 receipt then holds the digest of no bytes, the same as an empty file's. A key the gate does not know is
@@ -376,12 +416,13 @@ an `ERROR` that says which step it ran out in.
 from the `k`th (counted from 0), as cargo-mutants lists them, so each shard
 has mutants of every file; of Python, every `n`th of those mutmut lists of
 the changed lines, across the projects in turn. StrykerJS lists none before
-it tests them, so of JavaScript and TypeScript a shard is every `n`th run
-of changed lines, which may leave a shard none. Its receipt says which
-shard it is in `shard` (`k`, `n`, how many mutants of Rust and Python the
-change has, `planned`, and the digest of their names and of the runs of
-JavaScript and TypeScript, `planned_digest`), and its first line is led by
-`SHARD 0/4`.
+it tests them, and gremlins none but of the lines it is given, so of
+JavaScript, TypeScript and Go a shard is every `n`th run of changed lines,
+which may leave a shard none. Its receipt says which shard it is in
+`shard` (`k`, `n`, how many mutants of Rust and Python the change has,
+`planned`, and the digest of their names and of the runs of JavaScript,
+TypeScript and Go, `planned_digest`), and its first line is led by `SHARD
+0/4`.
 It is no verdict on the change: the run exits 0 once the receipt is
 written, and `flot gate verify` refuses it, saying to merge the shards.
 
@@ -668,9 +709,14 @@ its own, and the schemata's tests, an endless mutant's among them
   ([Allowing a mutant](#allowing-a-mutant)).
 - Code for another platform than the one the gate runs on is not built
   there, so no test catches its mutants, as with a feature not built.
-- It judges Rust, JavaScript, TypeScript and Python; a change to code in
-  another language is unproven. When the budget runs out while StrykerJS
-  or mutmut tests one project, the gate judges what it tested there, but a
-  project it has not started then is an `ERROR`. A shard of JavaScript and
-  TypeScript is of runs of changed lines, not of mutants, so shards may
-  hold very different numbers of them ([Shards](#shards)).
+- It judges Rust, JavaScript, TypeScript, Python and Go; a change to code
+  in another language is unproven. When the budget runs out while
+  StrykerJS, mutmut or gremlins tests one project, the gate judges what it
+  tested there, but a project it has not started then is an `ERROR`. A
+  shard of JavaScript, TypeScript and Go is of runs of changed lines, not
+  of mutants, so shards may hold very different numbers of them
+  ([Shards](#shards)).
+- gremlins mutates operators alone (arithmetic, comparisons, `&&` and
+  `||`, `++` and `--`, assignments, `break` and `continue`): a changed line
+  with none of them, as one that only calls a function, has no mutant, and
+  a change to Go of only such lines is unproven.

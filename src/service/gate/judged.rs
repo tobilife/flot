@@ -12,7 +12,9 @@ use crate::core::mutants;
 use crate::engine::capacity;
 use crate::engine::gate::{self as run, Step};
 
-use super::tester::{js_package, python_project, CargoMutants, Job, Mutmut, StrykerJs, Tester};
+use super::tester::{
+    go_module, js_package, python_project, CargoMutants, Gremlins, Job, Mutmut, StrykerJs, Tester,
+};
 use super::told::Teller;
 use super::{keys, receipt, tested, Gated, Request};
 
@@ -57,6 +59,7 @@ pub(super) fn judged(
     let rust = root.join("Cargo.toml").is_file();
     let project = |language: Language, path: &str| match language {
         Language::Python => gate::project_of(path, |dir| python_project(root, dir)).is_some(),
+        Language::Go => gate::project_of(path, |dir| go_module(root, dir)).is_some(),
         _ => gate::project_of(path, |dir| js_package(root, dir)).is_some(),
     };
     let cargo = match rust {
@@ -97,7 +100,8 @@ pub(super) fn judged(
         .jobs
         .unwrap_or_else(|| capacity::jobs(cores, capacity::available(), memory))
         .min(capacity::MOST_JOBS);
-    let mut testers: Vec<Box<dyn Tester>> = vec![Box::new(StrykerJs), Box::new(Mutmut)];
+    let mut testers: Vec<Box<dyn Tester>> =
+        vec![Box::new(StrykerJs), Box::new(Mutmut), Box::new(Gremlins)];
     if let Some(engine) = cargo {
         testers.push(Box::new(CargoMutants { engine, nextest }));
     }

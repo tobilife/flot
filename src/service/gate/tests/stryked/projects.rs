@@ -146,7 +146,7 @@ fn only_a_change_to_javascript_with_a_project_above_it_needs_no_crate_or_package
     let failed = fixture.gate(&fixture.policy(EACH), None).err().unwrap();
     assert!(
         format!("{failed:#}")
-            .contains("at its top, nor above a changed JavaScript, TypeScript or Python file"),
+            .contains("at its top, nor above a changed JavaScript, TypeScript, Python or Go file"),
         "{failed:#}"
     );
 }

@@ -9,6 +9,8 @@ fn timeouts(allowed: bool) -> Policy {
     parse_policy(text).unwrap()
 }
 
+/// The policy's `[go]` table.
+mod go;
 /// What a change judges.
 mod judging;
 /// Code in each language, judged or named.

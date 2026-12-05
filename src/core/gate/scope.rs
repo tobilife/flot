@@ -23,7 +23,7 @@ pub struct Unproven {
 pub struct Scope {
     /// Code files with changed lines a mutation tester mutates: Rust
     /// files cargo-mutants mutates, JavaScript and TypeScript StrykerJS
-    /// does, Python mutmut does.
+    /// does, Python mutmut does, Go gremlins does.
     pub judged: Vec<String>,
     /// Files no mutant can prove, each with why.
     pub unproven: Vec<Unproven>,
@@ -43,7 +43,7 @@ pub struct Scope {
 /// given `judged`, the files of it left once what no mutant could tell is
 /// left out; `visited`, the files cargo-mutants mutates; `marked`, the
 /// files that hide code from it with `#[mutants::skip]`; and `project`,
-/// whether a JavaScript, TypeScript or Python file has a project, a
+/// whether a JavaScript, TypeScript, Python or Go file has a project, a
 /// directory above it where its tester runs.
 pub fn scope(
     whole: &[Changed],
@@ -80,7 +80,8 @@ pub fn scope(
             match Language::of(&path) {
                 // Code of a language the gate judges that the policy does
                 // not name as code is left to it.
-                None | Some(Language::Rust | Language::JavaScript | Language::Python) => {
+                None
+                | Some(Language::Rust | Language::JavaScript | Language::Python | Language::Go) => {
                     scope.other.push(path)
                 }
                 Some(_) if file.deleted => scope.deleted.push(path),
@@ -124,6 +125,10 @@ fn in_project(path: &str, policy: &Policy) -> Option<(Language, &'static str)> {
         Language::Python if Policy::matches(&policy.python.code, path) => Some((
             Language::Python,
             "no directory above it in the work tree has a pyproject.toml, setup.py or setup.cfg, where the gate runs mutmut",
+        )),
+        Language::Go if Policy::matches(&policy.go.code, path) => Some((
+            Language::Go,
+            "no directory above it in the work tree has a go.mod, where the gate runs gremlins",
         )),
         _ => None,
     }

@@ -38,6 +38,10 @@ mod unmutated;
 /// A gate past its budget once it tested a mutant: what it tested stands.
 mod budget;
 
+/// A change to Go, judged by gremlins.
+mod gos;
+/// The gate's run of gremlins, and each way it fails.
+mod gremlinsed;
 /// The gate's run of mutmut, and each way it fails.
 mod mutmutted;
 /// A change to Python, judged by mutmut.

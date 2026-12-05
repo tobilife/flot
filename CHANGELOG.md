@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+`flot gate` judges Go with gremlins: a changed `.go` file is judged in the
+nearest directory above it with a `go.mod`, in a checkout of HEAD outside
+the work tree, and only the mutants of its changed lines are tested, the
+tests run unmutated first for their coverage. gremlins mutates the lines a
+git diff adds, so the gate gives it a commit of each changed file without
+its changed lines. A mutant reads as `replace >= with > in IsAdult`. The
+policy's `go.gremlins` names how to run gremlins (`gremlins`); `go.mod`,
+`go.sum`, `go.work` and gremlins' own configuration are for review. Go is
+sharded by runs of changed lines, as JavaScript and TypeScript are.
+
 ## 0.5.0
 
 `flot gate` judges Python with the project's own mutmut, JavaScript and

@@ -9,7 +9,7 @@ description: Use in a Rust project before you say you added or fixed tests, or t
 changes (mutants) to the code the change touched, runs the tests on each,
 and passes only if a test fails on every one. It shows the tests catch the
 change, not that the code is right. It needs no `flot.toml`, judges Rust,
-JavaScript and TypeScript, and Python, and can take minutes.
+JavaScript and TypeScript, Python, and Go, and can take minutes.
 
 ## Before you say the change is tested
 

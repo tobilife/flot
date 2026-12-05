@@ -218,6 +218,27 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: "cargo test --locked --lib -- --ignored service::gate::tests::pythons::"
 
+  # The gate on Go: gremlins in a checkout of HEAD, a weak test FAIL, a
+  # strong one PASS. The test is ignored where Go is not set up.
+  gate-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: rust
+        name: The toolchain rust-toolchain.toml pins
+        shell: bash
+        run: echo "toolchain=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.7.0
+      - run: "cargo test --locked --lib -- --ignored service::gate::tests::gos::"
+
   msrv:
     runs-on: ubuntu-latest
     env:

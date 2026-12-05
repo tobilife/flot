@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+A flow's `[step.mutants]` reads a `flot gate` receipt as its report, besides
+the mutation testing report schema and cargo-mutants' `outcomes.json`:
+missed counts as survived, timed out and out of memory as such, unviable as
+untested, and a receipt of a change the gate could not prove whole, a file
+no mutant can prove or mutants its budget left untested, verifies nothing,
+saying which. flot's own `mutants` step now runs `flot gate` on the change
+since the proofs' commit, by a policy the proof writes (a budget of 1080 s
+within the step's 1200 s, test functions not mutated, build files not held
+for review), so the schemata find most of what the tests catch before
+cargo-mutants tests the rest; its `list` estimate is gone, the gate's budget
+bounding the run instead. CI's `action` job checks out the whole history,
+which the gate needs to find where HEAD left main.
+
 A process that left its step's process group is named in the limitation by
 the program it ran, beside its pid: "was stopped (`sh`, pid 2638031)". The
 pid alone, of a process already stopped, told nothing of what to look for.

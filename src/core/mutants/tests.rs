@@ -5,6 +5,7 @@ use super::place::span;
 use super::*;
 
 mod cargo;
+mod gate;
 mod schema;
 
 #[test]

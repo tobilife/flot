@@ -978,6 +978,18 @@ cargo가 실행된 곳(복사본) 기준 상대 경로로, 나머지는 절대 �
 파일 안의 함수나 블록에 붙은 `cfg`는 보지 못한다. 측정(#124, 17개 뮤턴트): 전 573초 FAIL(놓침 8개),
 후 349초 UNPROVEN(`macos.rs`), cargo-mutants에 간 뮤턴트 9개에서 1개.
 
+**구현 기록 (PR #126, 2026-12-05): flot 자신의 mutants 단계를 `flot gate`로 돌린다.** 사용자 승인(2026-12-05)으로
+`flot.toml`을 바꾼다. 이전 단계는 cargo-mutants만 돌려 20분 예산에 큰 변경(뮤턴트 88개, 약 1236초)이 넘쳤고,
+macOS `cfg` 코드의 뮤턴트를 Linux에서 "놓침"으로 보고해 #124가 D9로 머지됐다. 이제 단계의 `run`이 정책을
+직접 쓰고(`budget_secs = 1080`, `review = []`, `rust.exclude_re = ["tests::"]`) `flot gate --base
+"$FLOT_PROOFS_FROM"`을 돌리며, `report`는 게이트의 receipt다. 흐름의 mutants 리더는 receipt를 세 번째 형식으로
+읽는다: missed는 survived, timeout과 out of memory는 그대로, unviable은 untested. 게이트가 변경 전체를 증명하지
+못한 receipt(Unproven 파일, 예산으로 남은 뮤턴트)는 이유를 대며 거부해 주장이 unverified로 남는다. 허용
+목록과 겹치는 경우에도 구멍이 없도록 놓친 뮤턴트가 있어도 거부가 먼저다. `review = []`는 이전 단계와 같은 뜻을
+지킨다: cargo-mutants는 빌드 파일을 변이하지 않았고, 그 검토는 guard와 held의 몫이다. 게이트는 커밋된 HEAD만
+판정하므로 CI의 `action` 잡은 `fetch-depth: 0`으로 체크아웃한다. `proofs_from = "origin/main"`이라 이 PR 자신은
+main의 이전 단계로 검사되고, 새 단계는 머지 뒤 PR부터 쓰인다.
+
 ### 6.4 전체 언어 표와 언어별 설계 (M9–M13)
 
 사용자 수가 많은 순으로 대략 줄 세웠다. 공개 통계로 매긴 순서가 아니며, 이 순서로 확정한 것도

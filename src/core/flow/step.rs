@@ -112,7 +112,8 @@ pub struct Mutants {
     /// `$FLOT_MUTANTS_DIR`, an empty directory, to write its report in.
     pub run: String,
     /// Path of the report in `$FLOT_MUTANTS_DIR`: a mutation testing report
-    /// (the schema Stryker writes) or cargo-mutants' `outcomes.json`.
+    /// (the schema Stryker writes), cargo-mutants' `outcomes.json`, or a
+    /// `flot gate` receipt.
     pub report: String,
     /// The allow list, relative to the flow root: mutants a person accepts
     /// as surviving, each with a reason. A proof input of the step.

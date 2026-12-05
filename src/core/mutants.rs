@@ -2,14 +2,16 @@
 //! code, and which of them the proof's tests caught. A mutant that survived
 //! is a change to the code the proof cannot tell from the code itself.
 //!
-//! Two reports are read: the mutation testing report schema (Stryker and
-//! the tools that share it) and cargo-mutants' `outcomes.json`, with the
-//! `mutants.json` beside it that says which mutants were to be tested. Both
-//! place a mutant by 1-based line and column, its end excluded.
+//! Three reports are read: the mutation testing report schema (Stryker and
+//! the tools that share it), cargo-mutants' `outcomes.json`, with the
+//! `mutants.json` beside it that says which mutants were to be tested, and
+//! the receipt `flot gate` writes. The first two place a mutant by 1-based
+//! line and column, its end excluded.
 
 mod allow;
 mod cargo;
 mod changes;
+mod gate;
 pub mod gremlins;
 pub mod mutmut;
 pub mod pit;
@@ -82,9 +84,11 @@ pub fn read_report(
         cargo_mutants(value, planned, source, log)
     } else if value.get("schemaVersion").is_some() {
         schema(value, root)
+    } else if gate::is_receipt(&value) {
+        gate::gate(value)
     } else {
         bail!(
-            "the report is neither a mutation testing report (no `schemaVersion`) nor cargo-mutants' outcomes.json"
+            "the report is neither a mutation testing report (no `schemaVersion`), cargo-mutants' outcomes.json, nor a flot gate receipt"
         )
     }
 }

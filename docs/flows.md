@@ -918,7 +918,7 @@ With the moves left out it is 35 mutants, about 2m 17s.
 The estimate leaves out building each mutant, which on flot takes about
 as long again; a listing that fails tests no mutant either.
 
-`report` is the report's path in that directory, in one of two formats:
+`report` is the report's path in that directory, in one of three formats:
 
 - the mutation testing report schema, versions 1 and 2, which StrykerJS
   and the tools that share it write. `Killed` counts as caught, `Timeout`
@@ -934,6 +934,14 @@ as long again; a listing that fails tests no mutant either.
   process that ran out of memory, Rust's `memory allocation of N bytes
   failed` or a `SIGKILL`, which counts as out of memory. Run it from the
   flow root, which the report's paths are relative to.
+- the receipt [`flot gate`](gate.md) writes, its mutants as the gate found
+  them: missed counts as survived, timed out and out of memory as such,
+  unviable as untested. A receipt of a change the gate could not prove
+  whole, with a file no mutant can prove (one `cargo test` does not build
+  here, say) or mutants its budget left untested, verifies nothing, saying
+  which; an `ERROR` writes none. This repository's own `mutants` step runs
+  `flot gate --base "$FLOT_PROOFS_FROM"` by a policy it writes, so
+  [schemata](gate.md#schemata) find most of what the tests catch.
 
 A mutant that timed out or ran out of memory is not caught: no test told
 it apart, its tests only did not end or could not allocate. Either keeps

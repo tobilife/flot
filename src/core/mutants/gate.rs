@@ -8,6 +8,7 @@ use anyhow::{bail, Context, Result};
 
 use super::{Report, Survivor, Tested};
 use crate::core::gate::{Envelope, Mutant, Verdict};
+use crate::core::words::counted;
 
 /// Whether `value` is a gate receipt, as `flot gate` writes it.
 pub(super) fn is_receipt(value: &serde_json::Value) -> bool {
@@ -31,10 +32,11 @@ pub(super) fn gate(value: serde_json::Value) -> Result<Report> {
         .iter()
         .map(|file| format!("{}: {}", file.path, file.reason))
         .collect();
-    let untested = receipt.untested.len();
-    if untested > 0 {
-        let noun = if untested == 1 { "mutant" } else { "mutants" };
-        unproven.push(format!("{untested} {noun} its budget left untested"));
+    if !receipt.untested.is_empty() {
+        unproven.push(format!(
+            "{} its budget left untested",
+            counted(receipt.untested.len(), "mutant")
+        ));
     }
     if !unproven.is_empty() {
         let missed: Vec<String> = receipt

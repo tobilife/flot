@@ -200,3 +200,33 @@ fn every_test_target_is_run_by_a_step_of_the_self_check() {
         }
     }
 }
+
+/// The tools a workflow's `check` job installs, as `taiki-e/install-action`
+/// is told them.
+fn check_tools(workflow: &str) -> Vec<String> {
+    let text = read(workflow);
+    let job: Vec<&str> = text
+        .lines()
+        .skip_while(|line| *line != "  check:")
+        .skip(1)
+        .take_while(|line| !(line.starts_with("  ") && !line.starts_with("   ")))
+        .collect();
+    let mut tools: Vec<String> = job
+        .iter()
+        .filter_map(|line| line.trim().strip_prefix("tool: "))
+        .flat_map(|tools| tools.split(','))
+        .map(str::to_string)
+        .collect();
+    tools.sort();
+    tools
+}
+
+/// 0.5.0's release ran the tests without cargo-nextest, which CI's had, and
+/// failed before it built anything: the release's tests run with the tools
+/// CI's do.
+#[test]
+fn the_release_tests_with_the_tools_ci_tests_with() {
+    let ci = check_tools(".github/workflows/ci.yml");
+    assert!(ci.contains(&"cargo-nextest".to_string()), "{ci:?}");
+    assert_eq!(check_tools(".github/workflows/release.yml"), ci);
+}

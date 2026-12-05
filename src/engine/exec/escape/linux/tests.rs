@@ -168,6 +168,23 @@ fn an_orphan_of_a_command_this_flot_swept_is_stopped_and_charged_to_no_other() {
     assert!(parent.wait().is_ok());
 }
 
+/// A git the tests run starts no maintenance, which would detach and be
+/// adopted by this process, then charged to every command running here
+/// (#122): `.cargo/config.toml` turns it off, past the configuration of
+/// the user and the system that the tests' gits shut out.
+#[test]
+fn the_tests_gits_start_no_maintenance() {
+    let dir = tempfile::tempdir().unwrap();
+    let auto = Command::new("git")
+        .args(["config", "--get", "maintenance.auto"])
+        .current_dir(dir.path())
+        .env("GIT_CONFIG_GLOBAL", dir.path().join("no-global-gitconfig"))
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&auto.stdout), "false\n");
+}
+
 /// One past the start of its exit is taken as one that has exited.
 #[test]
 fn a_process_past_the_start_of_its_exit_is_taken_as_exited() {

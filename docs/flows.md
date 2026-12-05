@@ -478,9 +478,14 @@ below. One already ending when flot looks, as a large process killed with its
 group can be for a while, is not charged: like one that has ended, it runs
 nothing more. A daemon a tool starts on purpose (`sccache`, a Gradle or Bazel
 server, a detached `git gc --auto`) is stopped the same way and leaves the
-step unverified: start it outside the flow. On macOS a process that clears
-its environment and leaves its parent within 20 ms, before flot has looked,
-is never seen and keeps running; flot stops reading its output after a short
+step unverified: start it outside the flow. Since git 2.47 every `git commit`
+(and `am`, `merge`, `rebase`, `fetch`) detaches `git maintenance run --auto`,
+which usually ends at once, but a step whose tests commit can be found
+leaving one behind (`git`); keep it in the foreground in the step's `env`
+with `GIT_CONFIG_COUNT = "1"`, `GIT_CONFIG_KEY_0 = "maintenance.autoDetach"`,
+`GIT_CONFIG_VALUE_0 = "false"`, as flot's own tests turn it off. On macOS a
+process that clears its environment and leaves its parent within 20 ms,
+before flot has looked, is never seen and keeps running; flot stops reading its output after a short
 grace period and says the captured output may be incomplete.
 On Windows the step runs in a job object, which nothing it starts can leave,
 so everything left behind is stopped. Files the

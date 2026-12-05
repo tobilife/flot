@@ -958,6 +958,14 @@ unjs/ufo(pnpm, vitest)의 세 커밋이 모두 ERROR였다. 게이트가 쓰는 
 기본 동작 그대로다. 측정(StrykerJS 9.6, vitest 2–3; vitest 1인 커밋은 StrykerJS 8.7): `62199a0` PASS
 6/6, 4.9초; `229e83e` FAIL 18개 중 3개 놓침, 10.5초; `7959de5` FAIL 2개 중 1개 놓침, 4.9초.
 
+**구현 기록 (PR #121, 2026-12-05): 다섯 언어의 공개 프로젝트 측정을 README에 싣는다.** uuid-rs/uuid
+(Rust), pallets/itsdangerous(Python), unjs/ufo(TypeScript), google/uuid(Go), apache/commons-cli(Java)의
+수정 커밋을 부모 이후의 변경으로 게이트했다. 그러다 찾은 flot의 결함 넷(#117 mutmut 여러 줄 시그니처,
+#118 gremlins 비트 연산자, #119 Java 뮤턴트 이름, #120 pnpm 플러그인)을 고친 뒤 main 빌드로 다시 쟀다.
+판정이 흔들리는 곳은 숨기지 않는다: google/uuid의 v6 테스트는 시계를, uuid-rs의 v7 테스트는 난수를
+읽어서 놓치는 뮤턴트가 실행마다 다르고, uuid-rs `0ed83cf`는 5번 중 2번 PASS였다. uuid-rs의 파서는
+`const fn`이라 schemata에 들지 못해 게이트가 cargo-mutants만 돌리며, 시간도 같다(55.6초 대 57.3초).
+
 ### 6.4 전체 언어 표와 언어별 설계 (M9–M13)
 
 사용자 수가 많은 순으로 대략 줄 세웠다. 공개 통계로 매긴 순서가 아니며, 이 순서로 확정한 것도

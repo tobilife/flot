@@ -259,6 +259,51 @@ mutmut이 변형하지 않은 파일로 쳐도, 최상위에 아무것도 없는
 돌립니다. 게이트는 모든 뮤턴트를 스키마타로 한 번에 빌드하고, 각 뮤턴트를 그
 함수에 닿는 테스트에만 돌립니다.
 
+### 사례: 다섯 언어의 공개 프로젝트
+
+잘 알려진 프로젝트의 수정 커밋에 `flot gate`를 돌렸습니다. 각 커밋을 pull request처럼 부모
+커밋 이후의 변경으로 판정했고, 같은 기계(CPU 4개)에서, 프로젝트 설치 방법만 빼고 기본 정책으로
+돌렸습니다:
+
+| 언어 | 프로젝트 | 커밋 | 판정 | 뮤턴트 | 시간 |
+|---|---|---|---|---|---|
+| Rust | [uuid-rs/uuid](https://github.com/uuid-rs/uuid) | `285967d` accept case-insensitive `urn:uuid:` prefixes | FAIL | 28: 25 caught, 2 missed, 1 unviable | 58 s |
+| Rust | uuid-rs/uuid | `4639d67` fix ordering of V7 UUIDs created by earlier seconds with later subsec nanos | PASS | 3: 3 caught | 37 s |
+| Python | [pallets/itsdangerous](https://github.com/pallets/itsdangerous) | `37f0997` catching year overflow ValueError | FAIL | 7: 4 caught, 3 missed | 4.3 s |
+| Python | pallets/itsdangerous | `7f4dcf8` access sha1 lazily | PASS | 2: 2 caught | 3.3 s |
+| TypeScript | [unjs/ufo](https://github.com/unjs/ufo) | `229e83e` fix(parseURL): only normalize windows drive letters with `file://` | FAIL | 18: 15 caught, 3 missed | 7.8 s |
+| TypeScript | unjs/ufo | `62199a0` fix(withProtocol): consider relative protocol | PASS | 6: 6 caught | 6.7 s |
+| Go | [google/uuid](https://github.com/google/uuid) | `53dda83` fix: incorrect timestamp in uuid v6 | FAIL | 14: 6 caught, 8 missed | 2.4 s |
+| Java | [apache/commons-cli](https://github.com/apache/commons-cli) | `dc69e842` fix integer overflow in `TextHelpAppendable.indexOfWrap` | FAIL | 4: 3 caught, 1 missed | 10.9 s |
+| Java | apache/commons-cli | `e04b9bc2` fix DefaultParser keeping property values across parses | PASS | 7: 7 caught | 12.1 s |
+
+FAIL마다, 수정이 바꾼 줄을 다시 바꿔도 실패하는 테스트가 없습니다. commons-cli의 오버플로 수정:
+
+```text
+FAIL  4 mutants, 3 caught, 1 missed  (HEAD dc69e8423b16 since it left dc69e842~1 at f8f1a28bc190)
+  - 1 of 4 mutants no test catches
+
+src/main/java/org/apache/commons/cli/help/TextHelpAppendable.java:94: Replaced integer subtraction with addition in TextHelpAppendable.indexOfWrap
+  no test catches this mutation
+left out  src/test/java/org/apache/commons/cli/help/TextHelpAppendableTest.java
+```
+
+이렇게 돌리다가 flot 자신의 버그 네 개를 찾았고, 위 숫자는 모두 고친 뒤의 것입니다. pnpm
+프로젝트에서 StrykerJS가 테스트 러너를 못 찾았고([#120](https://github.com/tobilife/flot/pull/120)),
+시그니처가 여러 줄인 Python 함수를 잘못 읽었고([#117](https://github.com/tobilife/flot/pull/117)),
+Go의 비트 연산자를 변이하지 않아 uuid의 수정에 뮤턴트가 없었고([#118](https://github.com/tobilife/flot/pull/118)),
+Java의 FAIL이 뮤턴트를 이름 대지 않았습니다([#119](https://github.com/tobilife/flot/pull/119)).
+
+증명하지 못하는 것은 그렇다고 말합니다. 인터페이스 상수를 초기화하는 람다 안의 commons-cli
+수정(`7d77ecce`)은 `UNPROVEN`입니다. PIT는 정적 초기화만 실행하는 코드를 변이하지 않습니다.
+연산자가 없는 줄만 바꾼 Go 변경(`e8d82d3`), `except`에 예외 하나를 더한 Python 변경(`3edfbbb`)도
+마찬가지입니다. google/uuid의 v6 테스트는 시계를 읽기 때문에 14개 중 놓치는 뮤턴트가 실행마다
+8–10개로 다르지만 판정은 같습니다. uuid-rs의 `0ed83cf`는 5번 중 2번만 PASS였습니다. v7 테스트가
+무작위 비트를 검사해서, 카운터 마스크의 뮤턴트(`>>`→`<<`, `-`→`/`)가 잡히는지가 뽑힌 값에
+달렸고, FAIL마다 빠져나간 뮤턴트를 이름 댔습니다. uuid-rs의 파서는 `const fn`이라 schemata가
+전환할 수 없어서, 게이트는 거기서 cargo-mutants만 돌립니다. 시간(55.6초,
+`cargo mutants --in-diff`는 57.3초)도 결과도 같습니다.
+
 ## 플로우: 모든 주장이 증명되었는가?
 
 코딩 에이전트는 성공을 말로 보고합니다. "구현했고, 테스트 전부 통과합니다." flot은

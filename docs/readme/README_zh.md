@@ -239,6 +239,49 @@ FAIL  141 mutants, 114 caught, 8 missed, 19 unviable  (HEAD 4490de48e1ff since i
 约快六倍。单独使用 cargo-mutants 时，每个变异体各自构建并运行全部测试；门禁把所有
 变异体作为 schemata 一次构建，并且每个变异体只运行触及其函数的测试。
 
+### 案例：五种语言的公开项目
+
+在知名项目的修复提交上运行 `flot gate`：每个提交都像拉取请求一样，按它相对父提交的改动来判定；
+在同一台机器（4 个 CPU）上运行，除项目的安装方式外都用默认策略：
+
+| 语言 | 项目 | 提交 | 判定 | 变异体 | 时间 |
+|---|---|---|---|---|---|
+| Rust | [uuid-rs/uuid](https://github.com/uuid-rs/uuid) | `285967d` accept case-insensitive `urn:uuid:` prefixes | FAIL | 28: 25 caught, 2 missed, 1 unviable | 58 s |
+| Rust | uuid-rs/uuid | `4639d67` fix ordering of V7 UUIDs created by earlier seconds with later subsec nanos | PASS | 3: 3 caught | 37 s |
+| Python | [pallets/itsdangerous](https://github.com/pallets/itsdangerous) | `37f0997` catching year overflow ValueError | FAIL | 7: 4 caught, 3 missed | 4.3 s |
+| Python | pallets/itsdangerous | `7f4dcf8` access sha1 lazily | PASS | 2: 2 caught | 3.3 s |
+| TypeScript | [unjs/ufo](https://github.com/unjs/ufo) | `229e83e` fix(parseURL): only normalize windows drive letters with `file://` | FAIL | 18: 15 caught, 3 missed | 7.8 s |
+| TypeScript | unjs/ufo | `62199a0` fix(withProtocol): consider relative protocol | PASS | 6: 6 caught | 6.7 s |
+| Go | [google/uuid](https://github.com/google/uuid) | `53dda83` fix: incorrect timestamp in uuid v6 | FAIL | 14: 6 caught, 8 missed | 2.4 s |
+| Java | [apache/commons-cli](https://github.com/apache/commons-cli) | `dc69e842` fix integer overflow in `TextHelpAppendable.indexOfWrap` | FAIL | 4: 3 caught, 1 missed | 10.9 s |
+| Java | apache/commons-cli | `e04b9bc2` fix DefaultParser keeping property values across parses | PASS | 7: 7 caught | 12.1 s |
+
+每个 FAIL 都表示：修复改动的某一行再被改动时，没有测试失败。commons-cli 的溢出修复：
+
+```text
+FAIL  4 mutants, 3 caught, 1 missed  (HEAD dc69e8423b16 since it left dc69e842~1 at f8f1a28bc190)
+  - 1 of 4 mutants no test catches
+
+src/main/java/org/apache/commons/cli/help/TextHelpAppendable.java:94: Replaced integer subtraction with addition in TextHelpAppendable.indexOfWrap
+  no test catches this mutation
+left out  src/test/java/org/apache/commons/cli/help/TextHelpAppendableTest.java
+```
+
+这样运行时发现了 flot 自身的四个缺陷，以上数字都是修复之后的结果：在 pnpm 项目中 StrykerJS
+找不到测试运行器（[#120](https://github.com/tobilife/flot/pull/120)），签名跨多行的 Python 函数被读错
+（[#117](https://github.com/tobilife/flot/pull/117)），Go 的位运算符没有被变异，导致 uuid 的修复没有变异体
+（[#118](https://github.com/tobilife/flot/pull/118)），Java 的 FAIL 没有指出它的变异体
+（[#119](https://github.com/tobilife/flot/pull/119)）。
+
+不能证明的，它会直说：commons-cli 在初始化接口常量的 lambda 内的修复（`7d77ecce`）是
+`UNPROVEN`，因为 PIT 不变异只由静态初始化运行的代码；只改动无运算符行的 Go 改动（`e8d82d3`）、
+给 `except` 增加一个异常的 Python 改动（`3edfbbb`）也一样。google/uuid 的 v6 测试读取时钟，
+所以 14 个变异体中漏掉的数量每次运行在 8 到 10 之间变化；判定不变。uuid-rs 的 `0ed83cf`
+在 5 次运行中只有 2 次 PASS：它的 v7 测试检查随机位，计数器掩码的变异体（`>>` 改为 `<<`、
+`-` 改为 `/`）能否被发现取决于抽到的值，每次 FAIL 都指出了漏过的那个变异体。uuid-rs 的解析器是
+`const fn`，schemata 无法切换，所以门禁在那里只运行 cargo-mutants，用时相同（55.6 秒，
+`cargo mutants --in-diff` 为 57.3 秒），结果也相同。
+
 ## 流程：每项声明都得到证明了吗？
 
 编码智能体用文字报告成功："已实现，测试全部通过。"flot 把这句话变成证据。你把要做的工作

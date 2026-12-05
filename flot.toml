@@ -49,8 +49,12 @@ verify = "cargo clippy --all-targets -- -D warnings"
 id = "unit"
 run = "cargo test --no-run --lib --bins"
 needs = ["toolchain", "build"]
-# The MCP server's tests read the plugin's skill.
-inputs = ["src/**/*.rs", "Cargo.toml", "plugins/claude-code/skills/flot/SKILL.md"]
+# The MCP server's tests read the plugin's skill; the command line's, the
+# commands the docs and the skills show.
+inputs = [
+  "src/**/*.rs", "Cargo.toml", "README.md", "CONTRIBUTING.md", "docs/*.md",
+  "docs/readme/*.md", "plugins/claude-code/skills/*/SKILL.md",
+]
 claims = ["the unit suite passes"]
 # Doc tests run only when asked for, never with --lib or --test.
 verify = "cargo test --quiet --lib --bins && cargo test --quiet --doc"
@@ -73,9 +77,10 @@ id = "rules"
 run = "cargo test --no-run --test architecture --test readme"
 needs = ["toolchain", "build"]
 # The module rules read src/ and tests/; the release checks read the files that name the
-# release or the toolchain, and this flow.
+# release or the toolchain, and this flow; the READMEs' structure and the
+# names of agent instruction files read every Markdown file.
 inputs = [
-  "src/**/*.rs", "Cargo.toml", "tests/**/*.rs",
+  "src/**/*.rs", "Cargo.toml", "tests/**/*.rs", "**/*.md", "**/.cursorrules",
   "flot.toml", "README.md", "docs/readme/*.md", "docs/ci.md", "action.yml",
   "plugins/claude-code/.claude-plugin/plugin.json",
   ".claude-plugin/marketplace.json", "rust-toolchain.toml",

@@ -55,25 +55,23 @@ fn a_change_to_one_readme_is_made_in_all_three() {
 
 /// Coding agents load a file of these names as instructions, on a
 /// case-insensitive file system whatever its case: the repository's root
-/// `AGENTS.md` is the one there is.
+/// `AGENTS.md` is the one there is. What git ignores is not the
+/// repository's, as a checkout's own `.git/info/exclude` says.
 #[test]
 fn no_file_but_the_root_agents_md_is_named_as_agent_instructions() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let names = ["agents.md", "claude.md", "gemini.md", ".cursorrules"];
-    let mut pending = vec![root.to_path_buf()];
-    let mut found = Vec::new();
-    while let Some(dir) = pending.pop() {
-        for entry in std::fs::read_dir(&dir).unwrap() {
-            let path = entry.unwrap().path();
+    let found: Vec<String> = ignore::WalkBuilder::new(root)
+        .hidden(false)
+        .filter_entry(|entry| entry.file_name() != ".git")
+        .build()
+        .map(|entry| entry.unwrap().into_path())
+        .filter(|path| {
             let name = path.file_name().unwrap().to_string_lossy().to_lowercase();
-            if path.is_dir() && !["target", ".git", ".flot", ".flot-work"].contains(&name.as_str())
-            {
-                pending.push(path);
-            } else if names.contains(&name.as_str()) && path != root.join("AGENTS.md") {
-                found.push(path.strip_prefix(root).unwrap().display().to_string());
-            }
-        }
-    }
+            names.contains(&name.as_str()) && *path != root.join("AGENTS.md")
+        })
+        .map(|path| path.strip_prefix(root).unwrap().display().to_string())
+        .collect();
     assert!(
         found.is_empty(),
         "rename {found:?}: an agent reads it as its instructions"

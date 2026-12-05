@@ -88,10 +88,10 @@ fn judged_past_the_budget(way: &str) {
 }
 
 /// Whether the gate's `error` is its budget running out before a mutant
-/// was tested: while the schemata were built or the tests ran unmutated.
+/// was tested: while cargo-mutants listed them, the schemata were built or
+/// the tests ran unmutated. Once one is tested, the gate judges it.
 fn soon(error: &str) -> bool {
     error.starts_with("the gate ran past its budget")
-        && (error.contains("unmutated") || error.contains("the schemata were built"))
 }
 
 /// Before 0.4.0 the gate judged nothing past its budget: an ERROR, though

@@ -91,8 +91,16 @@ fn environment(set: impl Fn(&str) -> bool) -> BTreeMap<String, String> {
 /// log instead.
 const PRINTED: usize = 256 << 20;
 
-/// What `args` print, refused when cargo-mutants fails or `stop` stops it.
-fn printed(root: &Path, args: &[String], timeout: Duration, stop: &StopSignal) -> Result<Vec<u8>> {
+/// What `args` print, refused when cargo-mutants fails or `stop` stops it;
+/// past `timeout`, the rest of the budget `budget` gives, as the gate
+/// running past its budget `while` cargo-mutants did what it names.
+fn printed(
+    root: &Path,
+    args: &[String],
+    timeout: Duration,
+    stop: &StopSignal,
+    budget: Option<(&Policy, &str)>,
+) -> Result<Vec<u8>> {
     let limits = Limits {
         timeout,
         max_output_bytes: PRINTED,
@@ -115,6 +123,9 @@ fn printed(root: &Path, args: &[String], timeout: Duration, stop: &StopSignal) -
         let said = "cargo was not found on PATH; install Rust with rustup, or put cargo on PATH";
         return Err(crate::core::fault::environment(said));
     }
+    if let (true, Some((policy, while_))) = (ran.timed_out, budget) {
+        return Err(past_budget(policy, while_).into());
+    }
     if !ran.succeeded() {
         bail!(
             "`cargo mutants {}` {}: {}",
@@ -132,7 +143,8 @@ fn printed(root: &Path, args: &[String], timeout: Duration, stop: &StopSignal) -
 
 /// cargo-mutants' name and version, as `cargo-mutants 27.1.0`.
 pub fn engine(root: &Path, stop: &StopSignal) -> Result<String> {
-    let printed = match printed(root, &["--version".into()], Duration::from_secs(60), stop) {
+    let version = ["--version".into()];
+    let printed = match printed(root, &version, Duration::from_secs(60), stop, None) {
         // No cargo, none to install cargo-mutants with.
         Err(error) if error.is::<crate::core::fault::Fault>() => return Err(error),
         printed => printed.context(
@@ -193,8 +205,10 @@ pub fn visited(
     }
     let mut args = policy.args();
     args.extend(["--list-files".into(), "--json".into()]);
-    let files: Vec<File> = serde_json::from_slice(&printed(root, &args, timeout, stop)?)
-        .context("cargo-mutants listed its files in a form flot does not read")?;
+    let listing = Some((policy, "cargo-mutants listed the files it mutates"));
+    let files: Vec<File> =
+        serde_json::from_slice(&printed(root, &args, timeout, stop, listing)?)
+            .context("cargo-mutants listed its files in a form flot does not read")?;
     Ok(files.into_iter().map(|file| file.path).collect())
 }
 
@@ -223,7 +237,8 @@ pub fn listed(
         "--json".into(),
         "--diff".into(),
     ]);
-    let printed = printed(root, &args, timeout, stop)?;
+    let listing = Some((policy, "cargo-mutants listed the mutants of the change"));
+    let printed = printed(root, &args, timeout, stop, listing)?;
     // With `--in-diff` and no mutant in the diff, it prints nothing.
     if printed.trim_ascii().is_empty() {
         return Ok(Vec::new());

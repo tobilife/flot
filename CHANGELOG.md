@@ -51,6 +51,10 @@ A Rust file that names `#[mutants::skip]` only in a comment or a string,
 as one that explains the attribute, is judged: only the attribute in code
 makes a change to it unproven. Before, any mention did.
 
+When cargo-mutants, listing the files or the mutants of a Rust change,
+ran past the gate's budget, the gate said cargo-mutants had failed; it now
+says the gate ran past its budget, while cargo-mutants listed them.
+
 ## 0.5.0
 
 `flot gate` judges Python with the project's own mutmut, JavaScript and

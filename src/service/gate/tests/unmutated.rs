@@ -92,12 +92,12 @@ fn a_test_that_does_not_end_unmutated_ends_the_gate_at_the_policy_s_time_for_the
 #[cfg(unix)]
 #[test]
 fn a_gate_past_its_budget_while_the_schemata_run_the_tests_unmutated_names_the_test() {
-    // The shorter budget first: on a busy runner it may run out while the
-    // schemata are built, and then the gate runs again on the longer.
-    let built = "the gate ran past its budget of 5 s, the policy's `budget_secs`, while the schemata were built";
+    // The shorter budget first: on a busy runner it may run out while
+    // cargo-mutants lists the mutants or the schemata are built, and then
+    // the gate runs again on the longer.
     let (mut error, _, _) = refused(&hanging(), "budget_secs = 5");
     let mut budget = 5;
-    if error.starts_with(built) {
+    if !error.contains(", while the tests ran unmutated on the schemata") {
         (error, _, _) = refused(&hanging(), "budget_secs = 30");
         budget = 30;
     }

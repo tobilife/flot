@@ -55,9 +55,9 @@ fs.writeFileSync(config.jsonReporter.fileName, JSON.stringify({ schemaVersion: "
 "#;
 
 /// The policy's install: the fake StrykerJS, then `mode` written, with a
-/// budget of 60 s.
+/// budget no runner, however busy, runs past.
 fn installing(mode: &str) -> String {
-    sleeping(mode, 60)
+    sleeping(mode, 600)
 }
 
 /// [`installing`] with a budget of `budget` s, for a fake that sleeps,

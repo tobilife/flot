@@ -100,13 +100,12 @@ fn a_gate_stopped_ends_with_an_error_and_writes_no_receipt() {
     assert!(!out.join("receipt.json").exists());
 }
 
-/// The crate before the change: one function and its test.
 /// The budgets of the gates whose fake tester sleeps past them, the
 /// shortest first: on a runner not that busy each such test waits out the
 /// shortest, and every mutant of flot's own, whose tests these are among,
 /// is tested that much sooner. A gate whose budget ran out before its fake
 /// was reached, as on a busy runner, is run again by the next.
-const SHORT: [u64; 2] = [2, 8];
+const SHORT: [u64; 3] = [2, 8, 60];
 
 /// What `gate` comes to, and by which budget: the first of [`SHORT`] by
 /// which `reached` says it reached what it is to be stopped in, or the
@@ -122,6 +121,7 @@ pub(super) fn short<T>(gate: impl Fn(u64) -> T, reached: impl Fn(&T) -> bool) ->
     (*last, gate(*last))
 }
 
+/// The crate before the change: one function and its test.
 const BASE: &str = "pub fn add(a: u32, b: u32) -> u32 {
     a + b
 }

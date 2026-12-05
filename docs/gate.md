@@ -211,7 +211,11 @@ own, its JSON report written there too, nothing incremental, the policy's
 `jobs` at once. The repository's own
 `stryker.conf*` is not read, nor is the work tree's `node_modules`, and
 nothing is written to the work tree. The checkout is removed once
-StrykerJS is done.
+StrykerJS is done. The configuration names StrykerJS's plugins: the entry
+file of each `@stryker-mutator` package in the `node_modules` of the
+project and of each directory above it, the nearest of each name, as Node
+finds a package. StrykerJS itself looks for them only beside its own
+package, where pnpm does not put them.
 
 | StrykerJS | The gate |
 |---|---|

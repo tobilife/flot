@@ -946,6 +946,18 @@ PIT 1.30.2, 함수 하나(바뀐 줄의 뮤턴트 3개)에서 약한 테스트 F
 `TestVersion6`이 현재 시각으로 만든 UUID 둘을 비교해, 시각의 비트에 따라 같은 뮤턴트가 잡히기도
 놓치기도 한다. 게이트의 결함이 아니라 시각에 기대는 테스트의 성질이고, 판정(FAIL)은 매번 같다.
 
+**구현 기록 (PR #120, 2026-12-05): pnpm 프로젝트의 StrykerJS 플러그인을 게이트가 이름 댄다.**
+StrykerJS는 플러그인을 기본값 `@stryker-mutator/*`로 찾는데, 그 디렉터리를 자기 패키지의 실제
+경로 옆(`core/../`)에서 읽는다. pnpm은 패키지를 `.pnpm/<이름>@<버전>/node_modules`에 따로 두므로
+그 옆에는 core와 그 의존성뿐이어서 "Cannot find TestRunner plugin"으로 실패했다. 공개 저장소
+unjs/ufo(pnpm, vitest)의 세 커밋이 모두 ERROR였다. 게이트가 쓰는 설정의 `plugins`에, 프로젝트와
+그 위 디렉터리의 `node_modules/@stryker-mutator`에 있는 각 패키지(core, api, util, instrumenter
+제외, 같은 이름은 가까운 것)의 진입 파일 절대 경로를 넣는다. 진입 파일은 `package.json`의
+`exports`의 `.`을 Node의 `import`가 만족하는 첫 조건(`import`, `node`, `default`)으로 따라가고,
+없으면 `main`, 없으면 `index.js`. 플러그인이 하나도 없으면 `plugins`를 쓰지 않아 StrykerJS의
+기본 동작 그대로다. 측정(StrykerJS 9.6, vitest 2–3; vitest 1인 커밋은 StrykerJS 8.7): `62199a0` PASS
+6/6, 4.9초; `229e83e` FAIL 18개 중 3개 놓침, 10.5초; `7959de5` FAIL 2개 중 1개 놓침, 4.9초.
+
 ### 6.4 전체 언어 표와 언어별 설계 (M9–M13)
 
 사용자 수가 많은 순으로 대략 줄 세웠다. 공개 통계로 매긴 순서가 아니며, 이 순서로 확정한 것도

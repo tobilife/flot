@@ -40,6 +40,13 @@ to do next, in the pull request comment and as an annotation on its line.
 Before, only a mutant with a diff was, and PIT gives none, so a FAIL of
 Java named none of the mutants it failed on.
 
+`flot gate` judges a JavaScript or TypeScript project installed with pnpm.
+StrykerJS looks for its plugins beside its own package, which pnpm keeps
+apart from them, so it found no test runner ("Cannot find TestRunner
+plugin"); the gate now names each plugin in the project's `node_modules`.
+On unjs/ufo, three fixes are judged: one passes, two fail with mutants
+their tests miss.
+
 ## 0.5.0
 
 `flot gate` judges Python with the project's own mutmut, JavaScript and

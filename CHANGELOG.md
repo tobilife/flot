@@ -23,6 +23,12 @@ as `changed conditional boundary in Age.isAdult`. The policy's
 and Gradle's build files are for review. Java is sharded by runs of
 changed lines.
 
+The gate has gremlins mutate Go's bitwise operators, their assignments and
+plain assignments as well, every mutator it has: on google/uuid, a fix to
+the v6 timestamp, all bit shifts and masks, had no mutant before and was
+unproven; it now fails, 8 to 10 of its 14 mutants missed (which, as uuid's
+v6 test reads the clock, varies from run to run).
+
 ## 0.5.0
 
 `flot gate` judges Python with the project's own mutmut, JavaScript and

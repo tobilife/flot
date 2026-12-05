@@ -43,7 +43,7 @@ for text in diff.split("\n"):
     elif text.startswith(" "):
         line += 1
 if not dry:
-    print("asked", " ".join(a for a in args if a == "--workers" or a.isdigit()))
+    print("asked", " ".join(a for a in args if a.startswith("--") and a != "--diff" or a.isdigit()))
 for name, line, column in found:
     for kind, outcome in (("CONDITIONALS_NEGATION", "KILLED"), ("CONDITIONALS_BOUNDARY", "LIVED")):
         print("%12s %s at %s:%d:%d" % ("RUNNABLE" if dry else outcome, kind, name, line, column), flush=True)
@@ -141,7 +141,7 @@ fn the_mutants_of_the_changed_lines_alone_are_judged() {
     assert_eq!(receipt.scope.left_out, ["age/age_test.go"]);
     let out = gated.path.parent().unwrap();
     let log = std::fs::read_to_string(out.join("gremlins.log")).unwrap();
-    assert!(log.starts_with("asked --workers 1\n"), "{log}");
+    assert!(log.starts_with("asked --invert-logical --invert-loopctrl --invert-bitwise --invert-bwassign --invert-assignments --remove-self-assignments --workers 1\n"), "{log}");
     assert!(!out.join("scratch").exists());
 }
 

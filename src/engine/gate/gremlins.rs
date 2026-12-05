@@ -47,9 +47,12 @@ impl Gremlins<'_> {
 /// one made for gremlins.
 const GITS: &str = "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY";
 
-/// The mutators gremlins runs: its own defaults, and `&&` and `||`, and
-/// `break` and `continue`, each swapped.
-const MUTATORS: &str = "--invert-logical --invert-loopctrl";
+/// The mutators gremlins runs: every one it has, its defaults and those it
+/// leaves off: `&&` and `||`, `break` and `continue`, the bitwise
+/// operators and their assignments, and `+=` and the like, each swapped,
+/// and `+=` and the like made `=`. A change to how bits are put together
+/// is code a test should catch, as much as one to arithmetic.
+const MUTATORS: &str = "--invert-logical --invert-loopctrl --invert-bitwise --invert-bwassign --invert-assignments --remove-self-assignments";
 
 /// gremlins' name and version in the module at `module` of the checkout,
 /// as `gremlins 0.7.0`; `gremlins dev` for one built without its version

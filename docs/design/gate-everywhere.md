@@ -936,6 +936,16 @@ TIMED_OUT→timeout, MEMORY_ERROR→out of memory, NON_VIABLE·RUN_ERROR→unvia
 PIT 1.30.2, 함수 하나(바뀐 줄의 뮤턴트 3개)에서 약한 테스트 FAIL(경계, `return true` missed)과 고친
 테스트 PASS까지 두 게이트를 합쳐 4.7초(PIT·JUnit은 미리 받은 상태).
 
+**구현 기록 (PR #118, 2026-12-05): Go는 gremlins의 mutator를 모두 켠다.** gremlins의 기본값은
+비트 연산자(`&`, `|`, `<<`, `>>`)와 그 대입, 대입 연산자를 바꾸지 않는다. 공개 저장소 google/uuid의
+`53dda83`(UUID v6 타임스탬프 수정, 바뀐 줄이 모두 비트 연산)에 기본값으로 게이트를 돌리면 뮤턴트
+0개로 UNPROVEN이었다. 실제 Go 변경이 이런 것이므로 `--invert-bitwise`, `--invert-bwassign`,
+`--invert-assignments`, `--remove-self-assignments`를 더해 모두 켰다. 측정: 같은 커밋이 뮤턴트
+14개, 잡힘 6, 놓침 8의 FAIL, 게이트 전체 1.5초. 놓친 것은 `time.go` 117–118, `version6.go`
+42–43의 `&`→`|`, `>>`→`<<`, `|=`→`&=`. 다섯 번 돌리면 놓침이 8–10개로 흔들린다: uuid의
+`TestVersion6`이 현재 시각으로 만든 UUID 둘을 비교해, 시각의 비트에 따라 같은 뮤턴트가 잡히기도
+놓치기도 한다. 게이트의 결함이 아니라 시각에 기대는 테스트의 성질이고, 판정(FAIL)은 매번 같다.
+
 ### 6.4 전체 언어 표와 언어별 설계 (M9–M13)
 
 사용자 수가 많은 순으로 대략 줄 세웠다. 공개 통계로 매긴 순서가 아니며, 이 순서로 확정한 것도

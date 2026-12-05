@@ -287,8 +287,9 @@ mutates the lines a git diff adds since a commit, so the gate makes the
 module there a repository whose one commit holds each changed file without
 its changed lines, and leaves the files as HEAD has them: since that
 commit, the diff adds the changed lines alone. gremlins runs twice, by
-`--diff HEAD`, with its default mutators and `&&`/`||` and
-`break`/`continue` swapped: once dry, which runs the tests unmutated for
+`--diff HEAD`, with every mutator it has, those it leaves off by default
+too (`&&`/`||`, `break`/`continue`, the bitwise operators and their
+assignments swapped, `+=` and the like swapped or made `=`): once dry, which runs the tests unmutated for
 their coverage and lists the mutants, and once to test them, `--workers`
 the policy's `jobs`. A mutant's mutation is the operator it replaces, what
 with, and the function, `replace >= with > in IsAdult`, and its code the
@@ -758,8 +759,9 @@ its own, and the schemata's tests, an endless mutant's among them
   shard of JavaScript, TypeScript, Go and Java is of runs of changed
   lines, not of mutants, so shards may hold very different numbers of
   them ([Shards](#shards)).
-- gremlins mutates operators alone (arithmetic, comparisons, `&&` and
-  `||`, `++` and `--`, assignments, `break` and `continue`): a changed line
+- gremlins mutates operators alone (arithmetic, comparisons, bitwise
+  operators, `&&` and `||`, `++` and `--`, assignments, `break` and
+  `continue`): a changed line
   with none of them, as one that only calls a function, has no mutant, and
   a change to Go of only such lines is unproven.
 - Java is judged in Maven projects alone: the files of a project Gradle

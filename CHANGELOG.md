@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+The gate's schemata run the test binaries with the `[env]` of cargo's
+configuration, as `cargo test` does: a test that read a variable only
+`.cargo/config.toml` sets failed unmutated on the schemata, which sent every
+mutant to cargo-mutants, far slower. flot's own tests did, once
+`.cargo/config.toml` turned git's maintenance off for them and a test
+checked it: 29 mutants ran past the 1080 s budget in CI, where on the
+schemata they took 213 s on a 4-core machine.
+
 A flow's `[step.mutants]` whose report is a `flot gate` receipt that tells
 the code that changed changed only in moved lines, comments, layout or
 tests, with no other code changed, leaves its claims standing on the proof

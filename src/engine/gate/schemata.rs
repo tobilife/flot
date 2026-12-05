@@ -23,6 +23,7 @@ pub use built::Caught;
 
 mod alone;
 mod built;
+mod configured;
 mod trace;
 mod work;
 
@@ -97,6 +98,8 @@ struct Binary {
     path: PathBuf,
     /// Where cargo runs it: its package's directory.
     dir: PathBuf,
+    /// What cargo's configuration sets in its environment.
+    env: BTreeMap<String, String>,
 }
 
 /// The indexes of `mutants`, as cargo-mutants listed them in the work tree

@@ -176,7 +176,12 @@ pub(super) fn build(
             .iter()
             .any(|m| m.reason == "build-finished" && m.success == Some(true))
         {
-            let binaries = binaries(&messages);
+            let home = super::configured::home(&|name| std::env::var_os(name));
+            let set = |key: &str| std::env::var_os(key).is_some();
+            let binaries = binaries(
+                &messages,
+                &super::configured::env(copy, home.as_deref(), &set),
+            );
             let mut left = left;
             for (file, functions) in files {
                 for function in functions {
@@ -235,7 +240,7 @@ fn features(fast: &Fast) -> Vec<String> {
 }
 
 /// The test binaries of the build, with the package each is of.
-fn binaries(messages: &[Message]) -> Vec<Binary> {
+fn binaries(messages: &[Message], env: &BTreeMap<String, String>) -> Vec<Binary> {
     messages
         .iter()
         .filter(|m| m.reason == "compiler-artifact" && m.profile.as_ref().is_some_and(|p| p.test))
@@ -244,6 +249,7 @@ fn binaries(messages: &[Message]) -> Vec<Binary> {
                 package: package(&m.package_id),
                 path: m.executable.clone()?,
                 dir: m.manifest_path.as_deref()?.parent()?.to_path_buf(),
+                env: env.clone(),
             })
         })
         .collect()

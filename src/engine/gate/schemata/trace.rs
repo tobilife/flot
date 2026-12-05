@@ -30,15 +30,14 @@ pub(super) struct Reached {
 /// The most tests named to a binary; past it, it runs them all.
 const NAMED: usize = 100;
 
-/// What cargo sets when it runs a test binary of `binary`'s package.
+/// What cargo sets when it runs a test binary of `binary`'s package: its
+/// configuration's `[env]`, and the package's directory and name.
 pub(super) fn env(binary: &Binary) -> BTreeMap<String, String> {
-    BTreeMap::from([
-        (
-            "CARGO_MANIFEST_DIR".into(),
-            binary.dir.to_string_lossy().into(),
-        ),
-        ("CARGO_PKG_NAME".into(), binary.package.clone()),
-    ])
+    let mut env = binary.env.clone();
+    let dir = binary.dir.to_string_lossy().into();
+    env.insert("CARGO_MANIFEST_DIR".into(), dir);
+    env.insert("CARGO_PKG_NAME".into(), binary.package.clone());
+    env
 }
 
 /// Run each binary unmutated, as the policy runs the tests, noting which

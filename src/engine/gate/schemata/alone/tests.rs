@@ -58,6 +58,7 @@ fn binary(package: &str, path: PathBuf) -> Binary {
         package: package.into(),
         dir: path.parent().unwrap().to_path_buf(),
         path,
+        env: Default::default(),
     }
 }
 

@@ -622,7 +622,12 @@ once, as mutant schemata (Untch, Offutt and Harrold, ISSTA 1993): each
 function with mutants becomes a `match` on the mutant a process runs, read
 from `FLOT_SCHEMATA_MUTANT`, an arm for each and the body as it was for any
 other. The code is put back as it was before any test runs, so a test that reads
-it reads it as committed. The tests run once unmutated, noting which test
+it reads it as committed. The schemata run the test binaries themselves, in
+the environment `cargo test` gives them: the package's `CARGO_MANIFEST_DIR`
+and `CARGO_PKG_NAME`, and the `[env]` of cargo's configuration
+(`.cargo/config.toml` in the work tree and above it, then cargo's own), a
+variable already set kept unless the entry says `force`, and a `relative`
+one a path. The tests run once unmutated, noting which test
 reached which function, then each mutant runs on the tests that reached its function,
 and stops at the first test libtest says failed. A function reached by a
 thread a test started, or by a process it ran (a CLI's tests running its

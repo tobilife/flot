@@ -141,7 +141,8 @@ fn every_command_the_docs_and_skills_show_is_one_flot_has() {
         .into_iter()
         .filter(|(_, shown)| shown != "flot schemata")
         .collect();
-    assert!(shown.len() > 300, "{}", shown.len());
+    // Found at all: 284 when the README became the gate's alone.
+    assert!(shown.len() > 250, "{}", shown.len());
     let wrong: Vec<String> = shown
         .iter()
         .filter_map(|(at, shown)| {

@@ -1,11 +1,12 @@
-//! The README ships in English, Korean and Chinese, and every release updates
-//! all three, and the Claude Code plugin with them. A version bump that leaves
-//! one behind fails here, before a tag is pushed.
+//! The README ships in English, Korean, Chinese and Japanese, and every
+//! release updates all four, and the Claude Code plugin with them. A version
+//! bump that leaves one behind fails here, before a tag is pushed.
 
-const READMES: [&str; 3] = [
+const READMES: [&str; 4] = [
     "README.md",
     "docs/readme/README_ko.md",
     "docs/readme/README_zh.md",
+    "docs/readme/README_ja.md",
 ];
 
 fn read(path: &str) -> String {
@@ -19,25 +20,33 @@ fn every_readme_names_the_release_being_built() {
     for readme in READMES {
         assert!(
             read(readme).contains(&format!("**{version}**")),
-            "{readme} does not name release {version}; update all three READMEs"
+            "{readme} does not name release {version}; update all four READMEs"
         );
     }
 }
 
 #[test]
-fn every_readme_links_the_other_two() {
+fn every_readme_links_the_other_three() {
     let links = [
         (
             "README.md",
-            ["docs/readme/README_ko.md", "docs/readme/README_zh.md"],
+            [
+                "docs/readme/README_ko.md",
+                "docs/readme/README_zh.md",
+                "docs/readme/README_ja.md",
+            ],
         ),
         (
             "docs/readme/README_ko.md",
-            ["../../README.md", "README_zh.md"],
+            ["../../README.md", "README_zh.md", "README_ja.md"],
         ),
         (
             "docs/readme/README_zh.md",
-            ["../../README.md", "README_ko.md"],
+            ["../../README.md", "README_ko.md", "README_ja.md"],
+        ),
+        (
+            "docs/readme/README_ja.md",
+            ["../../README.md", "README_ko.md", "README_zh.md"],
         ),
     ];
     for (readme, others) in links {

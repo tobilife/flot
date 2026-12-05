@@ -1,4 +1,4 @@
-//! What keeps the three READMEs one document, and agents' instructions
+//! What keeps the four READMEs one document, and agents' instructions
 //! where an agent looks for them.
 
 use super::{read, READMES};
@@ -30,9 +30,10 @@ fn structure(text: &str) -> (Vec<usize>, Vec<(String, Vec<String>)>) {
 }
 
 #[test]
-fn a_change_to_one_readme_is_made_in_all_three() {
+fn a_change_to_one_readme_is_made_in_all_four() {
     let english = structure(&read(READMES[0]));
-    assert!(english.0.len() > 10 && english.1.len() > 10, "{english:?}");
+    // The headings and blocks are found at all.
+    assert!(english.0.len() > 10 && english.1.len() > 3, "{english:?}");
     for readme in &READMES[1..] {
         let translated = structure(&read(readme));
         assert_eq!(

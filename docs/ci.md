@@ -130,7 +130,7 @@ tests it reaches, not the size of the repository. Measured:
 | 4 files of Rust (`8c878ec`) | 25 | 4 cores, WSL2 | built | 110 to 115 s |
 | 6 files of Rust (`721b7ba`) | 29 | 4 cores, WSL2 | built | 87 to 90 s |
 | 47 files, most of them Rust (`d59a947`) | 199 | 4 cores, WSL2 | none | 197 s; `cargo mutants --in-diff` took 1175 s |
-| fixes to public projects in Rust, Python, TypeScript, Go and Java | 2 to 28 | 4 cores, WSL2 | none | 2.4 to 58 s ([case study](../README.md#case-study-public-projects-in-five-languages)) |
+| fixes to public projects in Rust, Python, TypeScript, Go and Java | 2 to 28 | 4 cores, WSL2 | none | 2.4 to 58 s ([case study](case-studies.md#public-projects-in-five-languages)) |
 
 All of these are flot's own changes but the last row. In Rust, the time
 goes to four things: building every mutant at once as

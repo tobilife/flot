@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+The README is about the gate, in about a quarter of its length: what it
+does, installing and running it, reading the result, why not run a mutation
+tester directly and when that is enough, which languages and platforms are
+tested how, its limits, adopting it, and agents. Flows, the case studies and
+the list of commands moved to [Flows](docs/flows-overview.md),
+[Case studies](docs/case-studies.md) and the [CLI reference](docs/cli.md).
+The README is now in Japanese too ([日本語](docs/readme/README_ja.md)), and
+its platform badge no longer links to a section that is gone.
+
 [In CI](docs/ci.md) says how to adopt the gate in steps: report only with
 `fail-on: none`, which fails the job on no verdict, then what to watch for a
 few weeks, then block; and what the gate costs, measured on pull requests

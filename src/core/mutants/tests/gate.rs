@@ -105,15 +105,28 @@ fn a_receipt_that_proved_not_all_of_the_change_is_refused_saying_why() {
     );
 
     let caught = json!([mutant(1, "replace + with - in add", "caught")]);
-    let untested = json!(["src/lib.rs:3: replace * with / in triple"]);
-    let error = format!(
-        "{:#}",
-        read(&receipt("UNPROVEN", caught.clone(), json!([]), untested)).unwrap_err()
-    );
-    assert_eq!(
-        error,
-        "flot gate proved not all of the change: 1 mutants its budget left untested"
-    );
+    for (untested, said) in [
+        (
+            json!(["src/lib.rs:3: replace * with / in triple"]),
+            "1 mutant its budget left untested",
+        ),
+        (
+            json!([
+                "src/lib.rs:3: replace * with / in triple",
+                "src/lib.rs:4: replace < with > in loop"
+            ]),
+            "2 mutants its budget left untested",
+        ),
+    ] {
+        let error = format!(
+            "{:#}",
+            read(&receipt("UNPROVEN", caught.clone(), json!([]), untested)).unwrap_err()
+        );
+        assert_eq!(
+            error,
+            format!("flot gate proved not all of the change: {said}")
+        );
+    }
 
     let error = format!(
         "{:#}",

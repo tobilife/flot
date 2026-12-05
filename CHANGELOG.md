@@ -15,6 +15,9 @@ cargo-mutants tests the rest; its `list` estimate is gone, the gate's budget
 bounding the run instead. CI's `action` job checks out the whole history,
 which the gate needs to find where HEAD left main.
 
+A gate receipt whose budget left one mutant untested says "1 mutant its
+budget left untested", not "1 mutants".
+
 A process that left its step's process group is named in the limitation by
 the program it ran, beside its pid: "was stopped (`sh`, pid 2638031)". The
 pid alone, of a process already stopped, told nothing of what to look for.

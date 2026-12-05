@@ -31,11 +31,10 @@ pub(super) fn gate(value: serde_json::Value) -> Result<Report> {
         .iter()
         .map(|file| format!("{}: {}", file.path, file.reason))
         .collect();
-    if !receipt.untested.is_empty() {
-        unproven.push(format!(
-            "{} mutants its budget left untested",
-            receipt.untested.len()
-        ));
+    match receipt.untested.len() {
+        0 => {}
+        1 => unproven.push("1 mutant its budget left untested".into()),
+        untested => unproven.push(format!("{untested} mutants its budget left untested")),
     }
     if !unproven.is_empty() {
         let missed: Vec<String> = receipt

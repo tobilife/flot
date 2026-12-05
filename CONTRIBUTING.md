@@ -35,9 +35,11 @@ the `#[kani::proof]` harnesses; CI does not run it.
 
 ## Releasing
 
-Versions are `0.MINOR.PATCH`. Every release bumps `PATCH` (0.2.10 follows
-0.2.9; Cargo refuses leading zeros); `MINOR` moves only for a large feature,
-when the maintainer decides so. Rename `## Unreleased` in
+Versions are `0.MINOR.PATCH`. A release that removes, renames or changes the
+meaning of what [Trusting the gate](docs/trust.md#what-stays-fixed) lists as
+fixed, or changes a policy default, bumps `MINOR` and starts its changelog
+entry with **Breaking**; every other release bumps `PATCH` (0.2.10 follows
+0.2.9; Cargo refuses leading zeros). Rename `## Unreleased` in
 [CHANGELOG.md](CHANGELOG.md) to the version, set it wherever
 `tests/readme.rs` asks, commit, and push the tag `vX.Y.Z`; the
 [release workflow](.github/workflows/release.yml) refuses a tag that

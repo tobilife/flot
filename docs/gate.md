@@ -540,7 +540,8 @@ where the policy allows it. Its `code` is the digest
 of the code it replaces, the same while other code moves. `engines` names
 each mutation tester that ran, sorted. A receipt of another `schema` is not
 read: `flot gate verify` and `flot gate report` say which, and the gate has
-to run again. `diff_digest` is of
+to run again. [Trusting the gate](trust.md#checking-a-receipt-without-flot)
+gives the bytes the digest and signature cover, and checks them without flot. `diff_digest` is of
 `git diff --raw` from the merge base to HEAD, the same whatever git is
 configured to show.
 

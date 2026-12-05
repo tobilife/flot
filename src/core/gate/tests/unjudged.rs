@@ -1,4 +1,7 @@
-//! What the gate says of a change none of whose code the policy judges.
+//! What the gate says of a change none of whose code the policy judges,
+//! and of one with a file it cannot judge.
+
+use crate::core::mutants::Tested;
 
 use super::*;
 
@@ -49,4 +52,38 @@ fn code_the_policy_does_not_judge_is_named_not_said_unchanged() {
             vec!["1 changed file no mutant can prove: build.rs".into()]
         )
     );
+}
+
+proptest::proptest! {
+    /// A changed file the gate cannot judge keeps the change from a pass,
+    /// whatever its mutants came to: what it cannot judge never passes.
+    #[test]
+    fn no_verdict_passes_a_change_with_a_file_it_cannot_judge(
+        results in proptest::collection::vec(
+            proptest::sample::select(vec![
+                Tested::Caught,
+                Tested::Missed,
+                Tested::Timeout,
+                Tested::OutOfMemory,
+                Tested::Unviable,
+            ]),
+            0..8,
+        ),
+        unproven in 1usize..3,
+        untested in 0usize..2,
+        allow_timeouts in proptest::bool::ANY,
+    ) {
+        let mutants: Vec<Mutant> = results.into_iter().map(super::judging::mutant).collect();
+        let scope = Scope {
+            judged: vec!["src/a.rs".into()],
+            unproven: (0..unproven)
+                .map(|at| Unproven { path: format!("build{at}.rs"), reason: "review".into() })
+                .collect(),
+            ..Scope::default()
+        };
+        let policy = parse_policy(if allow_timeouts { "allow_timeouts = true" } else { "" }).unwrap();
+        let (verdict, reasons) = judge(&mutants, untested, &scope, &policy);
+        proptest::prop_assert_ne!(verdict, Verdict::Pass);
+        proptest::prop_assert!(!reasons.is_empty());
+    }
 }

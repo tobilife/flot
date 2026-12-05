@@ -794,6 +794,7 @@ with `flot --version`, the flow file, the command you ran and its output.
 ## Documentation
 
 - [The gate](docs/gate.md): `flot gate`, its verdicts, policy and receipt, the text for an orchestrator's prompt, and its limits.
+- [Trusting the gate](docs/trust.md): what stays fixed between releases, which way it fails, what an agent can and cannot get past, and how to check a receipt without flot.
 - [Writing flows](docs/flows.md): steps, keys, receipts, claims, attempts, candidates, budgets, concurrency, outputs, guarded proofs, scope and sandbox.
 - [In CI](docs/ci.md): the GitHub action, the pull request report, and reusing a developer's signed run.
 - [CLI reference](docs/cli.md): commands, selecting runs and flows, `--json` and exit codes.

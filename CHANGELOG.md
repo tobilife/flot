@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+[Trusting the gate](docs/trust.md) says what stays fixed from one release to
+the next (verdicts and exit codes, the receipt's format, the policy's keys,
+the commands and the action's inputs) and that a release changing any of
+them moves the minor version and says **Breaking**; which way the gate
+fails on what it cannot judge, and the five ways part of a change can pass
+untested; what an agent can and cannot get past, the workflow that runs the
+gate among the latter; and how to check a receipt's digest and signature
+without flot, with a test vector a test holds the receipt's bytes to. Two
+property tests back it: no verdict passes a change with a file the gate
+cannot judge, and no file is left out as tests unless its path says so.
+
 The gate's schemata judge a mutant whose `Default::default()` is of a type
 that has no default unviable themselves: the compiler refuses it there as it
 would built alone, and cargo-mutants, left only such mutants, built and

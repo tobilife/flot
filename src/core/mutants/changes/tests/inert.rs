@@ -89,6 +89,41 @@ fn a_change_to_tests_leaves_nothing_to_mutate() {
 }
 
 #[test]
+fn a_file_only_named_like_a_test_is_code() {
+    for path in [
+        "src/attest.rs",
+        "src/contest/a.rs",
+        "src/testing/a.rs",
+        "src/spec/a.rs",
+        "lib/latest.py",
+        "web/app.specs.ts",
+        "pkg/testdata.go",
+    ] {
+        assert_ne!(left(path, &["assert!(a);"], &["assert!(b);"]), "", "{path}");
+    }
+}
+
+proptest::proptest! {
+    /// A change to code is left out as a test's only when its path says
+    /// so, with `test` or `.spec.` in it: no other file is taken for one.
+    #[test]
+    fn only_a_path_that_says_test_is_left_out_as_one(
+        dirs in proptest::collection::vec("[a-z_]{1,8}", 0..4),
+        stem in "[a-z_.]{1,10}",
+        extension in proptest::sample::select(vec!["rs", "py", "go", "java", "ts", "js"]),
+    ) {
+        let path = [dirs.join("/"), format!("{stem}.{extension}")]
+            .iter()
+            .filter(|part| !part.is_empty())
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("/");
+        proptest::prop_assume!(!path.contains("test") && !path.contains(".spec."));
+        proptest::prop_assert_ne!(left(&path, &["assert!(a);"], &["assert!(b);"]), "");
+    }
+}
+
+#[test]
 fn a_change_to_code_is_left_as_it_was() {
     for (path, old, new) in [
         ("src/a.rs", &[][..], &["mod b;"][..]),

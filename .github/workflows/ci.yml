@@ -109,19 +109,22 @@ jobs:
       # schemata, is kept from main: a pull request restores it and builds
       # only what it changed (41 s of #134's 125 s gate was the build from
       # nothing). Main's own run of the flow does not run the gate, so a
-      # push to main runs it once on the commits it adds, within a budget
-      # that stops it soon after the build, and saves the cache.
+      # push to main runs it, within a budget that stops it soon after the
+      # build, on the change since the parent of the latest commit to
+      # `src/`, or of an earlier one when that change has no mutant to
+      # build, and saves the cache.
       - name: Build the gate's cache for pull requests
         if: ${{ !cancelled() && github.event_name == 'push' }}
         env:
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
-          BEFORE: ${{ github.event.before }}
         run: |
           printf 'budget_secs = 120\nreview = []\n\n[rust]\nexclude_re = ["tests::"]\n' > "$RUNNER_TEMP/warm.toml"
-          base=HEAD^
-          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base=$BEFORE; fi
-          flot gate --base "$base" --policy "$RUNNER_TEMP/warm.toml" --out "$RUNNER_TEMP/warm" || true
+          for commit in $(git log -20 --format=%H -- src); do
+            out="$RUNNER_TEMP/warm-$commit"
+            flot gate --base "$commit^" --policy "$RUNNER_TEMP/warm.toml" --out "$out" || true
+            if [ -s "$out/schemata.log" ]; then break; fi
+          done
       - if: ${{ !cancelled() && github.event_name == 'push' }}
         uses: actions/cache/save@v4
         with:

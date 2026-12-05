@@ -12,6 +12,7 @@ mod cargo;
 mod changes;
 pub mod gremlins;
 pub mod mutmut;
+pub mod pit;
 mod place;
 mod schema;
 

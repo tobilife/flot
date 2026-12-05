@@ -42,8 +42,12 @@ mod budget;
 mod gos;
 /// The gate's run of gremlins, and each way it fails.
 mod gremlinsed;
+/// A change to Java, judged by PIT, with a real Maven.
+mod javas;
 /// The gate's run of mutmut, and each way it fails.
 mod mutmutted;
+/// The gate's run of PIT, and each way it fails.
+mod pitted;
 /// A change to Python, judged by mutmut.
 mod pythons;
 /// A change to TypeScript, judged by StrykerJS.

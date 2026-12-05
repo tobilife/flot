@@ -12,6 +12,17 @@ policy's `go.gremlins` names how to run gremlins (`gremlins`); `go.mod`,
 `go.sum`, `go.work` and gremlins' own configuration are for review. Go is
 sharded by runs of changed lines, as JavaScript and TypeScript are.
 
+`flot gate` judges Java with PIT: a changed `.java` file is judged in the
+nearest directory above it with a `pom.xml`, in a checkout of HEAD outside
+the work tree, where the gate adds a profile to the POM that runs PIT's
+Maven plugin on the changed files' classes, its settings over any of the
+project's own; the mutants of the changed lines are judged. A mutant reads
+as `changed conditional boundary in Age.isAdult`. The policy's
+`java.maven` names how to run Maven (`mvn`), `java.pitest` and
+`java.junit5` the versions of PIT's plugins (`1.30.2`, `1.2.3`); Maven's
+and Gradle's build files are for review. Java is sharded by runs of
+changed lines.
+
 ## 0.5.0
 
 `flot gate` judges Python with the project's own mutmut, JavaScript and

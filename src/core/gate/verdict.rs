@@ -140,6 +140,7 @@ fn unjudged(scope: &Scope) -> Option<String> {
         (outside(Language::JavaScript), "outside js.code"),
         (outside(Language::Python), "outside python.code"),
         (outside(Language::Go), "outside go.code"),
+        (outside(Language::Java), "outside java.code"),
         (excluded, "excluded"),
     ]
     .into_iter()

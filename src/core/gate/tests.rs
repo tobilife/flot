@@ -11,6 +11,8 @@ fn timeouts(allowed: bool) -> Policy {
 
 /// The policy's `[go]` table.
 mod go;
+/// The policy's `[java]` table.
+mod java;
 /// What a change judges.
 mod judging;
 /// Code in each language, judged or named.

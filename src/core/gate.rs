@@ -15,7 +15,7 @@ mod shard;
 mod verdict;
 
 pub use language::Language;
-pub use policy::{parse as parse_policy, Go, Js, Policy, Python, BUDGET_SECS};
+pub use policy::{parse as parse_policy, Go, Java, Js, Policy, Python, BUDGET_SECS};
 pub use projects::{
     ancestors, in_project, installed_at, project_of, Package, JS_LOCKFILES, PY_LOCKFILES,
     PY_PROJECT,

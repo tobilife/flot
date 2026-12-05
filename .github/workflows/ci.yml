@@ -239,6 +239,29 @@ jobs:
       - run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.7.0
       - run: "cargo test --locked --lib -- --ignored service::gate::tests::gos::"
 
+  # The gate on Java: PIT in a checkout of HEAD, by the runner's Maven, a
+  # weak test FAIL, a strong one PASS. The test is ignored where Java is
+  # not set up.
+  gate-java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: rust
+        name: The toolchain rust-toolchain.toml pins
+        shell: bash
+        run: echo "toolchain=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: src/service/gate/tests/javas.rs
+      - run: "cargo test --locked --lib -- --ignored service::gate::tests::javas::"
+
   msrv:
     runs-on: ubuntu-latest
     env:

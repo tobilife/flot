@@ -12,11 +12,13 @@ use serde::{Deserialize, Serialize};
 use crate::core::mutants::{reasoned, Allowed};
 
 mod go;
+mod java;
 mod js;
 mod python;
 mod rust;
 
 pub use go::Go;
+pub use java::Java;
 pub use js::Js;
 pub use python::Python;
 pub use rust::Rust;
@@ -65,6 +67,9 @@ pub struct Policy {
     /// Go, and how gremlins runs.
     #[serde(default)]
     pub go: Go,
+    /// Java, and how PIT runs.
+    #[serde(default)]
+    pub java: Java,
 }
 
 fn review() -> Vec<String> {
@@ -72,6 +77,7 @@ fn review() -> Vec<String> {
     review.extend(js::review());
     review.extend(python::review());
     review.extend(go::review());
+    review.extend(java::review());
     review
 }
 
@@ -101,6 +107,7 @@ pub fn parse(text: &str) -> Result<Policy> {
         .chain(&policy.js.code)
         .chain(&policy.python.code)
         .chain(&policy.go.code)
+        .chain(&policy.java.code)
     {
         glob::Pattern::new(pattern)
             .with_context(|| format!("the policy's `{pattern}` is not a glob"))?;
@@ -109,6 +116,7 @@ pub fn parse(text: &str) -> Result<Policy> {
     policy.js.check()?;
     policy.python.check()?;
     policy.go.check()?;
+    policy.java.check()?;
     reasoned(&policy.allow).context("the policy's `allow`")?;
     if policy.jobs == Some(0) || policy.memory_mb == Some(0) || policy.budget_secs == 0 {
         bail!("the policy's `jobs`, `memory_mb` and `budget_secs` are each more than 0");

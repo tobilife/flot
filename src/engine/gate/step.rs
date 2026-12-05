@@ -38,6 +38,8 @@ pub enum Step {
     Mutmut { files: usize },
     /// gremlins tests the mutants of `files` files.
     Gremlins { files: usize },
+    /// PIT tests the mutants of `files` files' classes.
+    Pit { files: usize },
     /// `step` still runs, `secs` into the gate.
     Still { step: Box<Step>, secs: u64 },
 }
@@ -58,6 +60,7 @@ impl Step {
             Step::Stryker { .. } => "stryker",
             Step::Mutmut { .. } => "mutmut",
             Step::Gremlins { .. } => "gremlins",
+            Step::Pit { .. } => "pit",
             Step::Still { step, .. } => step.tag(),
         }
     }
@@ -117,6 +120,11 @@ impl fmt::Display for Step {
                 "the mutants of {}, the tests unmutated first",
                 counted(*files, "file")
             ),
+            Step::Pit { files } => write!(
+                f,
+                "the mutants of the classes of {}, the tests unmutated first",
+                counted(*files, "file")
+            ),
             Step::Still { .. } => Ok(()),
         }
     }
@@ -150,6 +158,10 @@ mod tests {
         assert_eq!(
             Step::Gremlins { files: 3 }.to_string(),
             "gremlins  the mutants of 3 files, the tests unmutated first"
+        );
+        assert_eq!(
+            Step::Pit { files: 1 }.to_string(),
+            "pit  the mutants of the classes of 1 file, the tests unmutated first"
         );
     }
 }

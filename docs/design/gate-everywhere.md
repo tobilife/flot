@@ -919,6 +919,23 @@ Java와 Kotlin은 PIT 어댑터(§6.4, M11)로 한다. 자체 엔진보다 생�
 줄(함수 호출만 등)은 뮤턴트가 없다. 측정: 실제 gremlins 0.7.0, Go 1.27, 함수 하나(뮤턴트 2개)에서
 게이트 전체 1.2초, 약한 테스트 FAIL(경계 뮤턴트 missed), 고친 테스트 PASS.
 
+**구현 기록 (PR #115, 2026-12-05): Java는 PIT 1.30.2, Maven 프로젝트만.** PIT는 줄 범위를 받지
+않고 클래스(`targetClasses`)를 받는다. 그래서 바뀐 파일의 클래스(패키지 선언 + 파일 이름, 안쪽
+클래스는 `$*`)를 변형하게 하고, `mutations.xml`에서 바뀐 줄의 뮤턴트만 판정한다. 프로젝트의
+`pom.xml`을 건드리지 않으려 스크래치 체크아웃의 POM에만 `flot-gate` 프로필을 넣는다:
+`pitest-maven`과 `pitest-junit5-plugin`(정책의 버전), `<configuration combine.self="override">`로
+프로젝트 자신의 PIT 설정을 덮고, XML 보고서, `timestampedReports=false`, `threads`=jobs,
+`reportsDirectory=${flot.reports}`. 실행은 `mvn -B -Pflot-gate test-compile
+org.pitest:pitest-maven:mutationCoverage`. 상태 매핑: KILLED→caught, SURVIVED·NO_COVERAGE→missed,
+TIMED_OUT→timeout, MEMORY_ERROR→out of memory, NON_VIABLE·RUN_ERROR→unviable, NOT_STARTED·STARTED는
+예산이 끊었을 때만 untested이고 아니면 ERROR. 클래스가 없는 파일(`package-info.java`)이나 PIT가
+뮤턴트를 만들지 않은 파일은 unproven이다. mutation 문장은 PIT의 설명에서 ` for pkg/Class::method`를
+떼고 `in Class.method`를 붙인다(`replaced boolean return with true in Age.isAdult`). PIT는
+뮤턴트에 diff를 주지 않으므로 `diff`는 없다. shard는 Go처럼 바뀐 줄의 연속 구간 단위다. Gradle은
+아직 아니다(플러그인을 init script로 넣어야 하고, 판정은 같다). 측정: 실제 Maven 3.10.2, Java 17,
+PIT 1.30.2, 함수 하나(바뀐 줄의 뮤턴트 3개)에서 약한 테스트 FAIL(경계, `return true` missed)과 고친
+테스트 PASS까지 두 게이트를 합쳐 4.7초(PIT·JUnit은 미리 받은 상태).
+
 ### 6.4 전체 언어 표와 언어별 설계 (M9–M13)
 
 사용자 수가 많은 순으로 대략 줄 세웠다. 공개 통계로 매긴 순서가 아니며, 이 순서로 확정한 것도

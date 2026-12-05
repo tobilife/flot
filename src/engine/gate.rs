@@ -258,6 +258,7 @@ mod base;
 mod gremlins;
 mod mutmut;
 mod named;
+mod pit;
 mod schemata;
 mod scratch;
 mod step;
@@ -266,6 +267,7 @@ mod tested;
 
 pub use gremlins::{test as test_go, version as gremlins_version, Gremlins};
 pub use mutmut::{test as test_py, version as mutmut_version, Mutmut, Mutmutted};
+pub use pit::{test as test_java, version as pit_version, Pit, Pitted};
 pub use schemata::{caught, Fast};
 pub use scratch::{checkout, install, Scratch};
 pub use step::{Step, Told};

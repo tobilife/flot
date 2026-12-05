@@ -55,13 +55,13 @@ pub struct Sharded {
     pub k: usize,
     pub n: usize,
     /// How many mutants of Rust and Python the change has, in every
-    /// shard. StrykerJS lists none before it tests them, and gremlins none
-    /// but of the lines it is given, so a shard of JavaScript, TypeScript
-    /// and Go is every `n`th run of changed lines, and their mutants are
-    /// not counted.
+    /// shard. StrykerJS lists none before it tests them, gremlins none but
+    /// of the lines it is given, and PIT none but of whole classes, so a
+    /// shard of JavaScript, TypeScript, Go and Java is every `n`th run of
+    /// changed lines, and their mutants are not counted.
     pub planned: usize,
     /// Digest of their names, as cargo-mutants and mutmut listed them, and
-    /// of the runs of changed lines of JavaScript, TypeScript and Go.
+    /// of the runs of changed lines of the other languages.
     pub planned_digest: String,
 }
 
@@ -176,14 +176,10 @@ pub fn merge(receipts: &[Receipt], digests: &[String], policy: &Policy) -> Resul
     let mut mutants: Vec<_> = receipts.iter().flat_map(|r| r.mutants.clone()).collect();
     mutants.sort();
     let untested = all(|r| &r.untested);
-    // StrykerJS's and gremlins' mutants are sharded by runs of changed
+    // The mutants of the other languages are sharded by runs of changed
     // lines, not one by one: not counted.
-    let counted = |file: &str| {
-        !matches!(
-            Language::of(file),
-            Some(Language::JavaScript | Language::Go)
-        )
-    };
+    let counted =
+        |file: &str| matches!(Language::of(file), Some(Language::Rust | Language::Python));
     let listed = mutants.iter().filter(|m| counted(&m.file)).count()
         + untested
             .iter()

@@ -16,11 +16,13 @@ use crate::engine::gate::Told;
 mod cargo;
 mod gremlins;
 mod mutmut;
+mod pit;
 mod stryker;
 
 pub(super) use cargo::CargoMutants;
 pub(super) use gremlins::{go_module, Gremlins};
 pub(super) use mutmut::{python_project, Mutmut};
+pub(super) use pit::{maven_project, Pit};
 pub(super) use stryker::{js_package, StrykerJs};
 
 /// What a tester tests, and how.

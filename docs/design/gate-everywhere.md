@@ -998,7 +998,12 @@ cargo-mutants의 리포트로는 주석·레이아웃·테스트·이동만 바�
 `left_out`만 있으면 바뀐 코드는 전부 이동·주석·레이아웃·테스트다. 이때만 흐름은 문서만 바뀐 변경처럼 주장을
 증명 위에 세우고 그 파일들을 한계로 적는다. 이동한 코드는 게이트가 섞인 변경에서도 변이하지 않고 PASS를 주므로,
 변경 전체가 이동일 때만 거부하는 것은 일관되지 않았다. 게이트 자신의 판정은 그대로 UNPROVEN이다. 기댈 증명이
-없기 때문이며, gate action의 기본 `fail-on`도 UNPROVEN을 경고로 통과시킨다.
+없기 때문이며, gate action의 기본 `fail-on`도 UNPROVEN을 경고로 통과시킨다. 같은 PR에서 스키마타의
+충실도 구멍도 막는다: 스키마타는 테스트 바이너리를 직접 돌리면서 `CARGO_MANIFEST_DIR`과 `CARGO_PKG_NAME`만
+주고 cargo 설정의 `[env]`는 주지 않았다. #128이 `.cargo/config.toml`로 git maintenance를 끄고 그것을 확인하는
+테스트를 더하자, 그 테스트가 스키마타 기준선에서만 실패해 뮤턴트 29개가 전부 cargo-mutants로 넘어갔고 CI에서
+1080초 예산을 넘겼다(같은 변경이 스키마타로는 이 기계에서 213초). 이제 스키마타는 작업 트리와 그 위의
+`.cargo/config.toml`, 이어서 cargo 자신의 것에서 `[env]`를 읽어 `cargo test`처럼 준다(`force`, `relative` 포함).
 
 ### 6.4 전체 언어 표와 언어별 설계 (M9–M13)
 

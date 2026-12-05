@@ -54,7 +54,10 @@ jobs:
       contents: read
       pull-requests: write
     steps:
+      # The mutants step's gate judges HEAD since where it left main.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: rust
         name: The toolchain rust-toolchain.toml pins
         shell: bash

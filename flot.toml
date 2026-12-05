@@ -87,52 +87,46 @@ verify = "cargo test --quiet --test architecture --test readme"
 # loosened or deleted proves nothing.
 held = ["tests/**"]
 
-# The tests catch every mutant cargo-mutants makes of the code changed since
-# main, or a person allowed it in mutants.allow.toml with a reason. The diff
-# holds new files too, added to git or not.
+# The tests catch every mutant `flot gate` makes of the code changed since
+# main, as committed, or a person allowed it in mutants.allow.toml with a
+# reason. The gate finds the mutants the tests catch on schemata first and
+# leaves the rest to cargo-mutants; a file `cargo test` does not build here,
+# as the macOS code on Linux, it says it cannot prove, and so do the claims.
 [[step]]
 id = "mutants"
-run = "cargo mutants --version"
+run = "flot --version && cargo mutants --version"
 needs = ["unit", "cli", "rules"]
 inputs = ["src/**/*.rs", "tests/**/*", "Cargo.toml", "Cargo.lock", "plugins/claude-code/**/*"]
 claims = ["the tests catch every mutant of the code changed since main"]
-# The tests the mutants are tested by: how long they take is how long each
-# mutant is counted, before any is tested.
+# The tests the mutants are tested by.
 verify = "cargo test --quiet"
 
 [step.mutants]
-# What the run would test, counted before any is: 772 mutants of the shell
-# split, 4 at a time at 15.6 s each, come to 50 minutes, refused at once
-# rather than timed out after 20.
-list = '''
-: "${FLOT_CHANGES:?a flot that sets FLOT_CHANGES runs this}"
-if [ -s "$FLOT_CHANGES" ]; then
-  cargo mutants --in-diff "$FLOT_CHANGES" --exclude-re "tests::" --list
-fi
-'''
 run = '''
-# The changes since main without what they only move, nor what changes only
-# comments, layout or tests: a split mutates only the lines it changed, as a
-# `mod` line, a `use` path or a `pub(super)`.
-: "${FLOT_CHANGES:?a flot that sets FLOT_CHANGES runs this}"
-mutants=""
-if [ -s "$FLOT_CHANGES" ]; then
-  mutants=$(cargo mutants --in-diff "$FLOT_CHANGES" --exclude-re "tests::" --list) || exit 1
-fi
-if [ -n "$mutants" ]; then
-  # Mutants build without debug info: about a seventh faster, the same
-  # outcomes (118 mutants of a split of keying: 213 s, 184 s). flot sets
-  # $CARGO_MUTANTS_JOBS to what the cores and memory allow and holds each
-  # process to 3 GiB; cargo-mutants gives a mutant's tests five times what
-  # they took unmutated, and a mutant past that is no more caught than one
-  # that survived.
-  CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo mutants --in-diff "$FLOT_CHANGES" --exclude-re "tests::" -o "$FLOT_MUTANTS_DIR"
-else
-  # No change cargo-mutants can mutate, such as one only to text, for
-  # which it writes no report: a report of no mutants.
-  mkdir "$FLOT_MUTANTS_DIR/mutants.out"
-  echo '{"schemaVersion": "1", "thresholds": {"high": 80, "low": 60}, "files": {}}' > "$FLOT_MUTANTS_DIR/mutants.out/outcomes.json"
-fi
+# The gate judges HEAD since where it left the proofs' commit, the change
+# FLOT_CHANGES holds, by a policy this proof writes, which a change cannot
+# loosen: within the step's 1200 s, past which the mutants left are
+# untested; test functions not mutated; a build file not held for review,
+# which no mutant could show, as cargo-mutants never mutated one. The gate
+# keeps its policy and output outside the work tree, and the report is
+# copied in.
+: "${FLOT_PROOFS_FROM:?a flot that sets FLOT_PROOFS_FROM runs this}"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cat > "$work/policy.toml" <<'POLICY'
+budget_secs = 1080
+review = []
+
+[rust]
+exclude_re = ["tests::"]
+POLICY
+# Mutants build without debug info: about a seventh faster, the same
+# outcomes (118 mutants of a split of keying: 213 s, 184 s).
+code=0
+CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 flot gate --base "$FLOT_PROOFS_FROM" \
+  --policy "$work/policy.toml" --out "$work/gate" || code=$?
+if [ -d "$work/gate" ]; then cp -R "$work/gate" "$FLOT_MUTANTS_DIR/gate"; fi
+exit "$code"
 '''
-report = "mutants.out/outcomes.json"
+report = "gate/receipt.json"
 allow = "mutants.allow.toml"

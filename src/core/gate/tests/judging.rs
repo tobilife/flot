@@ -96,6 +96,20 @@ fn each_changed_file_is_judged_proved_by_nothing_or_left_with_why() {
     );
     assert!(hides_mutants("#[cfg_attr(test, mutants::skip)]\nfn a() {}"));
     assert!(!hides_mutants("fn a() {}"));
+    // Named in a comment or a string, it hides nothing.
+    assert!(!hides_mutants(
+        "/// `#[mutants::skip]` hides code.\nfn a() -> &'static str {\n    \"#[mutants::skip]\"\n}"
+    ));
+    assert!(hides_mutants("// x\n#[mutants::skip]\nfn a() {}"));
+    // flot's own files that name it, in doc comments and messages.
+    for text in [
+        include_str!("../scope.rs"),
+        include_str!("../../../adapters/mcp/gate.rs"),
+        include_str!("../../../service/guard/judge/refused.rs"),
+        include_str!("../../../service/guard/judge/hidden.rs"),
+    ] {
+        assert!(!hides_mutants(text));
+    }
 }
 
 pub(super) fn scope_of(

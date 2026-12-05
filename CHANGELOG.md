@@ -47,6 +47,10 @@ plugin"); the gate now names each plugin in the project's `node_modules`.
 On unjs/ufo, three fixes are judged: one passes, two fail with mutants
 their tests miss.
 
+A Rust file that names `#[mutants::skip]` only in a comment or a string,
+as one that explains the attribute, is judged: only the attribute in code
+makes a change to it unproven. Before, any mention did.
+
 ## 0.5.0
 
 `flot gate` judges Python with the project's own mutmut, JavaScript and

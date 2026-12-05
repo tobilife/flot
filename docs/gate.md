@@ -154,7 +154,8 @@ changed file then is one of these, all in the receipt's `scope`:
   `build.rs`, `.cargo/**`, `rust-toolchain*`: they change what is built
   without code a mutant changes), code cargo-mutants does not mutate (in no
   library, binary or proc-macro target, as an example or a build script),
-  a file with `#[mutants::skip]`, which hides code from the mutants,
+  a file with `#[mutants::skip]` in its code (not in a comment or a
+  string), which hides code from the mutants,
   JavaScript or TypeScript with no `package.json` above it, Python with no
   project above it or that mutmut does not mutate, Go with no `go.mod`
   above it, Java with no `pom.xml` above it or that PIT makes no mutant

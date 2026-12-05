@@ -11,6 +11,8 @@ use crate::core::mutants::Changed;
 use super::language::Language;
 use super::Policy;
 
+mod code;
+
 /// A changed file no mutant can show the tests catch a change to, and why.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unproven {
@@ -144,12 +146,13 @@ fn in_project(path: &str, policy: &Policy) -> Option<(Language, &'static str)> {
 
 /// Whether `text`, a Rust file, has an attribute that keeps cargo-mutants
 /// from mutating some of it: `#[mutants::skip]`, or the same inside
-/// `cfg_attr`.
+/// `cfg_attr`. Named in a comment or a string, it hides nothing.
 pub fn hides_mutants(text: &str) -> bool {
-    skips(text) > 0
+    skips(&code::code(text)) > 0
 }
 
-/// How many times `text` names cargo-mutants' `skip` attribute.
+/// How many times `text` names cargo-mutants' `skip` attribute, in code,
+/// comments or strings alike.
 pub fn skips(text: &str) -> usize {
     text.matches("mutants::skip").count()
 }

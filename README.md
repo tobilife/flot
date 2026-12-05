@@ -674,14 +674,14 @@ list and the `.flot` store.
 
 | Flow | What it shows |
 |---|---|
-| [`examples/slugify`](examples/slugify/flot.toml) | One agent implements a spec, a check no agent wrote proves it, a second agent reviews. Run end to end against Claude Code; [the full story](docs/agents.md#a-real-run-end-to-end) includes the bug it caught in flot itself. With isolated agent steps a fresh run costs $0.48. |
-| [`examples/slugify/compare.toml`](examples/slugify/compare.toml) | Claude Code and Codex implement the same spec as two candidates; the same check proves each, and the cheapest that held is kept. [One real run](docs/agents.md#two-agents-on-the-same-spec) and the two bugs it found. |
+| [`examples/slugify`](examples/slugify/flot.toml) | One agent implements a spec, a check no agent wrote proves it, a second agent reviews. Run end to end against Claude Code; [the full story](docs/coding-agents.md#a-real-run-end-to-end) includes the bug it caught in flot itself. With isolated agent steps a fresh run costs $0.48. |
+| [`examples/slugify/compare.toml`](examples/slugify/compare.toml) | Claude Code and Codex implement the same spec as two candidates; the same check proves each, and the cheapest that held is kept. [One real run](docs/coding-agents.md#two-agents-on-the-same-spec) and the two bugs it found. |
 | [`examples/agent-review.toml`](examples/agent-review.toml) | A spec, an implementation and a review as three agent steps; the project's tests prove the implementation. |
-| [`examples/parallel-review.toml`](examples/parallel-review.toml) | Three independent agent reviewers (security, performance, contracts) of the current diff, run concurrently, then a test gate. [One real run](docs/agents.md#three-reviewers-in-parallel) found an undocumented default; isolating the agent steps cut a run from $3.25 to $0.42. |
+| [`examples/parallel-review.toml`](examples/parallel-review.toml) | Three independent agent reviewers (security, performance, contracts) of the current diff, run concurrently, then a test gate. [One real run](docs/coding-agents.md#three-reviewers-in-parallel) found an undocumented default; isolating the agent steps cut a run from $3.25 to $0.42. |
 | [`flot.toml`](flot.toml) | This repository's own self-check: a toolchain probe, then format, build, the CLI tests, lint, the module rules and the unit tests, each with a proof, and the tests held against every mutant of the change since `main`. |
 
 Copy an example to your project root before running it: paths and the `.flot`
-store are relative to the flow file. [Running coding agents](docs/agents.md)
+store are relative to the flow file. [Running coding agents](docs/coding-agents.md)
 covers agent steps and spend accounting.
 
 ## FAQ
@@ -798,7 +798,7 @@ with `flot --version`, the flow file, the command you ran and its output.
 - [In CI](docs/ci.md): the GitHub action, the pull request report, and reusing a developer's signed run.
 - [CLI reference](docs/cli.md): commands, selecting runs and flows, `--json` and exit codes.
 - [MCP server](docs/mcp.md): registration, tools, replies, errors and cancellation.
-- [Running coding agents](docs/agents.md): an end-to-end agent run, attempts with feedback, two agents compared, spend and the cost ceiling.
+- [Running coding agents](docs/coding-agents.md): an end-to-end agent run, attempts with feedback, two agents compared, spend and the cost ceiling.
 - [Evidence, bundles and trust](docs/evidence.md): bundles, sharing through a git remote, signing, key rotation, the trust list and the `.flot` store.
 - [Architecture](docs/architecture.md): layers, enforced dependency rules and current scope.
 

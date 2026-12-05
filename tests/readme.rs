@@ -230,3 +230,6 @@ fn the_release_tests_with_the_tools_ci_tests_with() {
     assert!(ci.contains(&"cargo-nextest".to_string()), "{ci:?}");
     assert_eq!(check_tools(".github/workflows/release.yml"), ci);
 }
+
+#[path = "readme/structure.rs"]
+mod structure;

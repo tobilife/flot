@@ -116,6 +116,9 @@ fn golden_receipt() -> Receipt {
     Receipt::seal(identity, observed)
 }
 
+/// What a change to these bytes is.
+const NEW_FORMAT: &str = "a receipt's bytes changed: that is a new format, so bump SCHEMA_VERSION (flot refuses old formats, it never migrates them), then the goldens";
+
 /// The exact bytes a receipt is named by, stored as and observed as.
 /// Field order is byte order, so these change only with `SCHEMA_VERSION`
 /// or the store format.
@@ -127,7 +130,7 @@ fn a_receipt_has_exactly_these_bytes() {
         GOLDEN_IDENTITY,
         "the body the receipt id digests"
     );
-    assert_eq!(receipt.receipt_id, GOLDEN_RECEIPT_ID);
+    assert_eq!(receipt.receipt_id, GOLDEN_RECEIPT_ID, "{NEW_FORMAT}");
     assert_eq!(
         serde_json::to_string_pretty(&receipt).unwrap(),
         GOLDEN_RECEIPT,
@@ -138,7 +141,11 @@ fn a_receipt_has_exactly_these_bytes() {
         GOLDEN_OBSERVED,
         "the observation a run stores"
     );
-    assert_eq!(receipt.observed_digest(), GOLDEN_OBSERVED_DIGEST);
+    assert_eq!(
+        receipt.observed_digest(),
+        GOLDEN_OBSERVED_DIGEST,
+        "{NEW_FORMAT}"
+    );
 
     // Unset optional parts leave no trace in the body.
     let mut quiet = receipt.identity.clone();
@@ -152,7 +159,7 @@ fn a_receipt_has_exactly_these_bytes() {
         digest::canonical_json(&quiet.identity),
         GOLDEN_QUIET_IDENTITY
     );
-    assert_eq!(quiet.receipt_id, GOLDEN_QUIET_RECEIPT_ID);
+    assert_eq!(quiet.receipt_id, GOLDEN_QUIET_RECEIPT_ID, "{NEW_FORMAT}");
 }
 
 const GOLDEN_IDENTITY: &str = r#"{"candidate":"fast","changed":{"notes.md":"sha256:444e0fffbd825e9610ff5b199485707a0c895339ae80c15cc8a8aee41b106fda","old.txt":null},"claims":[{"before":{"commit":"0123456789abcdef0123456789abcdef01234567","exit_code":1,"output_digest":"sha256:564739ea8fa5926d4fa5c9734fed462061960a22e6b8d5c06e94969d97891bf2"},"reason":null,"status":"verified","text":"out.txt holds 1","verify_command":"sh check.sh","verify_exit":0,"verify_output_digest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},{"reason":"no verify command","status":"unverified","text":"the docs say so","verify_command":null,"verify_exit":null,"verify_output_digest":null}],"command":"make out.txt","deps":[{"receipt_id":"sha256:ddb195b83f23632aecf220803ccfb3b94b79146dbca28b2a7014df8e86766861","step_id":"fetch"}],"exit_code":0,"flow":"golden","inputs":[{"digest":"sha256:c117ade9ea8a00abe926dfed79297a9a3632defb97a3ffd1baf33fe92704aa0f","executable":true,"path":"run.sh"},{"digest":"sha256:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb","path":"src/a.txt"}],"limitations":["step declares no inputs"],"outputs":[{"digest":"sha256:4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865","path":"out.txt"}],"sandbox":{"mechanism":"landlock abi 7, network namespace","network":false,"write":["out"]},"status":"ok","stderr_digest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","stdout_digest":"sha256:54034ac5c6e9ea95734ec2b729fd6d62abf64af34a9f9ce5d466cb788191a73d","step_id":"build","step_key":"sha256:9bcae35dd64134b0c70ba26408a1b8f9f90d80123bdc5462d44d203de3d939f7","tool":{"name":"flot","schema":5,"version":"0.0.0-golden"},"verify_inputs":[{"digest":"sha256:a8b1f082c2590c4c3855b71427328ecab1ebb40701108a07be7b70f9c926f225","path":"check.sh"}]}"#;

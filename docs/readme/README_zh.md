@@ -570,14 +570,14 @@ flot 根据命令、每个输入的内容、证明命令以及上游步骤的收
 
 | 流程 | 展示内容 |
 |---|---|
-| [`examples/slugify`](../../examples/slugify/flot.toml) | 一个智能体按规格实现，一个不是智能体写的检查来证明，第二个智能体审阅。已用 Claude Code 端到端运行；[完整经过](../agents.md#a-real-run-end-to-end)包括它在 flot 自身中发现的一个缺陷。智能体步骤隔离后，一次全新运行花费 $0.48。 |
-| [`examples/slugify/compare.toml`](../../examples/slugify/compare.toml) | Claude Code 和 Codex 作为两个候选实现同一份规格；同一个检查分别证明它们，保留成立者中最便宜的一个。[一次真实运行](../agents.md#two-agents-on-the-same-spec)以及它发现的两个缺陷。 |
+| [`examples/slugify`](../../examples/slugify/flot.toml) | 一个智能体按规格实现，一个不是智能体写的检查来证明，第二个智能体审阅。已用 Claude Code 端到端运行；[完整经过](../coding-agents.md#a-real-run-end-to-end)包括它在 flot 自身中发现的一个缺陷。智能体步骤隔离后，一次全新运行花费 $0.48。 |
+| [`examples/slugify/compare.toml`](../../examples/slugify/compare.toml) | Claude Code 和 Codex 作为两个候选实现同一份规格；同一个检查分别证明它们，保留成立者中最便宜的一个。[一次真实运行](../coding-agents.md#two-agents-on-the-same-spec)以及它发现的两个缺陷。 |
 | [`examples/agent-review.toml`](../../examples/agent-review.toml) | 规格、实现和审阅三个智能体步骤；由项目自身的测试证明实现。 |
-| [`examples/parallel-review.toml`](../../examples/parallel-review.toml) | 三个独立的智能体审阅者（安全、性能、约定）并发审阅当前 diff，然后经过测试把关。[一次真实运行](../agents.md#three-reviewers-in-parallel)发现了一个未写入文档的默认值；隔离智能体步骤后，一次运行的花费从 $3.25 降到 $0.42。 |
+| [`examples/parallel-review.toml`](../../examples/parallel-review.toml) | 三个独立的智能体审阅者（安全、性能、约定）并发审阅当前 diff，然后经过测试把关。[一次真实运行](../coding-agents.md#three-reviewers-in-parallel)发现了一个未写入文档的默认值；隔离智能体步骤后，一次运行的花费从 $3.25 降到 $0.42。 |
 | [`flot.toml`](../../flot.toml) | 本仓库自身的自检：先检查工具链，再是格式、构建、CLI 测试、lint、模块规则和单元测试，每一项都有证明，并用自 `main` 以来改动的每个 mutant 检验测试。 |
 
 运行示例前请把它复制到项目根目录：路径和 `.flot` 存储都相对于流程文件。
-[运行编码智能体](../agents.md)介绍了智能体步骤和花费统计。
+[运行编码智能体](../coding-agents.md)介绍了智能体步骤和花费统计。
 
 ## 常见问题
 
@@ -677,7 +677,7 @@ Unix 上可用。用 `cargo install flot-cli` 安装。Windows 没有信号，�
 - [在 CI 中](../ci.md)：GitHub Action、拉取请求报告，以及复用开发者签名的运行。
 - [CLI 参考](../cli.md)：命令、选择运行和流程、`--json` 与退出码。
 - [MCP 服务器](../mcp.md)：注册、工具、回复、错误和取消。
-- [运行编码智能体](../agents.md)：一次端到端的智能体运行、带反馈的重试、两个智能体的比较、花费与成本上限。
+- [运行编码智能体](../coding-agents.md)：一次端到端的智能体运行、带反馈的重试、两个智能体的比较、花费与成本上限。
 - [证据、打包与信任](../evidence.md)：打包、通过 git 远程仓库共享、签名、密钥更换、信任列表和 `.flot` 存储。
 - [架构](../architecture.md)：分层、强制的依赖规则和当前范围。
 

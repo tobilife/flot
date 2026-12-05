@@ -24,7 +24,7 @@
 # $0.90 with a full personal setup and $0.04 without it. --max-budget-usd stops
 # one agent call; the flow's max_cost_usd stops starting new steps. Run on
 # this repository with no cap at all, the three steps spent $2.46, $1.65 and
-# $2.70 (docs/agents.md); the caps sit above that, to stop a runaway rather
+# $2.70 (docs/coding-agents.md); the caps sit above that, to stop a runaway rather
 # than cut a normal run short.
 
 [flow]
@@ -81,7 +81,7 @@ claims = [
 ]
 # A change that compiles and passes is not done: without the formatting, lint
 # and new-test checks, a run passed with code rustfmt rejected and no test of
-# the change (docs/agents.md).
+# the change (docs/coding-agents.md).
 verify = """
 cargo build --all-targets --quiet
 cargo fmt --check

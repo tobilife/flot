@@ -627,14 +627,14 @@ key)를 만듭니다. 키가 같으면 이전 영수증을 재사용하고 그 �
 
 | 플로우 | 보여주는 것 |
 |---|---|
-| [`examples/slugify`](../../examples/slugify/flot.toml) | 에이전트 하나가 명세를 구현하고, 어떤 에이전트도 작성하지 않은 검사가 그것을 증명하며, 두 번째 에이전트가 리뷰합니다. Claude Code로 처음부터 끝까지 실행했고, [전체 이야기](../agents.md#a-real-run-end-to-end)에는 이 과정에서 flot 자체에서 찾은 버그도 있습니다. 에이전트 단계를 격리하면 새로 실행하는 데 $0.48이 듭니다. |
-| [`examples/slugify/compare.toml`](../../examples/slugify/compare.toml) | Claude Code와 Codex가 같은 명세를 두 후보로 구현합니다. 같은 검사가 각각을 증명하고, 통과한 것 중 가장 싼 것이 남습니다. [실제 실행 한 번](../agents.md#two-agents-on-the-same-spec)과 그 과정에서 찾은 버그 두 개. |
+| [`examples/slugify`](../../examples/slugify/flot.toml) | 에이전트 하나가 명세를 구현하고, 어떤 에이전트도 작성하지 않은 검사가 그것을 증명하며, 두 번째 에이전트가 리뷰합니다. Claude Code로 처음부터 끝까지 실행했고, [전체 이야기](../coding-agents.md#a-real-run-end-to-end)에는 이 과정에서 flot 자체에서 찾은 버그도 있습니다. 에이전트 단계를 격리하면 새로 실행하는 데 $0.48이 듭니다. |
+| [`examples/slugify/compare.toml`](../../examples/slugify/compare.toml) | Claude Code와 Codex가 같은 명세를 두 후보로 구현합니다. 같은 검사가 각각을 증명하고, 통과한 것 중 가장 싼 것이 남습니다. [실제 실행 한 번](../coding-agents.md#two-agents-on-the-same-spec)과 그 과정에서 찾은 버그 두 개. |
 | [`examples/agent-review.toml`](../../examples/agent-review.toml) | 명세, 구현, 리뷰를 세 개의 에이전트 단계로 나누고, 프로젝트의 테스트가 구현을 증명합니다. |
-| [`examples/parallel-review.toml`](../../examples/parallel-review.toml) | 현재 diff를 독립된 에이전트 리뷰어 세 명(보안, 성능, 계약)이 동시에 검토한 뒤 테스트 게이트를 통과합니다. [실제 실행 한 번](../agents.md#three-reviewers-in-parallel)에서 문서화되지 않은 기본값을 찾아냈습니다. 에이전트 단계를 격리하자 한 번 실행 비용이 $3.25에서 $0.42로 줄었습니다. |
+| [`examples/parallel-review.toml`](../../examples/parallel-review.toml) | 현재 diff를 독립된 에이전트 리뷰어 세 명(보안, 성능, 계약)이 동시에 검토한 뒤 테스트 게이트를 통과합니다. [실제 실행 한 번](../coding-agents.md#three-reviewers-in-parallel)에서 문서화되지 않은 기본값을 찾아냈습니다. 에이전트 단계를 격리하자 한 번 실행 비용이 $3.25에서 $0.42로 줄었습니다. |
 | [`flot.toml`](../../flot.toml) | 이 저장소 자체의 검사: 도구 체인을 확인한 뒤 포맷, 빌드, CLI 테스트, 린트, 모듈 규칙, 단위 테스트를 각각 증명과 함께 실행하고, `main` 이후 변경의 모든 뮤턴트에 테스트를 맞세웁니다. |
 
 예제는 실행하기 전에 프로젝트 루트로 복사하세요. 경로와 `.flot` 저장소는 플로우
-파일 기준입니다. 에이전트 단계와 비용 집계는 [코딩 에이전트 실행](../agents.md)
+파일 기준입니다. 에이전트 단계와 비용 집계는 [코딩 에이전트 실행](../coding-agents.md)
 문서에 있습니다.
 
 ## FAQ
@@ -747,7 +747,7 @@ git이 추적하지 않는 파일은 Linux나 macOS에서 실행 권한이 있�
 - [CI에서](../ci.md): GitHub 액션, 풀 리퀘스트 보고서, 개발자가 서명한 실행의 재사용.
 - [CLI 레퍼런스](../cli.md): 명령, 실행과 플로우 지정, `--json`, 종료 코드.
 - [MCP 서버](../mcp.md): 등록, 도구, 응답, 오류, 취소.
-- [코딩 에이전트 실행](../agents.md): 에이전트 실행 전체 사례, 실패 내용을 받아 다시 시도하기, 두 에이전트 비교, 비용과 비용 상한.
+- [코딩 에이전트 실행](../coding-agents.md): 에이전트 실행 전체 사례, 실패 내용을 받아 다시 시도하기, 두 에이전트 비교, 비용과 비용 상한.
 - [증거, 번들, 신뢰](../evidence.md): 번들, git 원격으로 공유하기, 서명, 키 교체, 신뢰 목록, `.flot` 저장소.
 - [아키텍처](../architecture.md): 계층, 강제되는 의존성 규칙, 현재 범위.
 

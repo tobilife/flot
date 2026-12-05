@@ -46,6 +46,9 @@ jobs:
       - run: cargo test --locked
         env:
           RUST_TEST_THREADS: ${{ matrix.test_threads }}
+          # Each entry of tests/architecture/length.rs's LONG is its file's
+          # length; flot's own self-check, held to main's tests, does not ask.
+          FLOT_EXACT_LONG: "1"
 
   # This repository's own gate, through its own action.
   action:

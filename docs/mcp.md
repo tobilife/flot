@@ -145,7 +145,7 @@ from the shell.
 | Tool | Purpose |
 |---|---|
 | `flot_plan` | predicted execution, reuse and evidence gaps; runs nothing; reuse that rests on an `always` step coming out as last time names it in `assumes` |
-| `flot_run` | execute and record receipts (`only`, `force`, `jobs`, `max_cost_usd`, which can only [lower the flow's own](agents.md#spend-and-the-cost-ceiling)); `result` says what to act on |
+| `flot_run` | execute and record receipts (`only`, `force`, `jobs`, `max_cost_usd`, which can only [lower the flow's own](coding-agents.md#spend-and-the-cost-ceiling)); `result` says what to act on |
 | `flot_show` | steps, claim verdicts and limitations of a run |
 | `flot_explain` | why a run did not pass, cause by cause, each with a `kind` and the flot command to read `next` (`run`, `step`) |
 | `flot_verify` | re-authenticate a run from the store; `result` is what `flot verify` exits with |

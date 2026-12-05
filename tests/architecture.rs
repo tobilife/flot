@@ -1,20 +1,6 @@
-//! The layering rules, enforced.
-//!
-//! ```text
-//! core      digest, metrics, receipt model, flow model   no IO, depends on nothing else
-//! store     content-addressed persistence                 -> core
-//! engine    keying, exec, claims, scheduler, runner       -> core, store
-//! service   the one contract both adapters expose         -> core, store, engine
-//! adapters  cli, mcp                                      -> core, service
-//! ```
-//!
-//! No source file, test files included, is longer than 300 lines.
-//!
-//! Dependencies only point down. Adapters never import each other; the binary
-//! (`src/main.rs`) is the composition root that chooses between them.
-//! Adapters never read a command line: they hand the guard a call, and the
-//! service reads it with `core::shell` and `core::powershell`. A rule that is
-//! only written down drifts, so these are checked on every test run.
+//! The layering and module rules, enforced: a rule that is only written
+//! down drifts. `allowed` is the layering; `src/main.rs` is the composition
+//! root that chooses between the adapters.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -400,101 +386,22 @@ fn the_guard_itself_tells_adapters_apart_by_their_directory() {
     );
 }
 
-/// The most lines a source file may have.
-const MOST_LINES: usize = 300;
-
-/// Files longer than [`MOST_LINES`] from before the limit, each with the
-/// length it may not pass while it is split. Lower an entry as its file
-/// shrinks, and remove it once the file is short enough.
-const LONG: &[(&str, usize)] = &[
-    ("src/core/powershell.rs", 515),
-    ("src/core/powershell/read.rs", 308),
-    ("src/core/powershell/run.rs", 629),
-    ("src/core/secrets.rs", 452),
-    ("src/core/shell.rs", 1036),
-    ("src/core/shell/lex.rs", 723),
-    ("src/core/shell/read.rs", 355),
-    ("src/core/shell/run.rs", 629),
-    ("src/core/shell/tables.rs", 323),
-    ("src/core/shell/writers.rs", 631),
-    ("src/service/audit.rs", 418),
-    ("src/service/bundle.rs", 1393),
-    ("tests/architecture.rs", 500),
-    ("tests/guard_corpus.rs", 364),
-];
-
-/// The Rust files under `dir`, relative to the crate root with `/` between
-/// their parts, and their lengths in lines.
-fn lengths(dir: &str, found: &mut Vec<(String, usize)>) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut pending = vec![root.join(dir)];
-    while let Some(dir) = pending.pop() {
-        for entry in std::fs::read_dir(&dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                pending.push(path);
-            } else if path.extension().and_then(|ext| ext.to_str()) == Some("rs") {
-                let relative = path.strip_prefix(root).unwrap();
-                let name = relative
-                    .iter()
-                    .map(|part| part.to_string_lossy())
-                    .collect::<Vec<_>>()
-                    .join("/");
-                let text = std::fs::read_to_string(&path).unwrap();
-                found.push((name, text.lines().count()));
-            }
-        }
-    }
-}
-
-/// Every file longer than it may be. An entry of [`LONG`] may outlast the
-/// length it names: a proof held to the tests of an earlier revision reads
-/// that revision's list, and must still pass on the work that split a file.
-fn length_violations(found: &[(String, usize)], long: &[(&str, usize)]) -> Vec<String> {
-    let mut violations = Vec::new();
-    for (name, lines) in found {
-        match long.iter().find(|(path, _)| path == name) {
-            None if *lines > MOST_LINES => violations.push(format!(
-                "{name} has {lines} lines, more than {MOST_LINES}; split it"
-            )),
-            Some((_, most)) if lines > most => violations.push(format!(
-                "{name} has {lines} lines, more than the {most} it had; split it instead"
-            )),
-            _ => {}
-        }
-    }
-    violations
-}
-
 #[test]
-fn no_source_file_grows_past_300_lines() {
-    let mut found = Vec::new();
-    lengths("src", &mut found);
-    lengths("tests", &mut found);
-    let violations = length_violations(&found, LONG);
-    assert!(violations.is_empty(), "{violations:#?}");
-}
-
-#[test]
-fn the_length_rule_itself_names_each_way_to_break_it() {
-    let found = [
-        ("src/short.rs".to_string(), 300),
-        ("src/new.rs".to_string(), 301),
-        ("src/old.rs".to_string(), 401),
-        ("src/smaller.rs".to_string(), 350),
-        ("src/same.rs".to_string(), 500),
-    ];
-    let long = [
-        ("src/old.rs", 400),
-        ("src/smaller.rs", 360),
-        ("src/same.rs", 500),
-        ("src/gone.rs", 900),
-    ];
-    assert_eq!(
-        length_violations(&found, &long),
-        [
-            "src/new.rs has 301 lines, more than 300; split it",
-            "src/old.rs has 401 lines, more than the 400 it had; split it instead",
-        ]
+fn no_module_below_a_layer_is_a_mod_rs_or_named_by_path() {
+    let found: Vec<String> = sources()
+        .iter()
+        .filter(|source| {
+            let nested = source.path.components().count() > 2;
+            let named = source.path.file_name().is_some_and(|name| name == "mod.rs");
+            (nested && named) || source.text.contains("#[path")
+        })
+        .map(|source| source.path.display().to_string())
+        .collect();
+    assert!(
+        found.is_empty(),
+        "a module's children go in a directory named after its file, which stays, with no `mod.rs` and no `#[path]`: {found:?}"
     );
 }
+
+#[path = "architecture/length.rs"]
+mod length;

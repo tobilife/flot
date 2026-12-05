@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+[In CI](docs/ci.md) says how to adopt the gate in steps: report only with
+`fail-on: none`, which fails the job on no verdict, then what to watch for a
+few weeks, then block; and what the gate costs, measured on pull requests
+from a change only to docs (about 1 s) to 199 mutants (197 s), where the time
+goes, what a budget that runs out comes to, and how to keep the gate's cache
+in an agent's loop and in CI. flot's own CI now keeps that cache from main:
+on a one-line change the schemata built in 13 s, against 41 s from nothing.
+
 [Trusting the gate](docs/trust.md) says what stays fixed from one release to
 the next (verdicts and exit codes, the receipt's format, the policy's keys,
 the commands and the action's inputs) and that a release changing any of

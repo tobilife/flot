@@ -42,7 +42,7 @@ the outputs `verdict` and `receipt` name it and where it is.
 | `base` | the pull request's base branch, else the base flot finds | the revision the change is judged since |
 | `policy` | none: the default policy | a path read as the base commit has it, so a pull request cannot change the policy that judges it; its change judges the pull requests after it is merged. Absent there, the default policy, with a warning. Without a base, as HEAD has it |
 | `signing-key` | none: unsigned | a key's contents, from a secret, written outside the work tree for the run |
-| `fail-on` | `fail,error` | the verdicts that fail the job; add `unproven` to fail it when nothing showed the tests catch the change |
+| `fail-on` | `fail,error` | the verdicts that fail the job; add `unproven` to fail it when nothing showed the tests catch the change, or give `none` to fail it on no verdict and only report ([Adopting the gate in steps](#adopting-the-gate-in-steps)) |
 | `comment` | `true` | the pull request comment |
 | `install-tester` | `true` | install cargo-mutants |
 | `shard` | none | test only the shard `k/n` of the change's mutants, `k` from 0; its receipt is uploaded as `flot-gate-shard-<k>`, `verdict` is `SHARD`, and the job fails only when it writes none |
@@ -89,6 +89,78 @@ shards take a quarter of the mutants' time and not a quarter of the whole.
 The merged receipt holds every shard's mutants, its verdict judged anew by
 the policy, and the digests of the shards' receipts in `merged_from`;
 `signing-key` on the merging job signs it.
+
+## Adopting the gate in steps
+
+Start with the gate reporting and failing nothing, and make it block merges
+once you have seen what it says on your pull requests.
+
+1. **Report only.** Add the action with `fail-on: none`. Every pull request
+   gets the comment, the job summary and an annotation on each line no test
+   caught a mutant of, and the job never fails.
+2. **Watch it for a few weeks.** What to look at:
+   - how often it says `FAIL`, and whether the mutants it names are tests
+     you would want written or mutants no test could tell apart from the
+     code (equivalent ones);
+   - how much work the equivalent ones take: each is a person's to allow,
+     with a reason, in the policy ([Allowing a mutant](gate.md#allowing-a-mutant)),
+     so the entries added to the policy are the cost;
+   - why it says `UNPROVEN`: build files, a language it has no tester for,
+     a change with no mutant ([Which way it fails](trust.md#which-way-it-fails));
+   - how long the job takes ([What the gate costs](#what-the-gate-costs)).
+3. **Block.** Remove `fail-on`, so `FAIL` and `ERROR` fail the job, and
+   make the job a required status check in the branch's protection rules.
+   Protect `.github/` and the policy file with a `CODEOWNERS` entry: a pull
+   request runs its own workflow file, so one that edits the workflow could
+   drop the gate.
+4. **Optionally, block `UNPROVEN` too**, with `fail-on: fail,error,unproven`,
+   once its reasons are ones you want a person to look at before a merge.
+
+## What the gate costs
+
+The gate mutates only the change, so its time follows the change and the
+tests it reaches, not the size of the repository. Measured:
+
+| Change | Mutants | Where | Gate's cache | Time |
+|---|---|---|---|---|
+| only docs, tests or moved code ([#135](https://github.com/tobilife/flot/pull/135)) | 0 | GitHub's `ubuntu-latest` | | about 1 s: nothing is built |
+| one line of Rust ([#138](https://github.com/tobilife/flot/pull/138)) | 3 | GitHub's `ubuntu-latest` | from main | 108 s: build 13 s, tests 94 s, mutants 0 s |
+| 5 files of Rust ([#134](https://github.com/tobilife/flot/pull/134)) | 15 | GitHub's `ubuntu-latest` | none | 125 s: build 41 s |
+| 12 files of Rust ([#129](https://github.com/tobilife/flot/pull/129)) | 25 | 4 cores, WSL2 | none | 154 s |
+| 4 files of Rust (`8c878ec`) | 25 | 4 cores, WSL2 | built | 110 to 115 s |
+| 6 files of Rust (`721b7ba`) | 29 | 4 cores, WSL2 | built | 87 to 90 s |
+| 47 files, most of them Rust (`d59a947`) | 199 | 4 cores, WSL2 | none | 197 s; `cargo mutants --in-diff` took 1175 s |
+| fixes to public projects in Rust, Python, TypeScript, Go and Java | 2 to 28 | 4 cores, WSL2 | none | 2.4 to 58 s ([case study](../README.md#case-study-public-projects-in-five-languages)) |
+
+All of these are flot's own changes but the last row. In Rust, the time
+goes to four things: building every mutant at once as
+[schemata](gate.md#schemata); running the tests once unmutated; running
+alone, once, each test of a binary whose tests reach the changed code
+through a thread or a process (flot's CLI tests run its binary, so in
+flot that is most of them); and running each mutant on the tests that reach
+it. The least it can take is a build and one run of the tests.
+
+**When the budget runs out.** `budget_secs` (3600 s by default) bounds the
+whole gate. Past it, a change with a mutant no test caught is `FAIL`, and
+any other is `UNPROVEN`, listing the mutants left untested; a budget that
+runs out before any mutant is tested is an `ERROR`
+([Budget](gate.md#budget)). Set it below the job's timeout: this
+repository gives its gate 1080 s in a 20-minute step. A change too large
+for one runner can be split into [shards](#the-gate-action).
+
+**In an agent's loop**, run `flot gate` (or the MCP tool `flot_gate`) in
+the agent's work tree. Its cache of Rust builds stays in
+`~/.cache/flot/gate` between runs, so after the first run a gate rebuilds
+only what changed. Give it the policy CI uses, so it says what CI will say;
+a receipt judged by another policy, a lower budget among them, does not
+verify against CI's.
+
+**In CI**, the cache is lost with the runner unless you keep it. It only
+helps Rust, whose schemata it holds. This repository keeps it from main
+([ci.yml](../.github/workflows/ci.yml): `actions/cache/restore` before the
+gate, and on a push to main a gate run and `actions/cache/save`). A
+pull request can restore a cache main saved or one its own earlier runs
+saved, not another pull request's.
 
 ## The GitHub action
 

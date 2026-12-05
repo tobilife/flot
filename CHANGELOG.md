@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+The gate's schemata judge a mutant whose `Default::default()` is of a type
+that has no default unviable themselves: the compiler refuses it there as it
+would built alone, and cargo-mutants, left only such mutants, built and
+tested the tree unmutated and then each of them, for nothing. Gating flot's
+own #129, 25 mutants of which 4 such, took 235 s on 4 cores with no cache,
+75 s of it cargo-mutants'; it now takes 154 s, the verdict the same.
+
 ## 0.7.0
 
 `docs/agents.md` is now `docs/coding-agents.md`: on a case-insensitive file

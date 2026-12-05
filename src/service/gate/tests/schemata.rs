@@ -86,7 +86,7 @@ pub fn options() -> Opts {
     let out = gated.path.parent().unwrap();
     let log = std::fs::read_to_string(out.join("schemata.log")).unwrap();
     assert!(
-        log.contains("built in 2 tries, 4 mutants left out, 1 test binary\n"),
+        log.contains("built in 2 tries, 4 mutants left out, 0 unviable, 1 test binary\n"),
         "{log}"
     );
     assert!(log.contains("s  ran 6 mutants, 6 caught\n"), "{log}");
@@ -199,10 +199,25 @@ fn a_policy_naming_the_test_threads_runs_the_mutants_with_them_and_an_arm_that_d
     let gated = fixture.gate(&policy, None).unwrap();
     let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
     assert!(
-        log.contains("built in 2 tries, 1 mutant left out, 3 test binaries\n"),
+        log.contains("built in 2 tries, 1 mutant left out, 1 unviable, 3 test binaries\n"),
         "{log}"
     );
     assert!(log.contains("s  ran 5 mutants, 4 caught\n"), "{log}");
+    // `Default::default()` of a type with none builds no more alone than
+    // in the schemata: it is unviable there, and cargo-mutants, left the
+    // one mutant no test caught, does not build it again.
+    let out = gated.path.parent().unwrap();
+    let planned = std::fs::read_to_string(out.join("mutants.out/mutants.json")).unwrap();
+    assert!(!planned.contains(" in plain"), "{planned}");
+    let receipt = &gated.envelope.receipt;
+    let unviable: Vec<_> = receipt
+        .mutants
+        .iter()
+        .filter(|m| m.result == crate::core::mutants::Tested::Unviable)
+        .map(|m| m.mutation.as_str())
+        .collect();
+    assert_eq!(unviable, ["replace plain -> Plain with Default::default()"]);
+    assert_eq!(receipt.engines[1..], ["flot schemata"]);
     // The next run's copy keeps no file the work tree no longer has.
     std::fs::remove_file(fixture.root().join("src/main.rs")).unwrap();
     fixture.edit("        assert_eq!(super::plain().0, 1);\n", "        assert_eq!(super::plain().0, 1);\n        let main = concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/src/main.rs\");\n        assert!(!std::path::Path::new(main).exists());\n");

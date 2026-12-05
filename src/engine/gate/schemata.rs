@@ -161,9 +161,10 @@ pub fn caught(
     work::copy(root, &copy)?;
     let unbuilt = built::unbuilt(fast, &copy, &built.binaries, mutants);
     note(format!(
-        "built in {}, {} left out, {}",
+        "built in {}, {} left out, {} unviable, {}",
         counted_as(built.tries, "try", "tries"),
         counted(built.left.len(), "mutant"),
+        built.unviable.len(),
         counted_as(built.binaries.len(), "test binary", "test binaries")
     ));
     let functions: BTreeMap<u32, u32> = files
@@ -203,6 +204,7 @@ pub fn caught(
     Ok(Caught {
         mutants: caught,
         unbuilt,
+        unviable: built.unviable.iter().map(|&m| m as usize - 1).collect(),
     })
 }
 

@@ -19,6 +19,8 @@ pub struct Caught {
     /// The files of the mutants, relative to the work tree, that the build
     /// did not compile though it built their package.
     pub unbuilt: BTreeSet<String>,
+    /// The indexes of the mutants that do not build, here as alone.
+    pub unviable: BTreeSet<usize>,
 }
 
 /// The files of `mutants` the build of the copy at `copy`, whose test

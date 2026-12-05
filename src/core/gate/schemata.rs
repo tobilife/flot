@@ -95,6 +95,16 @@ pub fn plan(mutants: &[CargoMutant]) -> (BTreeMap<String, Vec<Function>>, Vec<us
     (files, left)
 }
 
+/// Whether the compiler's refusal of `arm`, by its `code` and `message`, is
+/// one the mutant meets built alone too: its `Default::default()` of a type
+/// that has no default. The arm is the whole body of its function, so the
+/// type is the one the function returns, in the schemata as alone.
+pub fn unbuildable(arm: &Arm, code: Option<&str>, message: &str) -> bool {
+    arm.replacement.contains("Default::default()")
+        && code == Some("E0277")
+        && message.ends_with(": Default` is not satisfied")
+}
+
 /// What a line of a file built with mutants is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Region {

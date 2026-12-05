@@ -61,10 +61,12 @@ fn remove_others(copy: &Path, dir: &Path, paths: &BTreeSet<PathBuf>) -> Result<(
     Ok(())
 }
 
-/// The schemata built, and the mutants left out of them.
+/// The schemata built, the mutants left out of them, and those of them
+/// that would not build alone either.
 pub(super) struct Built {
     pub(super) binaries: Vec<Binary>,
     pub(super) left: BTreeSet<u32>,
+    pub(super) unviable: BTreeSet<u32>,
     pub(super) tries: usize,
 }
 
@@ -88,7 +90,15 @@ struct Message {
 #[derive(Deserialize)]
 struct Diagnostic {
     level: String,
+    message: String,
+    #[serde(default)]
+    code: Option<Code>,
     spans: Vec<Span>,
+}
+
+#[derive(Deserialize)]
+struct Code {
+    code: String,
 }
 
 #[derive(Deserialize)]
@@ -115,6 +125,7 @@ pub(super) fn build(
     files: &BTreeMap<String, Vec<Function>>,
 ) -> Result<Built> {
     let mut left: BTreeSet<u32> = BTreeSet::new();
+    let mut unviable: BTreeSet<u32> = BTreeSet::new();
     let mut whole: BTreeSet<u32> = BTreeSet::new();
     let mut plain: BTreeSet<&str> = BTreeSet::new();
     let mut args: Vec<String> = ["test", "--no-run", "--message-format=json"]
@@ -193,15 +204,17 @@ pub(super) fn build(
             return Ok(Built {
                 binaries,
                 left,
+                unviable,
                 tries,
             });
         }
         let mut more = false;
-        for span in messages
+        let errors = messages
             .iter()
             .filter_map(|m| m.message.as_ref())
-            .filter(|d| d.level == "error")
-            .flat_map(|d| d.spans.iter().filter(|s| s.is_primary))
+            .filter(|d| d.level == "error");
+        for (error, span) in
+            errors.flat_map(|d| d.spans.iter().filter(|s| s.is_primary).map(move |s| (d, s)))
         {
             let Some(rewritten) = written.get(span.file_name.as_str()) else {
                 bail!(
@@ -210,7 +223,17 @@ pub(super) fn build(
                 );
             };
             more |= match rewritten.region(span.line_start) {
-                Region::Arm(mutant) => left.insert(mutant),
+                Region::Arm(mutant) => {
+                    let code = error.code.as_ref().map(|code| code.code.as_str());
+                    let arm = files.values().flatten().flat_map(|f| &f.arms);
+                    if arm
+                        .filter(|arm| arm.mutant == mutant)
+                        .any(|arm| schemata::unbuildable(arm, code, &error.message))
+                    {
+                        unviable.insert(mutant);
+                    }
+                    left.insert(mutant)
+                }
                 Region::Function(id) => whole.insert(id),
                 Region::File => match files.get_key_value(span.file_name.as_str()) {
                     Some((file, _)) => plain.insert(file.as_str()),

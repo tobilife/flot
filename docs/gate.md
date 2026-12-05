@@ -638,8 +638,11 @@ its own; the function is then the tests' that reached it alone, and the
 whole binary's still when none did, when one of the binary's tests fails
 alone, or when the budget runs out before they have all run.
 
-This only ever says a test caught a mutant: a test failed, in time, saying
-so, not for want of memory. Every other mutant goes to cargo-mutants, which
+This only ever says a test caught a mutant, or that a mutant does not
+build: a test failed, in time, saying so, not for want of memory; or the
+compiler refused a mutant's `Default::default()` of a type that has none,
+which it refuses built alone just the same, so the mutant is unviable and
+cargo-mutants does not build it again. Every other mutant goes to cargo-mutants, which
 tests it as it always did: one no test reached, or none of those caught; one
 in a function the schemata cannot hold, such as a `const fn`, or whose arm
 does not build (the gate puts back what the compiler refuses and builds
@@ -647,7 +650,7 @@ again); and every mutant, when `rust.test_args` passes cargo anything before
 `--`, or the tests fail unmutated on the schemata. What each step took, and
 a failure of the schemata, which is not an `ERROR`, are written to
 `schemata.log` in the output. The receipt's
-`engines` holds `flot schemata` when they caught any. The tests unmutated
+`engines` holds `flot schemata` when they caught any or found one unviable. The tests unmutated
 run there in `rust.timeout_secs`, when the policy sets it, and the budget
 otherwise: past it the gate is an `ERROR` at once, before any mutant runs,
 naming the tests that had not ended when libtest names them.

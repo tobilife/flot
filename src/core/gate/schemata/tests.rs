@@ -200,3 +200,22 @@ fn a_function_not_where_it_says_or_without_a_body_is_not_rewritten() {
     // Line 0 is no line: it overflowed, a panic in a debug build.
     assert_eq!(offset("ab\ncd", (0, 1)), None);
 }
+
+#[test]
+fn only_a_default_of_a_type_with_none_is_unbuildable_alone_too() {
+    let arm = |replacement: &str| Arm {
+        mutant: 1,
+        place: ((1, 1), (1, 2)),
+        replacement: replacement.into(),
+    };
+    let none = "the trait bound `Receipt: Default` is not satisfied";
+    let default = arm("Ok(Default::default())");
+    assert!(unbuildable(&default, Some("E0277"), none));
+    // Another refusal may be the schemata's own.
+    assert!(!unbuildable(&default, Some("E0308"), "mismatched types"));
+    assert!(!unbuildable(&default, None, none));
+    let bound = "the trait bound `Receipt: Clone` is not satisfied";
+    assert!(!unbuildable(&default, Some("E0277"), bound));
+    // Of another mutant, the type need not be the one it returns.
+    assert!(!unbuildable(&arm("vec![]"), Some("E0277"), none));
+}

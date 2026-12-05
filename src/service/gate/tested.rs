@@ -35,7 +35,7 @@ pub(super) struct Testing<'a> {
 /// What testing the mutants came to.
 pub(super) struct Found {
     pub(super) outcomes: Vec<Outcome>,
-    /// How many the schemata caught.
+    /// How many the schemata decided: caught, or unviable.
     pub(super) fast: usize,
     /// The indexes of the mutants listed that the budget left untested.
     pub(super) untested: Vec<usize>,
@@ -52,6 +52,7 @@ pub(super) fn tested(testing: &Testing) -> Result<Found> {
     let run::Caught {
         mutants: caught,
         unbuilt,
+        unviable,
     } = match (&testing.cache, testing.policy.rust.schemata) {
         (Ok(cache), true) if !testing.listed.is_empty() => {
             let fast = run::Fast {
@@ -89,20 +90,26 @@ pub(super) fn tested(testing: &Testing) -> Result<Found> {
     if testing.stop.is_set() {
         bail!("the gate was stopped");
     }
-    if left().is_zero() && caught.is_empty() {
+    if left().is_zero() && caught.is_empty() && unviable.is_empty() {
         bail!(
             "the gate ran past its budget of {} s, the policy's `budget_secs`, before cargo-mutants tested the mutants",
             testing.policy.budget_secs,
         );
     }
-    let mut outcomes: Vec<Outcome> = caught
-        .iter()
-        .map(|&index| Outcome {
-            mutant: testing.listed[index].mutant.clone(),
-            tested: Tested::Caught,
-            diff_path: None,
-        })
-        .collect();
+    let decided = |indexes: &BTreeSet<usize>, tested: Tested| {
+        indexes
+            .iter()
+            .map(|&index| Outcome {
+                mutant: testing.listed[index].mutant.clone(),
+                tested,
+                diff_path: None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut outcomes = decided(&caught, Tested::Caught);
+    outcomes.extend(decided(&unviable, Tested::Unviable));
+    // What cargo-mutants need not test again.
+    let caught: BTreeSet<usize> = caught.union(&unviable).copied().collect();
     // No test here can catch a mutant of a file the tests do not build.
     let left_out: BTreeSet<usize> = (0..testing.listed.len())
         .filter(|&index| unbuilt.contains(&testing.listed[index].mutant.file))

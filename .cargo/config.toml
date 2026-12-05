@@ -1,0 +1,8 @@
+# flot's tests mostly wait, on the processes they start and on the
+# timeouts and budgets they run out, and use little of the cores: its whole
+# `cargo test` on 4 cores ran in 51.5 s 4 at a time (user and system 54 s)
+# and in 27.3 s 16 at a time. Every mutant of flot's own is tested by them,
+# so each is tested that much sooner. `RUST_TEST_THREADS` set in the
+# environment is used instead.
+[env]
+RUST_TEST_THREADS = "16"

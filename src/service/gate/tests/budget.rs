@@ -43,7 +43,7 @@ fn waiting() -> Fixture {
 /// macOS's. On a runner not that busy, each test waits out the shortest,
 /// and every mutant of flot's own, whose tests these are among, is tested
 /// that much sooner.
-const BUDGETS: [u64; 2] = [15, 60];
+const BUDGETS: [u64; 3] = [8, 15, 60];
 
 /// The gate on [`waiting`] by a policy of one of [`BUDGETS`] with
 /// `way` in its `[rust]`, past its budget once it tested what `is_one`

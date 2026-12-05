@@ -7,7 +7,8 @@
 use crate::core::gate::Verdict;
 use crate::core::mutants::Tested;
 
-use super::Fixture;
+use super::super::Gated;
+use super::{short, Fixture};
 
 /// A Maven that does as its first argument says. It reads the classes to
 /// mutate from the `flot-gate` profile of `pom.xml` and, for each `>=` of
@@ -182,9 +183,12 @@ fn maven_not_running_pit_failing_or_past_the_budget_is_an_error() {
         said.ends_with("PIT never tested src/main/java/a/Age.java:9: changed conditional boundary in Age.isAdult"),
         "{said}"
     );
-    let said = error(&policy("sleep", 8));
+    let (budget, said) = short(
+        |budget| error(&policy("sleep", budget)),
+        |said| said.contains(", while PIT tested the mutants"),
+    );
     assert!(
-        said.contains("the gate ran past its budget of 8 s, the policy's `budget_secs`, while PIT tested the mutants; its log is "),
+        said.contains(&format!("the gate ran past its budget of {budget} s, the policy's `budget_secs`, while PIT tested the mutants; its log is ")),
         "{said}"
     );
 }
@@ -193,19 +197,27 @@ fn maven_not_running_pit_failing_or_past_the_budget_is_an_error() {
 fn what_pit_tested_before_the_budget_stopped_it_is_judged_and_a_project_it_never_reached_is_an_error(
 ) {
     let two = fixture(&["api", "web"]);
-    let gated = two.gate(&two.policy(&policy("partial", 8)), None);
-    let failed = format!("{:#}", gated.err().unwrap());
+    let (budget, failed) = short(
+        |budget| {
+            let gated = two.gate(&two.policy(&policy("partial", budget)), None);
+            format!("{:#}", gated.err().unwrap())
+        },
+        |failed| failed.ends_with("tested the projects in web"),
+    );
     assert!(
-        failed.ends_with("the gate's budget of 8 s, the policy's `budget_secs`, ran out before PIT tested the projects in web"),
+        failed.ends_with(&format!("the gate's budget of {budget} s, the policy's `budget_secs`, ran out before PIT tested the projects in web")),
         "{failed}"
     );
     // A project below the top needs nothing at the top.
     let fixture = fixture(&["api"]);
-    let receipt = fixture
-        .gate(&fixture.policy(&policy("partial", 8)), None)
-        .unwrap()
-        .envelope
-        .receipt;
+    let (_, gated) = short(
+        |budget| fixture.gate(&fixture.policy(&policy("partial", budget)), None),
+        |gated| {
+            let tested = |gated: &Gated| !gated.envelope.receipt.mutants.is_empty();
+            gated.as_ref().is_ok_and(tested)
+        },
+    );
+    let receipt = gated.unwrap().envelope.receipt;
     assert_eq!(receipt.verdict, Verdict::Unproven, "{receipt:#?}");
     let said: Vec<(&str, Tested)> = receipt
         .mutants

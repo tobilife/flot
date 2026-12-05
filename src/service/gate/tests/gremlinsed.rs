@@ -7,7 +7,8 @@
 use crate::core::gate::Verdict;
 use crate::core::mutants::Tested;
 
-use super::Fixture;
+use super::super::Gated;
+use super::{short, Fixture};
 
 mod sharded;
 
@@ -167,9 +168,12 @@ fn gremlins_not_installed_failing_or_past_the_budget_is_an_error() {
         ) && said.ends_with("one line\nthe last line said"),
         "{said}"
     );
-    let said = error(&policy("sleep", 8));
+    let (budget, said) = short(
+        |budget| error(&policy("sleep", budget)),
+        |said| said.contains(", while gremlins listed the mutants and ran the tests unmutated"),
+    );
     assert!(
-        said.ends_with("the gate ran past its budget of 8 s, the policy's `budget_secs`, while gremlins listed the mutants and ran the tests unmutated"),
+        said.ends_with(&format!("the gate ran past its budget of {budget} s, the policy's `budget_secs`, while gremlins listed the mutants and ran the tests unmutated")),
         "{said}"
     );
 }
@@ -178,19 +182,27 @@ fn gremlins_not_installed_failing_or_past_the_budget_is_an_error() {
 fn what_gremlins_tested_before_the_budget_stopped_it_is_judged_and_a_module_it_never_reached_is_an_error(
 ) {
     let two = fixture(&["api", "web"]);
-    let gated = two.gate(&two.policy(&policy("partial", 8)), None);
-    let failed = format!("{:#}", gated.err().unwrap());
+    let (budget, failed) = short(
+        |budget| {
+            let gated = two.gate(&two.policy(&policy("partial", budget)), None);
+            format!("{:#}", gated.err().unwrap())
+        },
+        |failed| failed.ends_with("tested the modules in web"),
+    );
     assert!(
-        failed.ends_with("the gate's budget of 8 s, the policy's `budget_secs`, ran out before gremlins tested the modules in web"),
+        failed.ends_with(&format!("the gate's budget of {budget} s, the policy's `budget_secs`, ran out before gremlins tested the modules in web")),
         "{failed}"
     );
     // A module below the top needs nothing at the top.
     let fixture = fixture(&["api"]);
-    let receipt = fixture
-        .gate(&fixture.policy(&policy("partial", 8)), None)
-        .unwrap()
-        .envelope
-        .receipt;
+    let (_, gated) = short(
+        |budget| fixture.gate(&fixture.policy(&policy("partial", budget)), None),
+        |gated| {
+            let tested = |gated: &Gated| !gated.envelope.receipt.mutants.is_empty();
+            gated.as_ref().is_ok_and(tested)
+        },
+    );
+    let receipt = gated.unwrap().envelope.receipt;
     assert_eq!(receipt.verdict, Verdict::Unproven, "{receipt:#?}");
     let said: Vec<(&str, Tested)> = receipt
         .mutants

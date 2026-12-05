@@ -4,17 +4,21 @@
 use crate::core::gate::Verdict;
 use crate::core::mutants::Tested;
 
-use super::super::Fixture;
-use super::{fixture, installing, FAKE};
+use super::super::super::Gated;
+use super::super::{short, Fixture};
+use super::{fixture, installing, sleeping, FAKE};
 
 #[test]
 fn what_stryker_tested_before_the_budget_stopped_it_is_judged() {
     let fixture = fixture();
     // A package alone: cargo-mutants listing the crate's mutants would
-    // spend the 8 s, on a busy runner all of them.
+    // spend the budget, on a busy runner all of it.
     std::fs::remove_file(fixture.root().join("Cargo.toml")).unwrap();
     fixture.commit("no crate");
-    let gated = fixture.gate(&fixture.policy(&installing("partial")), None);
+    let (_, gated) = short(
+        |budget| fixture.gate(&fixture.policy(&sleeping("partial", budget)), None),
+        tested,
+    );
     let receipt = gated.unwrap().envelope.receipt;
     assert_eq!(receipt.verdict, Verdict::Unproven, "{receipt:#?}");
     let said: Vec<(&str, u32, Tested)> = receipt
@@ -74,9 +78,20 @@ fn a_file_is_judged_in_the_nearest_project_above_it_that_names_stryker() {
     assert!(out.join("install-web.log").is_file());
 }
 
+/// Whether a gate came to a receipt of a mutant tested.
+fn tested(gated: &anyhow::Result<Gated>) -> bool {
+    let tested = |gated: &Gated| !gated.envelope.receipt.mutants.is_empty();
+    gated.as_ref().is_ok_and(tested)
+}
+
 /// A fake StrykerJS that does as `fakemode`, committed in its project,
-/// says: an install of each project.
-const EACH: &str = "budget_secs = 6\n[js]\ninstall = \"mkdir -p node_modules/.bin && cp ../fake.cjs node_modules/.bin/stryker && chmod +x node_modules/.bin/stryker && cp fakemode mode\"\n";
+/// says: an install of each project, with a budget of `budget` s.
+fn each(budget: u64) -> String {
+    EACH.replace("budget_secs = 60", &format!("budget_secs = {budget}"))
+}
+
+/// [`each`] with a budget of 60 s.
+const EACH: &str = "budget_secs = 60\n[js]\ninstall = \"mkdir -p node_modules/.bin && cp ../fake.cjs node_modules/.bin/stryker && chmod +x node_modules/.bin/stryker && cp fakemode mode\"\n";
 
 /// A work tree with no Cargo.toml and no package.json at its top, and the
 /// projects `api` and `web`, whose StrykerJS does as `modes` say; its
@@ -105,7 +120,13 @@ fn two(modes: [&str; 2]) -> Fixture {
 #[test]
 fn each_project_is_judged_and_the_last_one_the_budget_stopped_is_judged_in_part() {
     let fixture = two(["report", "partial"]);
-    let gated = fixture.gate(&fixture.policy(EACH), None);
+    let (_, gated) = short(
+        |budget| fixture.gate(&fixture.policy(&each(budget)), None),
+        |gated| {
+            let both = |gated: &Gated| gated.envelope.receipt.mutants.len() == 3;
+            gated.as_ref().is_ok_and(both)
+        },
+    );
     let receipt = gated.unwrap().envelope.receipt;
     assert_eq!(receipt.verdict, Verdict::Fail, "{receipt:#?}");
     let said: Vec<(&str, Tested)> = receipt
@@ -127,10 +148,16 @@ fn each_project_is_judged_and_the_last_one_the_budget_stopped_is_judged_in_part(
 #[test]
 fn a_project_the_budget_left_unstarted_is_an_error() {
     let fixture = two(["partial", "report"]);
-    let failed = fixture.gate(&fixture.policy(EACH), None).err().unwrap();
+    let (budget, failed) = short(
+        |budget| {
+            let gated = fixture.gate(&fixture.policy(&each(budget)), None);
+            format!("{:#}", gated.err().unwrap())
+        },
+        |failed| failed.ends_with("tested the projects in web"),
+    );
     assert!(
-        format!("{failed:#}").ends_with("ran out before StrykerJS tested the projects in web"),
-        "{failed:#}"
+        failed.ends_with(&format!("the gate's budget of {budget} s, the policy's `budget_secs`, ran out before StrykerJS tested the projects in web")),
+        "{failed}"
     );
 }
 
@@ -158,7 +185,7 @@ fn only_a_change_to_javascript_with_a_project_above_it_needs_no_crate_or_package
 #[test]
 fn javascript_is_judged_in_shards_of_its_runs_of_changed_lines() {
     let fixture = two(["report", "report"]);
-    let policy = fixture.policy(&EACH.replace("budget_secs = 6", "budget_secs = 60"));
+    let policy = fixture.policy(EACH);
     let (whole, shards, merged) = super::super::sharded::whole_shards_merged(&fixture, &policy, 3);
     assert_eq!(whole.mutants.len(), 4, "{whole:#?}");
     let files: Vec<Vec<&str>> = shards

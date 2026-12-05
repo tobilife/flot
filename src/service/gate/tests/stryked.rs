@@ -9,7 +9,7 @@ use crate::core::mutants::Tested;
 use crate::engine::gate::Step;
 
 use super::super::{gate, Request};
-use super::Fixture;
+use super::{short, Fixture};
 
 mod projects;
 
@@ -54,14 +54,15 @@ if (mode === "partial") {
 fs.writeFileSync(config.jsonReporter.fileName, JSON.stringify({ schemaVersion: "1.0", files, config }));
 "#;
 
-/// The policy's install: the fake StrykerJS, then `mode` written; a
-/// budget of 8 s for the fakes that sleep, which they wait out, else 60.
+/// The policy's install: the fake StrykerJS, then `mode` written, with a
+/// budget of 60 s.
 fn installing(mode: &str) -> String {
-    let budget = if matches!(mode, "sleep" | "partial") {
-        8
-    } else {
-        60
-    };
+    sleeping(mode, 60)
+}
+
+/// [`installing`] with a budget of `budget` s, for a fake that sleeps,
+/// which the test waits out.
+fn sleeping(mode: &str, budget: u64) -> String {
     format!(
         "budget_secs = {budget}\n[js]\ninstall = \"mkdir -p node_modules/.bin && cp fake.cjs node_modules/.bin/stryker && chmod +x node_modules/.bin/stryker && echo {mode} > mode\"\n"
     )
@@ -196,12 +197,15 @@ fn stryker_not_installed_failing_or_past_the_budget_is_an_error() {
         "{said}"
     );
     // A package alone: cargo-mutants listing the crate's mutants would
-    // spend the 8 s, on a busy runner all of them.
+    // spend the budget, on a busy runner all of it.
     std::fs::remove_file(fixture.root().join("Cargo.toml")).unwrap();
     fixture.commit("no crate");
-    let said = error(&installing("sleep"));
+    let (budget, said) = short(
+        |budget| error(&sleeping("sleep", budget)),
+        |said| said.contains(", while StrykerJS tested the mutants"),
+    );
     assert!(
-        said.contains("the gate ran past its budget of 8 s, the policy's `budget_secs`, while StrykerJS tested the mutants, before it had tested any; its log is "),
+        said.contains(&format!("the gate ran past its budget of {budget} s, the policy's `budget_secs`, while StrykerJS tested the mutants, before it had tested any; its log is ")),
         "{said}"
     );
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+`docs/agents.md` is now `docs/coding-agents.md`: on a case-insensitive file
+system it was the same file as `docs/AGENTS.md`, which coding agents load as
+their instructions. A test refuses any other file of such a name.
+
 The gate's schemata run the test binaries with the `[env]` of cargo's
 configuration, as `cargo test` does: a test that read a variable only
 `.cargo/config.toml` sets failed unmutated on the schemata, which sent every

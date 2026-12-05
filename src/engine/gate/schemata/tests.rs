@@ -99,7 +99,7 @@ fn the_schemata_are_not_used_when_the_policy_passes_cargo_arguments_or_no_mutant
             &mut notes,
         );
         caught
-            .map(|caught| (caught.len(), notes.len()))
+            .map(|caught| (caught.mutants.len(), notes.len()))
             .map_err(|_| ())
     };
     assert_eq!(tried(r#"["--release"]"#, true), Ok((0, 1)));

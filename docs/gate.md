@@ -647,6 +647,18 @@ run there in `rust.timeout_secs`, when the policy sets it, and the budget
 otherwise: past it the gate is an `ERROR` at once, before any mutant runs,
 naming the tests that had not ended when libtest names them.
 
+The build tells which files it compiled: rustc writes beside each crate the
+files it was built from, as `cfg` left them. A changed file of a package
+whose tests the build built, which none of those names while they name
+another file of its package, is one a `cfg` leaves out here, as
+`#[cfg(windows)] mod windows;` does on Linux: no test here runs its code, so
+none could catch its mutants, which cargo-mutants would only report missed.
+Its mutants are not tested, and the file is unproven, so the verdict is
+`UNPROVEN`; gate it on a platform, or with the features, that build it.
+`schemata.log` ends with the files so left out. A `cfg` on a function or a
+block within a file that is built is not seen, and its mutants are still
+missed.
+
 The copy they are built in and its build directory are kept between runs,
 under `$XDG_CACHE_HOME/flot/gate/<work tree's digest, 12>` (`~/.cache`;
 `%LOCALAPPDATA%\flot\cache\gate` on Windows, where they are not used yet),

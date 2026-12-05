@@ -966,6 +966,18 @@ unjs/ufo(pnpm, vitest)의 세 커밋이 모두 ERROR였다. 게이트가 쓰는 
 읽어서 놓치는 뮤턴트가 실행마다 다르고, uuid-rs `0ed83cf`는 5번 중 2번 PASS였다. uuid-rs의 파서는
 `const fn`이라 schemata에 들지 못해 게이트가 cargo-mutants만 돌리며, 시간도 같다(55.6초 대 57.3초).
 
+**구현 기록 (PR #125, 2026-12-05): `cfg`가 빼는 Rust 파일은 놓침이 아니라 UNPROVEN이다.** flot 자신의
+macOS 탈출 코드 변경(#124)을 Linux에서 게이트하니 `macos.rs`의 뮤턴트 8개가 모두 "놓침"으로 FAIL이었다.
+그 파일은 `#[cfg(target_os = "macos")]`라 Linux의 `cargo test`가 컴파일조차 하지 않으므로 어떤 테스트도
+잡을 수 없고, cargo-mutants는 이를 구별하지 못한다. schemata 빌드 뒤 rustc가 크레이트마다 쓰는
+dep-info(`target/**/*.d`, incremental과 fingerprint 제외)를 읽어 컴파일된 파일을 안다. 작업 공간의 파일은
+cargo가 실행된 곳(복사본) 기준 상대 경로로, 나머지는 절대 경로로 적힌다. 변경된 파일이 이번 빌드가 테스트를
+빌드한 패키지에 속하고, 그 패키지의 다른 파일은 dep-info에 있는데 그 파일만 없으면 `cfg`가 뺀 것으로
+본다. 그 뮤턴트는 cargo-mutants에 넘기지 않고, 파일은 Unproven(이유: 여기서 `cargo test`가 빌드하지 않음)이
+된다. 패키지의 다른 파일도 안 보이면(작업 공간이 복사본 루트가 아닌 경우 등) 아무것도 빼지 않는다.
+파일 안의 함수나 블록에 붙은 `cfg`는 보지 못한다. 측정(#124, 17개 뮤턴트): 전 573초 FAIL(놓침 8개),
+후 349초 UNPROVEN(`macos.rs`), cargo-mutants에 간 뮤턴트 9개에서 1개.
+
 ### 6.4 전체 언어 표와 언어별 설계 (M9–M13)
 
 사용자 수가 많은 순으로 대략 줄 세웠다. 공개 통계로 매긴 순서가 아니며, 이 순서로 확정한 것도

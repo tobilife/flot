@@ -31,6 +31,10 @@ mod edges;
 #[cfg(unix)]
 mod schemata;
 
+/// A file `cargo test` does not build here: not tested, and unproven.
+#[cfg(unix)]
+mod unbuilt;
+
 /// The tests unmutated: code that does not build, a test that fails or
 /// does not end, in the policy's time for them or in the budget.
 mod unmutated;

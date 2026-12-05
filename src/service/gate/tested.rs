@@ -39,6 +39,9 @@ pub(super) struct Found {
     pub(super) fast: usize,
     /// The indexes of the mutants listed that the budget left untested.
     pub(super) untested: Vec<usize>,
+    /// The files of the mutants listed that the tests here do not build,
+    /// whose mutants are therefore not tested.
+    pub(super) unbuilt: BTreeSet<String>,
 }
 
 /// What testing each mutant came to, and how many the schemata caught:
@@ -46,7 +49,10 @@ pub(super) struct Found {
 /// ending the gate.
 pub(super) fn tested(testing: &Testing) -> Result<Found> {
     let left = || testing.deadline.saturating_duration_since(Instant::now());
-    let caught = match (&testing.cache, testing.policy.rust.schemata) {
+    let run::Caught {
+        mutants: caught,
+        unbuilt,
+    } = match (&testing.cache, testing.policy.rust.schemata) {
         (Ok(cache), true) if !testing.listed.is_empty() => {
             let fast = run::Fast {
                 policy: testing.policy,
@@ -97,18 +103,22 @@ pub(super) fn tested(testing: &Testing) -> Result<Found> {
             diff_path: None,
         })
         .collect();
+    // No test here can catch a mutant of a file the tests do not build.
+    let left_out: BTreeSet<usize> = (0..testing.listed.len())
+        .filter(|&index| unbuilt.contains(&testing.listed[index].mutant.file))
+        .collect();
     let rest: Vec<String> = testing
         .listed
         .iter()
         .enumerate()
-        .filter(|(index, _)| !caught.contains(index))
+        .filter(|(index, _)| !caught.contains(index) && !left_out.contains(index))
         .map(|(_, listed)| listed.mutant.name.clone())
         .collect();
     let mut untested = Vec::new();
     if left().is_zero() {
         untested = rest_of(testing.listed, &caught, &[]);
     } else if !rest.is_empty() {
-        let only = if caught.is_empty() && testing.whole {
+        let only = if caught.is_empty() && left_out.is_empty() && testing.whole {
             &[][..]
         } else {
             &rest[..]
@@ -129,14 +139,16 @@ pub(super) fn tested(testing: &Testing) -> Result<Found> {
             of: rest.len(),
         });
         let ran = run::test(testing.root, &tested)?;
-        let (again, left_out) = after(testing.listed, &caught, &rest, ran)?;
+        let (again, not_tested) = after(testing.listed, &caught, &rest, ran)?;
         outcomes.extend(again);
-        untested = left_out;
+        untested = not_tested;
     }
+    untested.retain(|index| !left_out.contains(index));
     Ok(Found {
         outcomes,
         fast: caught.len(),
         untested,
+        unbuilt,
     })
 }
 

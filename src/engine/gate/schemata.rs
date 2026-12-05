@@ -5,7 +5,7 @@
 //! cargo-mutants, which tests it as before: this only ever says a test
 //! caught one.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -19,7 +19,10 @@ use crate::engine::exec::{self, Limits, StopSignal};
 
 use super::{past_budget, quoted, Step, Told, ITS_VARIABLES, PRINTED};
 
+pub use built::Caught;
+
 mod alone;
+mod built;
 mod trace;
 mod work;
 
@@ -97,7 +100,8 @@ struct Binary {
 }
 
 /// The indexes of `mutants`, as cargo-mutants listed them in the work tree
-/// at `root`, that a test caught, and what each step took, for `notes`.
+/// at `root`, that a test caught, the files of those the build did not
+/// compile, and what each step took, for `notes`.
 /// Only on Unix, and only when the policy passes nothing to cargo itself,
 /// which the tests run here would not see. An [`super::OutOfTime`] when
 /// the budget runs out before a mutant is tested, or the tests run past the
@@ -108,7 +112,7 @@ pub fn caught(
     fast: &Fast,
     mutants: &[CargoMutant],
     notes: &mut Vec<String>,
-) -> Result<BTreeSet<usize>> {
+) -> Result<Caught> {
     let to_cargo = fast
         .policy
         .rust
@@ -121,7 +125,7 @@ pub fn caught(
             "not used: not on Unix, a policy passing cargo arguments, or no mutant in a function"
                 .into(),
         );
-        return Ok(BTreeSet::new());
+        return Ok(Caught::default());
     }
     let started = Instant::now();
     let mut note =
@@ -151,6 +155,7 @@ pub fn caught(
     })?;
     // The tests read the code as it is, not as built.
     work::copy(root, &copy)?;
+    let unbuilt = built::unbuilt(fast, &copy, &built.binaries, mutants);
     note(format!(
         "built in {} tries, {} mutants left out, {} test binaries",
         built.tries,
@@ -185,7 +190,16 @@ pub fn caught(
         ));
     }
     notes.extend(each);
-    Ok(caught)
+    if !unbuilt.is_empty() {
+        notes.push(format!(
+            "not built here, so left out: {}",
+            unbuilt.iter().cloned().collect::<Vec<_>>().join(", ")
+        ));
+    }
+    Ok(Caught {
+        mutants: caught,
+        unbuilt,
+    })
 }
 
 /// What `step` came to, or, when the budget ran out, that it ran out

@@ -6,6 +6,17 @@ A process that left its step's process group is named in the limitation by
 the program it ran, beside its pid: "was stopped (`sh`, pid 2638031)". The
 pid alone, of a process already stopped, told nothing of what to look for.
 
+`flot gate` no longer says the tests miss the mutants of a Rust file a `cfg`
+leaves out of `cargo test` here, such as `#[cfg(target_os = "macos")] mod
+macos;` on Linux. The schemata's build tells which files it compiled, from
+the dep-info rustc writes; such a file's mutants are not tested, which saves
+cargo-mutants a build and a test run for each, and the file is unproven:
+"`cargo test` does not build it here: a `cfg` leaves it out on this platform
+or with the policy's features, so no test here runs its code; gate it where
+it is built". Gating flot's own change to its macOS escape code on Linux
+said FAIL, 8 mutants missed, all in `macos.rs`, in 573 s; it now says
+UNPROVEN, naming `macos.rs`, in 349 s.
+
 ## 0.6.0
 
 `flot gate` judges Go with gremlins: a changed `.go` file is judged in the

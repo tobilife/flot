@@ -5,11 +5,14 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 
-use crate::core::gate::{Language, Policy};
+use crate::core::gate::{Language, Policy, Unproven};
 use crate::engine::gate::{self as run, Step};
 
 use super::super::{out, tested};
 use super::{Job, Made, Tester, Tried};
+
+/// Why a file `cargo test` does not build here proves nothing.
+const UNBUILT: &str = "`cargo test` does not build it here: a `cfg` leaves it out on this platform or with the policy's features, so no test here runs its code; gate it where it is built";
 
 /// cargo-mutants, by its name and version, and cargo-nextest's, when
 /// the policy has cargo-mutants run the tests with it.
@@ -69,7 +72,14 @@ impl Tester for CargoMutants {
             engines,
             jobs,
             shard,
-            unproven: Vec::new(),
+            unproven: found
+                .unbuilt
+                .into_iter()
+                .map(|path| Unproven {
+                    path,
+                    reason: UNBUILT.into(),
+                })
+                .collect(),
         })
     }
 }

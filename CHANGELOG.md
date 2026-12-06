@@ -9,6 +9,11 @@ flot it installs, and how Dependabot keeps that pin up to date. A one-line
 Rust change in flot now takes the gate 88 s on GitHub's runners, measured
 again after the change below (#146); it took 108 s.
 
+A gate stopped by its budget while cargo-mutants runs no longer leaves a
+copy of the work tree in the system's directory for temporary files on
+Windows now and then: removing the gate's own directories is tried again for
+up to 5 s, as a file a stopped process had open stays open a moment.
+
 The schemata run a binary's tests as many at once as libtest runs them in
 it, `RUST_TEST_THREADS` from cargo's `[env]` or the environment, where they
 ran one a core: the tests run alone, unmutated, and each mutant's tests,

@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context, Result};
 
@@ -28,7 +28,37 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        remove(&self.0);
+    }
+}
+
+/// How long removing a directory of the gate's own is tried. On Windows a
+/// file a stopped process had open stays open a moment after it is
+/// stopped, and the directory holding it cannot be removed until then.
+const REMOVING: Duration = Duration::from_secs(5);
+
+/// Remove `dir`, a directory of the gate's own, and all it holds, trying
+/// again for a while when that fails.
+pub(super) fn remove(dir: &Path) {
+    removed(dir, Instant::now() + REMOVING, &mut |dir| {
+        std::fs::remove_dir_all(dir)
+    });
+}
+
+/// Whether `remove` removed `dir`, or found it gone, trying again until
+/// `until`.
+fn removed(
+    dir: &Path,
+    until: Instant,
+    remove: &mut dyn FnMut(&Path) -> std::io::Result<()>,
+) -> bool {
+    loop {
+        match remove(dir) {
+            Ok(()) => return true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return true,
+            Err(_) if Instant::now() < until => std::thread::sleep(Duration::from_millis(50)),
+            Err(_) => return false,
+        }
     }
 }
 
@@ -131,3 +161,6 @@ pub fn install(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

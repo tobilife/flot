@@ -7,12 +7,23 @@ use crate::core::gate::Java;
 
 /// `pom`, a POM's text, with the profile `flot-gate` added: PIT's plugin,
 /// of the policy's versions, mutating `classes` and those inside them,
-/// `jobs` at once, writing its XML report where `flot.reports` says.
-pub(super) fn profiled(pom: &str, java: &Java, classes: &[&str], jobs: usize) -> Result<String> {
+/// `jobs` at once, with `features` turned on or off, as `-FSTATI`, writing
+/// its XML report where `flot.reports` says.
+pub(super) fn profiled(
+    pom: &str,
+    java: &Java,
+    classes: &[&str],
+    jobs: usize,
+    features: &[&str],
+) -> Result<String> {
     let targets: String = classes
         .iter()
         .flat_map(|class| [class.to_string(), format!("{class}$*")])
         .map(|target| format!("<param>{target}</param>"))
+        .collect();
+    let features: String = features
+        .iter()
+        .map(|feature| format!("<value>{feature}</value>"))
         .collect();
     let profile = format!(
         "<profile><id>flot-gate</id><build><plugins><plugin>\
@@ -26,6 +37,7 @@ pub(super) fn profiled(pom: &str, java: &Java, classes: &[&str], jobs: usize) ->
 <threads>{jobs}</threads>\
 <failWhenNoMutations>false</failWhenNoMutations>\
 <withHistory>false</withHistory>\
+<features>{features}</features>\
 </configuration></plugin></plugins></build></profile>",
         pitest = java.pitest,
         junit5 = java.junit5,
@@ -76,7 +88,7 @@ mod tests {
     #[test]
     fn the_profile_is_added_where_a_pom_has_its_profiles_else_before_its_end() {
         let java = Java::default();
-        let added = profiled(POM, &java, &["a.Age", "a.Next"], 3).unwrap();
+        let added = profiled(POM, &java, &["a.Age", "a.Next"], 3, &["-FSTATI"]).unwrap();
         let (before, after) = added
             .split_once("<profiles><profile><id>flot-gate</id>")
             .unwrap();
@@ -93,15 +105,17 @@ mod tests {
             "<reportsDirectory>${flot.reports}</reportsDirectory>",
             "<threads>3</threads>",
             "<failWhenNoMutations>false</failWhenNoMutations>",
+            "<features><value>-FSTATI</value></features>",
         ] {
             assert!(after.contains(part), "{part}: {after}");
         }
         let with = "<project><profiles><profile><id>x</id></profile></profiles></project>";
-        let added = profiled(with, &java, &["A"], 1).unwrap();
+        let added = profiled(with, &java, &["A"], 1, &[]).unwrap();
+        assert!(added.contains("<features></features>"));
         assert!(added.starts_with("<project><profiles><profile><id>flot-gate</id>"));
         assert!(added.ends_with("</profile><profile><id>x</id></profile></profiles></project>"));
         assert_eq!(added.matches("<profiles>").count(), 1);
-        let said = profiled("<!-- </project> -->", &java, &["A"], 1).unwrap_err();
+        let said = profiled("<!-- </project> -->", &java, &["A"], 1, &[]).unwrap_err();
         assert!(said
             .to_string()
             .starts_with("the project's pom.xml has no </project>"));

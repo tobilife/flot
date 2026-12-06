@@ -87,7 +87,11 @@ not name its mutants ([#119](https://github.com/tobilife/flot/pull/119)).
 
 What it does not prove, it says: a commons-cli fix inside a lambda that
 initializes an interface constant (`7d77ecce`) is `UNPROVEN`, since PIT
-does not mutate code only a static initializer runs; so is a Go change
+does not mutate code it takes for a static initializer's (since
+[#156](https://github.com/tobilife/flot/pull/156) the gate runs PIT again
+without that filter: 5 of its mutants are caught, and 3 lines whose
+mutants survived, which may be of code that ran before they were put in,
+are named); so is a Go change
 (`e8d82d3`) of lines with no operator, and a Python one (`3edfbbb`) that
 adds an exception to an `except`. google/uuid's v6 test reads the clock,
 so 8 to 10 of the 14 mutants are missed from run to run; the verdict is
@@ -127,9 +131,14 @@ signature, an import, a type), 4 more did so beside a build file
 (`pyproject.toml`, `tox.ini`), 1 changed only a build file (`build.rs`), 3
 only moved code or changed comments, layout or tests, 2 only deleted code,
 1 made one mutant that did not build, and 4 changed commons-cli's
-`Converter.java`, whose changed code only a static initializer runs, which
-PIT makes no mutant of. The action passes `UNPROVEN` with a warning by
-default.
+`Converter.java`, whose changed code PIT takes for a static initializer's
+and makes no mutant of. The action passes `UNPROVEN` with a warning by
+default. Since [#156](https://github.com/tobilife/flot/pull/156) the gate
+runs PIT again on such a file with that filter off: run again, 2 of the 4
+(`03960a4`, `8010193`) are `PASS`, with 1 and 4 mutants caught; `7d77ecce`
+is `UNPROVEN` with 5 caught and the 3 lines named whose mutants survived;
+and `cf22582` is `UNPROVEN` still, as it changed only comments there, which
+the study had counted with these.
 
 **Most `FAIL`s name a test worth writing.** The 21 `FAIL`s name 91 missed
 mutants. Each was judged blind by a model given only the file and the

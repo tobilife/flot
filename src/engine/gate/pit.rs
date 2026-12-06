@@ -6,20 +6,21 @@
 //! POM, so the project's own PIT configuration is not read.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::{bail, Context, Result};
 
 use crate::core::gate::Policy;
 use crate::core::mutants::pit::{self, Reported, Status};
-use crate::engine::exec::StopSignal;
+use crate::engine::exec::{Outcome, StopSignal};
 
 use super::scratch::{named, run, tail, Scratch};
 use super::stryker::Tested;
 use super::{past_budget, quoted, Step, Told};
 
 mod profile;
+mod statics;
 
 use profile::profiled;
 
@@ -46,6 +47,8 @@ pub struct Pitted {
     pub tested: Tested,
     /// Each changed file PIT made no mutant of.
     pub unmutated: Vec<String>,
+    /// Each changed file whose mutants prove nothing, with why.
+    pub unproven: Vec<(String, String)>,
 }
 
 /// PIT's name and version, as the policy has the gate run it, once Maven
@@ -76,7 +79,7 @@ pub fn version(
 /// What testing each mutant of the changed lines came to, in the
 /// checkout's project, and each changed file PIT made no mutant of.
 pub fn test(pit: &Pit, scratch: &Scratch) -> Result<Pitted> {
-    let (policy, out, project) = (pit.policy, pit.out, pit.project);
+    let (policy, project) = (pit.policy, pit.project);
     let dir = scratch.at(project);
     let mut pitted = Pitted {
         tested: Tested {
@@ -84,6 +87,7 @@ pub fn test(pit: &Pit, scratch: &Scratch) -> Result<Pitted> {
             untested: Vec::new(),
         },
         unmutated: Vec::new(),
+        unproven: Vec::new(),
     };
     let mut classes = BTreeMap::new();
     for file in pit.ranges.keys() {
@@ -108,16 +112,9 @@ pub fn test(pit: &Pit, scratch: &Scratch) -> Result<Pitted> {
     let text =
         std::fs::read_to_string(&pom).with_context(|| format!("cannot read {}", pom.display()))?;
     let targets: Vec<&str> = classes.values().map(|(class, _)| class.as_str()).collect();
-    let text = profiled(&text, &policy.java, &targets, pit.jobs)?;
-    std::fs::write(&pom, text).with_context(|| format!("cannot write {}", pom.display()))?;
-    let reports = named(out, project, "pit");
-    let log = named(out, project, "pit.log");
-    let script = format!(
-        "{} -B -Pflot-gate -Dflot.reports={} test-compile org.pitest:pitest-maven:mutationCoverage",
-        policy.java.maven,
-        quoted(&reports.to_string_lossy())
-    );
-    let ran = run(&script, &dir, &log, pit.left(), pit.stop)?;
+    let profile = profiled(&text, &policy.java, &targets, pit.jobs, &[])?;
+    std::fs::write(&pom, profile).with_context(|| format!("cannot write {}", pom.display()))?;
+    let (ran, reports, log) = maven(pit, &dir, "pit")?;
     let xml = reports.join("mutations.xml");
     let read = match std::fs::read_to_string(&xml) {
         Ok(text) => text,
@@ -131,6 +128,7 @@ pub fn test(pit: &Pit, scratch: &Scratch) -> Result<Pitted> {
         bail!("PIT failed; {}", tail(&log));
     }
     let reported = pit::reported(&read)?;
+    let mut quiet = Vec::new();
     for (file, (class, source)) in &classes {
         let of: Vec<&Reported> = reported
             .iter()
@@ -140,19 +138,26 @@ pub fn test(pit: &Pit, scratch: &Scratch) -> Result<Pitted> {
             pitted.unmutated.push(file.clone());
             continue;
         }
-        let runs = &pit.ranges[file];
-        for mutant in of {
-            if !runs
-                .iter()
-                .any(|(from, to)| (*from..=*to).contains(&mutant.line))
-            {
-                continue;
-            }
+        let changed: Vec<&Reported> = of
+            .into_iter()
+            .filter(|mutant| changed(&pit.ranges[file], mutant.line))
+            .collect();
+        if changed.is_empty() {
+            quiet.push(file);
+        }
+        for mutant in changed {
             match mutant.status {
                 Status::Tested(result) => pitted
                     .tested
                     .each
                     .push(pit::each(file, mutant, result, source)?),
+                Status::Survived => {
+                    let missed = crate::core::mutants::Tested::Missed;
+                    pitted
+                        .tested
+                        .each
+                        .push(pit::each(file, mutant, missed, source)?);
+                }
                 Status::Untested if ran.timed_out => {
                     let untested = (file.clone(), mutant.line, pit::mutation(mutant));
                     pitted.tested.untested.push(untested);
@@ -165,7 +170,41 @@ pub fn test(pit: &Pit, scratch: &Scratch) -> Result<Pitted> {
             }
         }
     }
+    // A file PIT made no mutant of may hold what it does not mutate as it
+    // runs only in a static initializer.
+    quiet.extend(
+        classes
+            .keys()
+            .filter(|file| pitted.unmutated.contains(file)),
+    );
+    if !quiet.is_empty() && !ran.timed_out {
+        let quiet: BTreeMap<&String, &(String, String)> = quiet
+            .into_iter()
+            .map(|file| (file, &classes[file]))
+            .collect();
+        statics::again(pit, &dir, &text, &quiet, &mut pitted)?;
+    }
     Ok(pitted)
+}
+
+/// Whether `line` is in one of `runs` of changed lines.
+fn changed(runs: &[(u32, u32)], line: u32) -> bool {
+    runs.iter().any(|(from, to)| (*from..=*to).contains(&line))
+}
+
+/// Maven run in the project at `dir` with the profile the POM holds, PIT
+/// writing its report to the directory `name` of the gate's output and its
+/// log to `name.log`: what came of it, and where they are.
+fn maven(pit: &Pit, dir: &Path, name: &str) -> Result<(Outcome, PathBuf, PathBuf)> {
+    let reports = named(pit.out, pit.project, name);
+    let log = named(pit.out, pit.project, &format!("{name}.log"));
+    let script = format!(
+        "{} -B -Pflot-gate -Dflot.reports={} test-compile org.pitest:pitest-maven:mutationCoverage",
+        pit.policy.java.maven,
+        quoted(&reports.to_string_lossy())
+    );
+    let ran = run(&script, dir, &log, pit.left(), pit.stop)?;
+    Ok((ran, reports, log))
 }
 
 impl Pit<'_> {

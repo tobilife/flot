@@ -13,10 +13,13 @@ use super::{short, Fixture};
 /// A Maven that does as its first argument says. It reads the classes to
 /// mutate from the `flot-gate` profile of `pom.xml` and, for each `>=` of
 /// their files, writes two mutants to `mutations.xml` where
-/// `-Dflot.reports` says: the negation caught, the boundary not. `fail`
-/// fails; `sleep` sleeps past any budget before it writes; `unstarted`
-/// writes the second as not started; `partial` does, then sleeps past any
-/// budget.
+/// `-Dflot.reports` says: the negation caught, the boundary not. A line
+/// with `->` is a lambda PIT's filter of static initializers leaves out:
+/// mutated only when the profile turns the filter off, and then only it is.
+/// `fail` fails, and `statics-fail` with the filter off; `sleep` sleeps
+/// past any budget before it writes, and `statics-sleep` with the filter
+/// off; `unstarted` writes the second as not
+/// started; `partial` does, then sleeps past any budget.
 const FAKE: &str = r#"import os, re, sys, time
 mode, args = sys.argv[1], sys.argv[2:]
 if args == ["--version"]:
@@ -24,10 +27,11 @@ if args == ["--version"]:
     sys.exit(0)
 pom = open("pom.xml").read()
 print("profile", "<id>flot-gate</id>" in pom, re.findall(r"<threads>(\d+)</threads>", pom))
-if mode == "fail":
+statics = "<value>-FSTATI</value>" in pom
+if mode == "fail" or (mode == "statics-fail" and statics):
     print("one line\nthe last line said")
     sys.exit(1)
-if mode == "sleep":
+if mode == "sleep" or (mode == "statics-sleep" and statics):
     time.sleep(600)
 reports = [a.split("=", 1)[1] for a in args if a.startswith("-Dflot.reports=")][0]
 targets = re.findall(r"<param>([^<$]+)</param>", pom)
@@ -41,7 +45,7 @@ for target in targets:
     for at, line in enumerate(lines):
         found = re.search(r"boolean (\w+)\(", line)
         method = found.group(1) if found else method
-        if ">=" not in line:
+        if ">=" not in line or ("->" in line) != statics:
             continue
         for status, words in (("KILLED", "negated conditional"), ("SURVIVED", "changed conditional boundary")):
             if mode in ("partial", "unstarted") and words.startswith("changed"):
@@ -230,3 +234,5 @@ fn what_pit_tested_before_the_budget_stopped_it_is_judged_and_a_project_it_never
         ["api/src/main/java/a/Age.java:9: changed conditional boundary in Age.isAdult"]
     );
 }
+
+mod statics;

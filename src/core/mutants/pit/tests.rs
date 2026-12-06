@@ -30,7 +30,7 @@ fn each_mutation_is_read_with_its_entities() {
         said,
         [
             (
-                Status::Tested(Tested::Missed),
+                Status::Survived,
                 "Age.java",
                 "com.example.age.Age",
                 "isAdult",
@@ -94,7 +94,7 @@ fn what_is_not_as_pit_writes_it_is_refused() {
 fn each_status_reads_as_the_gate_judges_it() {
     for (word, said) in [
         ("KILLED", Status::Tested(Tested::Caught)),
-        ("SURVIVED", Status::Tested(Tested::Missed)),
+        ("SURVIVED", Status::Survived),
         ("NO_COVERAGE", Status::Tested(Tested::Missed)),
         ("TIMED_OUT", Status::Tested(Tested::Timeout)),
         ("MEMORY_ERROR", Status::Tested(Tested::OutOfMemory)),

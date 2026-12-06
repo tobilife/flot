@@ -17,6 +17,19 @@ such mutants in the study of public changes, now `UNPROVEN`, in 18 s
 instead of 50 s, the check taking 4.4 s; uuid-rs/uuid `24483df`, with no
 such mutant, runs no check.
 
+A changed Java file PIT made no mutant of on its changed lines is run
+again by PIT with its filter of static initializers (`FSTATI`) off. That
+filter leaves out a lambda kept in a static field of the project's own
+type, as commons-cli's `Converter`s, though tests run it as any other. Of
+the mutants of the changed lines, one a test caught, or no test ran, is
+judged as ever; one the tests ran and did not catch proves nothing, as it
+may be of code that ran once as the class was initialized, before it was
+put in, and its file is unproven, naming its lines. Run again, 2 of the 4
+commons-cli changes to `Converter.java` that the study of public changes
+found `UNPROVEN` are `PASS`, and a third names its 5 caught mutants and 3
+unproven lines. PIT's `SURVIVED` and `NO_COVERAGE` are told apart where
+they were not.
+
 ## 0.7.3
 
 [Case studies](docs/case-studies.md#100-merged-changes-as-they-came) adds

@@ -337,15 +337,30 @@ code the digest of its line.
 | PIT | The gate |
 |---|---|
 | `KILLED` | caught |
-| `SURVIVED`, `NO_COVERAGE` | missed: no test caught it, or none ran its code |
+| `SURVIVED` | missed: its tests ran it and none failed |
+| `NO_COVERAGE` | missed: no test ran its code |
 | `TIMED_OUT` | timed out |
 | `MEMORY_ERROR` | out of memory |
 | `NON_VIABLE`, `RUN_ERROR` | unviable |
 | `NOT_STARTED`, `STARTED` once PIT is done | an `ERROR`; when the budget stopped it, untested |
 
-A changed file PIT makes no mutant of, as `package-info.java` or one of
-only declarations, is unproven. Tests that fail unmutated, and code that
-does not build, are an `ERROR` that shows Maven's log.
+PIT's filter `FSTATI` leaves out the code a class's static initialization
+runs and what only it calls, since a static initializer runs once in a JVM,
+before PIT puts a mutant in. That leaves out a lambda kept in a static
+field of a type of the project's too, as each of commons-cli's
+`Converter`s, though its tests run it as any other. So for a changed file
+PIT made no mutant of on its changed lines, the gate runs PIT again on
+those files' classes with the filter off (`pit-statics.log`), and judges
+the mutants of their changed lines: one a test caught, or one no test ran,
+as ever; one the tests ran and did not catch, which may be of code that ran
+only before it was put in, proves nothing, and its file is unproven, naming
+its lines. When that run fails, or the budget runs out in it, the file is
+unproven, saying so. It costs a second run of PIT, only when a changed file
+has no mutant on its changed lines.
+
+A changed file PIT makes no mutant of either way, as `package-info.java` or
+one of only declarations, is unproven. Tests that fail unmutated, and code
+that does not build, are an `ERROR` that shows Maven's log.
 
 ## The policy
 

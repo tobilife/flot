@@ -66,7 +66,11 @@ impl Tester for Pit {
                 stop: job.stop,
                 tell: job.tell,
             };
-            let run::Pitted { tested, unmutated } = run::test_java(&pit, &scratch)?;
+            let run::Pitted {
+                tested,
+                unmutated,
+                unproven: statics,
+            } = run::test_java(&pit, &scratch)?;
             if !tested.untested.is_empty() && at + 1 < names.len() {
                 let rest: Vec<&str> = names[at + 1..].iter().map(|name| name.as_str()).collect();
                 bail!(
@@ -78,6 +82,10 @@ impl Tester for Pit {
             unproven.extend(unmutated.iter().map(|file| Unproven {
                 path: gate::in_project(project, file),
                 reason: "PIT made no mutant of it: it is in none of the project's main classes, or holds no code PIT mutates".into(),
+            }));
+            unproven.extend(statics.into_iter().map(|(file, reason)| Unproven {
+                path: gate::in_project(project, &file),
+                reason,
             }));
             untested.extend(tested.untested.into_iter().map(|(file, line, mutation)| {
                 format!("{}:{line}: {mutation}", gate::in_project(project, &file))

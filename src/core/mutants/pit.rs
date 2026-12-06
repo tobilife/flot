@@ -12,6 +12,9 @@ use crate::core::digest;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     Tested(Tested),
+    /// Its tests ran it and none failed: missed, unless what it mutates
+    /// ran before they did, as a static initializer, which runs once.
+    Survived,
     /// Not tested yet, or its tests were stopped.
     Untested,
 }
@@ -35,8 +38,9 @@ pub struct Reported {
 pub fn status(word: &str) -> Result<Status> {
     Ok(match word {
         "KILLED" => Status::Tested(Tested::Caught),
-        // No test failed, or none ran its code.
-        "SURVIVED" | "NO_COVERAGE" => Status::Tested(Tested::Missed),
+        "SURVIVED" => Status::Survived,
+        // No test ran its code.
+        "NO_COVERAGE" => Status::Tested(Tested::Missed),
         "TIMED_OUT" => Status::Tested(Tested::Timeout),
         "MEMORY_ERROR" => Status::Tested(Tested::OutOfMemory),
         // It did not load, or crashed the JVM that tested it: no test

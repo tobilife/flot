@@ -9,42 +9,41 @@ use std::borrow::Cow;
 /// `json` with each escape of half a surrogate pair standing alone written
 /// `\ufffd`, the replacement character, and all else as it was.
 pub fn mended(json: &[u8]) -> Cow<'_, [u8]> {
-    let mut out: Option<Vec<u8>> = None;
-    let mut at = 0;
-    while at < json.len() {
-        if json[at] != b'\\' {
-            if let Some(out) = &mut out {
-                out.push(json[at]);
-            }
-            at += 1;
+    let mut lone = Vec::new();
+    // The bytes of the escape last read that are still to pass.
+    let mut skip = 0;
+    for at in 0..json.len() {
+        if skip > 0 {
+            skip -= 1;
             continue;
         }
-        let unit = unit(json, at);
-        let taken = match unit {
-            Some(high @ 0xD800..=0xDBFF) if unit_after(json, at).is_some_and(low) => {
-                let _ = high;
-                12
-            }
-            Some(0xD800..=0xDFFF) => {
-                let out = out.get_or_insert_with(|| json[..at].to_vec());
-                out.extend_from_slice(b"\\ufffd");
-                at += 6;
-                continue;
-            }
-            Some(_) => 6,
-            // Any other escape is two bytes, the backslash and the one it
-            // escapes, which may be a backslash itself.
-            None => 2.min(json.len() - at),
-        };
-        if let Some(out) = &mut out {
-            out.extend_from_slice(&json[at..at + taken]);
+        if json[at] != b'\\' {
+            continue;
         }
-        at += taken;
+        skip = match unit(json, at) {
+            Some(0xD800..=0xDBFF) if unit_after(json, at).is_some_and(low) => 11,
+            Some(0xD800..=0xDFFF) => {
+                lone.push(at);
+                5
+            }
+            Some(_) => 5,
+            // Any other escape is the backslash and the byte it escapes,
+            // which may be a backslash itself.
+            None => 1,
+        };
     }
-    match out {
-        Some(out) => Cow::Owned(out),
-        None => Cow::Borrowed(json),
+    if lone.is_empty() {
+        return Cow::Borrowed(json);
     }
+    let mut out = Vec::with_capacity(json.len());
+    let mut from = 0;
+    for at in lone {
+        out.extend_from_slice(&json[from..at]);
+        out.extend_from_slice(b"\\ufffd");
+        from = at + 6;
+    }
+    out.extend_from_slice(&json[from..]);
+    Cow::Owned(out)
 }
 
 /// The UTF-16 code unit a `\uXXXX` escape at `at` writes.
@@ -86,6 +85,11 @@ mod tests {
         assert_eq!(mend(r#""\udc00a""#), r#""\ufffda""#);
         assert_eq!(mend(r#""\uD800\u0041""#), r#""\ufffd\u0041""#);
         assert_eq!(mend(r#""\uDBFF""#), r#""\ufffd""#);
+        // Each alone, among text and whole pairs, the rest kept.
+        assert_eq!(
+            mend(r#""\udbae x \ud83d\ude00 \n \udc01\udc02 y""#),
+            r#""\ufffd x \ud83d\ude00 \n \ufffd\ufffd y""#
+        );
     }
 
     #[test]
@@ -94,6 +98,8 @@ mod tests {
             r#""\ud83d\ude00""#,
             r#""\u00e9\n\"\\""#,
             r#""\\udbae""#,
+            r#""a long run of text, then an escaped backslash: \\udbae""#,
+            r#""\n\ud83d\ude00 \u00e9 \ud83d\ude00""#,
             r#""\\\\""#,
             r#"{"a":[1,2.5,null]}"#,
             r#""\u12""#,

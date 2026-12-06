@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+The crate's description, keywords and `flot --help` lead with the gate, as
+the README does.
+
 flot's own tests no longer fail now and then on a process another test left
 (#141). A push to a repository on disk starts `git receive-pack`, which
 detached `git maintenance run --auto`: the variables that turned maintenance

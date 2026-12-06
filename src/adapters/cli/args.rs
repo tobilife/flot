@@ -19,7 +19,7 @@ pub(super) use help::parse;
 #[command(
     name = "flot",
     version,
-    about = "Verifiable agent flow runtime: every step emits a receipt, every claim needs proof.",
+    about = "Do the tests catch the change? `flot gate` checks, with a receipt; a flow's steps emit receipts, and every claim needs proof.",
     after_help = help::AFTER_HELP
 )]
 pub(super) struct Cli {

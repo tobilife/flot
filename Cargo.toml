@@ -3,14 +3,14 @@ name = "flot-cli"
 version = "0.7.1"
 edition = "2021"
 rust-version = "1.89"
-description = "Verifiable agent flow runtime: every step emits a content-addressed receipt, every claim is bound to evidence."
+description = "Do the tests catch the change? flot gate runs mutation testing on the code a commit changed and gives one verdict with a receipt; flot flows hold each step's claims to a command that proves them."
 license = "MIT"
 repository = "https://github.com/tobilife/flot"
 readme = "README.md"
 # Pins this repository's own toolchain; a crate built by `cargo install`
 # needs only `rust-version`.
 exclude = ["rust-toolchain.toml"]
-keywords = ["agent", "workflow", "verification", "mcp", "provenance"]
+keywords = ["mutation-testing", "ci", "agent", "verification", "provenance"]
 categories = ["command-line-utilities", "development-tools"]
 
 [lib]

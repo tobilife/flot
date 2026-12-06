@@ -1,4 +1,9 @@
-//! flot — a verifiable agent flow runtime.
+//! flot — a gate on whether a change's tests catch it, and a verifiable
+//! agent flow runtime.
+//!
+//! `flot gate` makes mutants of the code a commit changed, runs the tests on
+//! each through the project's own mutation tester, and gives one verdict
+//! with a receipt, which a key can sign.
 //!
 //! flot runs a declared DAG of commands (shell steps, agent CLIs, test suites)
 //! and records a content-addressed receipt for each one. A receipt states what

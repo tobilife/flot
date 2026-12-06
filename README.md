@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-Latest release **0.7.3**: Python projects whose version comes from git install in the gate's checkout, and StrykerJS reports with a lone surrogate are read; [100 merged changes of public projects](docs/case-studies.md#100-merged-changes-as-they-came), judged as they came · [changelog](CHANGELOG.md)
+Latest release **0.7.4**: a mutant in code a `cfg` leaves out, or `if cfg!` never runs, is unproven rather than missed, and PIT runs again on a Java file whose changed code it took for a static initializer's, as commons-cli's `Converter`s; [100 merged changes of public projects](docs/case-studies.md#100-merged-changes-as-they-came), judged as they came · [changelog](CHANGELOG.md)
 
 </div>
 
@@ -88,7 +88,7 @@ has it, and comments on each line no test caught a mutant of:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # where HEAD left the base
-      - uses: tobilife/flot/gate@v0.7.3
+      - uses: tobilife/flot/gate@v0.7.4
         with:
           policy: .github/flot-gate.toml   # optional
 ```

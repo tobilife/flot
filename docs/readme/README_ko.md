@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-최신 릴리스 **0.7.3**: git에서 버전을 정하는 Python 프로젝트가 게이트의 체크아웃에서 설치되고, 서로게이트 반쪽이 든 StrykerJS 리포트를 읽습니다. [공개 프로젝트의 머지된 변경 100개](../case-studies.md#100-merged-changes-as-they-came)를 골라내지 않고 판정했습니다 · [변경 기록](../../CHANGELOG.md)
+최신 릴리스 **0.7.4**: `cfg`가 빼거나 `if cfg!`가 실행하지 않는 코드의 뮤턴트를 놓친 것이 아니라 증명할 수 없는 것으로 판정하고, PIT가 static initializer로 보고 변형하지 않은 Java 코드(commons-cli의 `Converter` 등)를 다시 돌려 판정합니다. [공개 프로젝트의 머지된 변경 100개](../case-studies.md#100-merged-changes-as-they-came)를 골라내지 않고 판정했습니다 · [변경 기록](../../CHANGELOG.md)
 
 </div>
 
@@ -88,7 +88,7 @@ pull request에서는 action이 gate를 돌리고, 정책을 base 브랜치의 �
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # HEAD가 base를 떠난 지점
-      - uses: tobilife/flot/gate@v0.7.3
+      - uses: tobilife/flot/gate@v0.7.4
         with:
           policy: .github/flot-gate.toml   # 선택
 ```

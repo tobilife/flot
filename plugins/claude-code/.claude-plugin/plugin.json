@@ -1,6 +1,6 @@
 {
   "name": "flot",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Run the project's flot flow, and the gate that checks the tests catch a change, from Claude Code, and report only what their receipts prove.",
   "author": {
     "name": "tobilife",

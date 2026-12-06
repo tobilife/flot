@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.4
 
 A mutant in code a `cfg` leaves out of `cargo test` here, in a file it
 compiles, is no longer missed: no test here can reach it. That is code

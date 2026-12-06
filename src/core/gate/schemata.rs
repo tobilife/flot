@@ -13,6 +13,9 @@ use std::collections::BTreeMap;
 use crate::core::mutants::{CargoMutant, Place};
 
 mod lex;
+mod marks;
+
+pub use marks::{file_mark, mark, marked};
 
 #[cfg(any(test, kani))]
 mod proofs;

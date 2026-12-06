@@ -143,7 +143,10 @@ mutant a test could catch, and 4 name only equivalent ones, which a
 person would allow. One is wrong: on httparse's `a51172d`, the 4 missed
 mutants are in a module `#[cfg(target_feature = "avx2")]` leaves out of
 the test build. cargo-mutants builds such a mutant and calls it missed,
-where it should say nothing shows the tests can reach it.
+where it should say nothing shows the tests can reach it. Since
+[#154](https://github.com/tobilife/flot/pull/154) the gate tells such code
+apart: run again, the change is `UNPROVEN`, naming `src/simd/mod.rs` with
+the lines of the 4 mutants, in 20 s instead of 50 s.
 
 **The `ERROR`s were flot's.** All 10 of humanize's: it takes its version
 from git (hatch-vcs), and the checkout the testers ran in had no `.git`.

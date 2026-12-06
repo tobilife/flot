@@ -21,6 +21,9 @@ pub struct Caught {
     pub unbuilt: BTreeSet<String>,
     /// The indexes of the mutants that do not build, here as alone.
     pub unviable: BTreeSet<usize>,
+    /// The indexes of the mutants no test caught that are in a function
+    /// the build left out of a file it compiled, as a `cfg` does.
+    pub uncompiled: BTreeSet<usize>,
 }
 
 /// The files of `mutants` the build of the copy at `copy`, whose test

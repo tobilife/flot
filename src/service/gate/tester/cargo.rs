@@ -79,9 +79,38 @@ impl Tester for CargoMutants {
                     path,
                     reason: UNBUILT.into(),
                 })
+                .chain(uncompiled(&listed, &found.uncompiled))
                 .collect(),
         })
     }
+}
+
+/// The files of the mutants `listed` at `indexes`, which are in code
+/// `cargo test` does not compile here though it compiles their file, each
+/// with the lines of those mutants.
+fn uncompiled(
+    listed: &[run::Listed],
+    indexes: &std::collections::BTreeSet<usize>,
+) -> Vec<Unproven> {
+    let mut lines: BTreeMap<&str, std::collections::BTreeSet<u32>> = BTreeMap::new();
+    for &index in indexes {
+        let mutant = &listed[index].mutant;
+        lines.entry(&mutant.file).or_default().insert(mutant.line());
+    }
+    lines
+        .into_iter()
+        .map(|(path, lines)| {
+            let lines: Vec<String> = lines.iter().map(u32::to_string).collect();
+            let (noun, lines) = match lines.len() {
+                1 => ("line", lines.join("")),
+                _ => ("lines", lines.join(", ")),
+            };
+            Unproven {
+                path: path.to_string(),
+                reason: format!("`cargo test` does not compile the code of its mutants on {noun} {lines} here: a `cfg` leaves it out on this platform or with the policy's features, so no test here runs it; gate it where it is built"),
+            }
+        })
+        .collect()
 }
 
 /// Each of `outcomes` as the receipt holds it, the code it replaces read

@@ -680,9 +680,20 @@ another file of its package, is one a `cfg` leaves out here, as
 none could catch its mutants, which cargo-mutants would only report missed.
 Its mutants are not tested, and the file is unproven, so the verdict is
 `UNPROVEN`; gate it on a platform, or with the features, that build it.
-`schemata.log` ends with the files so left out. A `cfg` on a function or a
-block within a file that is built is not seen, and its mutants are still
-missed.
+`schemata.log` ends with the files so left out.
+
+A `cfg` can leave out code inside a file that is built, too: a function, or
+a module behind `#[cfg(target_feature = "avx2")]`. When mutants are left
+that no test caught, the gate tells which of their functions the build
+compiles: it marks each with a `compile_error!` naming it, and its file
+with one at its end, and runs `cargo check --all-targets --keep-going` on
+the copy, with the policy's features. The compiler expands the macros of
+the code it compiles and of nothing a `cfg` leaves out, so a function whose
+file's mark was said and its own was not is left out here. Its mutants are
+not tested, and its file is unproven, naming their lines; the check is
+noted in `schemata.log`, and when it fails, cargo-mutants tests the
+mutants as before. A `cfg` on a block or a statement inside a function that
+is compiled is not seen, and its mutants are still missed.
 
 The copy they are built in and its build directory are kept between runs,
 under `$XDG_CACHE_HOME/flot/gate/<work tree's digest, 12>` (`~/.cache`;
@@ -794,11 +805,11 @@ its own, and the schemata's tests, an endless mutant's among them
   ([Allowing a mutant](#allowing-a-mutant)).
 - Code for another platform than the one the gate runs on is not built
   there, so no test catches its mutants, as with a feature not built. A
-  whole file a `cfg` leaves out is unproven ([Schemata](#schemata)); code a
-  `cfg` leaves out inside a file that is built, as a module behind
-  `#[cfg(target_feature = "avx2")]`, is not told apart, and its mutants are
-  missed: a `FAIL` that a test cannot answer here (httparse's `a51172d` in
-  the [case studies](case-studies.md#100-merged-changes-as-they-came)).
+  file, or a function, a `cfg` leaves out is unproven
+  ([Schemata](#schemata)), on Unix; a `cfg` on a block inside a function
+  that is built is not seen, and its mutants are missed, a `FAIL` no test
+  here can answer. Without the schemata (on Windows, or with
+  `rust.schemata = false`) every mutant a `cfg` leaves out is missed.
 - It judges Rust, JavaScript, TypeScript, Python, Go and Java; a change to
   code in another language is unproven. When the budget runs out while
   StrykerJS, mutmut, gremlins or PIT tests one project, the gate judges what it

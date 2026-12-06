@@ -42,6 +42,9 @@ pub(super) struct Found {
     /// The files of the mutants listed that the tests here do not build,
     /// whose mutants are therefore not tested.
     pub(super) unbuilt: BTreeSet<String>,
+    /// The indexes of the mutants listed in code the build left out of a
+    /// file it compiled, which are therefore not tested.
+    pub(super) uncompiled: BTreeSet<usize>,
 }
 
 /// What testing each mutant came to, and how many the schemata caught:
@@ -53,6 +56,7 @@ pub(super) fn tested(testing: &Testing) -> Result<Found> {
         mutants: caught,
         unbuilt,
         unviable,
+        uncompiled,
     } = match (&testing.cache, testing.policy.rust.schemata) {
         (Ok(cache), true) if !testing.listed.is_empty() => {
             let fast = run::Fast {
@@ -113,6 +117,7 @@ pub(super) fn tested(testing: &Testing) -> Result<Found> {
     // No test here can catch a mutant of a file the tests do not build.
     let left_out: BTreeSet<usize> = (0..testing.listed.len())
         .filter(|&index| unbuilt.contains(&testing.listed[index].mutant.file))
+        .chain(uncompiled.iter().copied())
         .collect();
     let rest: Vec<String> = testing
         .listed
@@ -156,6 +161,7 @@ pub(super) fn tested(testing: &Testing) -> Result<Found> {
         fast: caught.len(),
         untested,
         unbuilt,
+        uncompiled,
     })
 }
 

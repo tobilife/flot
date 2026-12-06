@@ -145,8 +145,20 @@ fn a_renamed_file_is_judged_at_its_new_path_and_code_behind_a_feature_is_built()
         );
     }
     assert_eq!(scope.deleted, ["src/old.rs"]);
-    // Without the feature, nothing builds `twice`, and its mutants live.
+    // Without the feature, nothing builds `twice`: on the schemata, which
+    // tell code the build leaves out, its file proves nothing; cargo-mutants
+    // alone calls its mutants missed.
     let (verdict, reasons, _) = judged(&fixture, "[rust]\nall_features = false");
+    #[cfg(unix)]
+    assert_eq!(
+        (verdict, reasons[0].as_str()),
+        (
+            Verdict::Unproven,
+            "1 changed file no mutant can prove: src/new.rs"
+        ),
+        "{reasons:?}"
+    );
+    #[cfg(not(unix))]
     assert_eq!(verdict, Verdict::Fail, "{reasons:?}");
 }
 

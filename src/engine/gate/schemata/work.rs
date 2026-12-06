@@ -11,7 +11,7 @@ use serde::Deserialize;
 use crate::core::gate::schemata::{self, Function, Region};
 use crate::engine::git::Git;
 
-use super::{command, run, Binary, Fast};
+use super::{run, Binary, Fast};
 
 /// Make `copy` hold what the work tree at `root` tracks, and its
 /// `Cargo.lock`, writing only the files that differ, so cargo rebuilds only
@@ -128,19 +128,8 @@ pub(super) fn build(
     let mut unviable: BTreeSet<u32> = BTreeSet::new();
     let mut whole: BTreeSet<u32> = BTreeSet::new();
     let mut plain: BTreeSet<&str> = BTreeSet::new();
-    let mut args: Vec<String> = ["test", "--no-run", "--message-format=json"]
-        .map(String::from)
-        .into();
-    args.extend(features(fast));
-    let mut env = super::super::environment(|key| std::env::var_os(key).is_some());
-    let target = fast.cache.join("target");
-    if fast.policy.rust.cap_lints {
-        let flags = std::env::var("RUSTFLAGS").unwrap_or_default();
-        env.insert(
-            "RUSTFLAGS".into(),
-            format!("{flags} --cap-lints=warn").trim().into(),
-        );
-    }
+    let env = super::cargo::env(fast);
+    let script = super::cargo::script(fast, &["test", "--no-run"]);
     for tries in 1..=TRIES {
         let mut written = BTreeMap::new();
         for (file, functions) in files {
@@ -173,11 +162,6 @@ pub(super) fn build(
                 }
             }
         }
-        let script = format!(
-            "CARGO_TARGET_DIR={} {}",
-            super::quoted(&target.to_string_lossy()),
-            command(Path::new("cargo"), &args)
-        );
         let ran = run(fast, &script, copy, &env, Some(fast.memory))?;
         let messages: Vec<Message> = String::from_utf8_lossy(&ran.stdout)
             .lines()
@@ -249,17 +233,6 @@ pub(super) fn build(
         }
     }
     bail!("the schemata did not build in {TRIES} tries")
-}
-
-/// The policy's features as cargo takes them.
-fn features(fast: &Fast) -> Vec<String> {
-    if fast.policy.rust.all_features {
-        vec!["--all-features".into()]
-    } else if fast.policy.rust.features.is_empty() {
-        Vec::new()
-    } else {
-        vec!["--features".into(), fast.policy.rust.features.join(",")]
-    }
 }
 
 /// The test binaries of the build, with the package each is of.

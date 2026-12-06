@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+A mutant in a function a `cfg` leaves out of `cargo test` here, in a file it
+compiles, as in a module behind `#[cfg(target_feature = "avx2")]`, is no
+longer missed: no test here can reach it. When the schemata leave mutants
+no test caught, the gate marks their functions and files with
+`compile_error!`s, runs `cargo check --all-targets`, and reads which marks
+the compiler reached. Those mutants are not tested, and their file is
+unproven, naming their lines. Found on seanmonstar/httparse `a51172d`, a
+`FAIL` of 4 such mutants in the study of public changes, now `UNPROVEN`,
+in 20 s instead of 50 s; the check took 4 s there and 2.5 s on
+uuid-rs/uuid `24483df`, whose verdict it did not change.
+
 ## 0.7.3
 
 [Case studies](docs/case-studies.md#100-merged-changes-as-they-came) adds

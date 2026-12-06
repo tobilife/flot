@@ -136,15 +136,17 @@ flot은 변경을 쓴 쪽과 머지를 정하는 쪽이 다를 때를 위한 것
 
 | 언어 | 테스트 도구 | Linux | macOS | Windows |
 |---|---|---|---|---|
-| Rust | cargo-mutants | flot 자신의 모든 pull request, 픽스처 | 픽스처 | 픽스처, schemata 없이라 더 느림 |
-| JavaScript, TypeScript | StrykerJS | 픽스처, unjs/ufo | 검증 안 됨 | 검증 안 됨 |
-| Python | mutmut 3.10+ | 픽스처, pallets/itsdangerous | 검증 안 됨 | 검증 안 됨 |
-| Go, 실험적 | gremlins, 연산자만 뮤테이션 | 픽스처, google/uuid | 검증 안 됨 | 검증 안 됨 |
-| Java, 실험적 | PIT, Maven 프로젝트만 | 픽스처, apache/commons-cli | 검증 안 됨 | 검증 안 됨 |
+| Rust | cargo-mutants | flot 자신의 모든 pull request, 픽스처, 프로젝트 3개의 머지된 변경 20개 | 픽스처 | 픽스처, schemata 없이라 더 느림 |
+| JavaScript, TypeScript | StrykerJS | 픽스처, unjs/ufo의 머지된 변경 20개 | 검증 안 됨 | 검증 안 됨 |
+| Python | mutmut 3.10+ | 픽스처, 프로젝트 2개의 머지된 변경 20개 | 검증 안 됨 | 검증 안 됨 |
+| Go, 실험적 | gremlins, 연산자만 뮤테이션 | 픽스처, 프로젝트 2개의 머지된 변경 20개 | 검증 안 됨 | 검증 안 됨 |
+| Java, 실험적 | PIT, Maven 프로젝트만 | 픽스처, apache/commons-cli의 머지된 변경 20개 | 검증 안 됨 | 검증 안 됨 |
 
 *픽스처*: CI가 약한 테스트와 강한 테스트를 가진 작은 프로젝트에 모든 pull
-request마다 gate를 돌립니다. 프로젝트 이름: 그 프로젝트의 커밋에 한 번
-측정했습니다([사례](../case-studies.md)).
+request마다 gate를 돌립니다. 머지된 변경: 언어마다 그 프로젝트들이 마지막으로
+머지한 20개를 골라내지 않고 0.7.2로 한 번씩 판정했습니다. `PASS` 22, `FAIL` 21,
+`UNPROVEN` 46, `ERROR` 11이었고 `ERROR`는 그 뒤 고쳤습니다
+([사례](../case-studies.md#100-merged-changes-as-they-came)).
 
 ## 한계
 

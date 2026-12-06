@@ -136,15 +136,17 @@ flot は、変更を書く側とマージを決める側が別のときのため
 
 | 言語 | テストツール | Linux | macOS | Windows |
 |---|---|---|---|---|
-| Rust | cargo-mutants | flot 自身のすべての pull request、フィクスチャ | フィクスチャ | フィクスチャ、schemata なしのため遅い |
-| JavaScript、TypeScript | StrykerJS | フィクスチャ、unjs/ufo | 未検証 | 未検証 |
-| Python | mutmut 3.10+ | フィクスチャ、pallets/itsdangerous | 未検証 | 未検証 |
-| Go、実験的 | gremlins、演算子だけをミューテーション | フィクスチャ、google/uuid | 未検証 | 未検証 |
-| Java、実験的 | PIT、Maven プロジェクトのみ | フィクスチャ、apache/commons-cli | 未検証 | 未検証 |
+| Rust | cargo-mutants | flot 自身のすべての pull request、フィクスチャ、3 プロジェクトのマージ済み変更 20 件 | フィクスチャ | フィクスチャ、schemata なしのため遅い |
+| JavaScript、TypeScript | StrykerJS | フィクスチャ、unjs/ufo のマージ済み変更 20 件 | 未検証 | 未検証 |
+| Python | mutmut 3.10+ | フィクスチャ、2 プロジェクトのマージ済み変更 20 件 | 未検証 | 未検証 |
+| Go、実験的 | gremlins、演算子だけをミューテーション | フィクスチャ、2 プロジェクトのマージ済み変更 20 件 | 未検証 | 未検証 |
+| Java、実験的 | PIT、Maven プロジェクトのみ | フィクスチャ、apache/commons-cli のマージ済み変更 20 件 | 未検証 | 未検証 |
 
 *フィクスチャ*：CI が、弱いテストと強いテストを持つ小さなプロジェクトに、すべての pull
-request でゲートを実行します。プロジェクト名：そのプロジェクトのコミットで一度計測しました
-（[事例](../case-studies.md)）。
+request でゲートを実行します。マージ済み変更：言語ごとにそのプロジェクトが
+最後にマージした 20 件を選ばずに取り、0.7.2 で一度ずつ判定しました。`PASS` 22、`FAIL` 21、
+`UNPROVEN` 46、`ERROR` 11 で、`ERROR` はその後直しました
+（[事例](../case-studies.md#100-merged-changes-as-they-came)）。
 
 ## 限界
 

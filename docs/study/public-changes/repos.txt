@@ -1,0 +1,9 @@
+uuid-rs-uuid https://github.com/uuid-rs/uuid
+semver https://github.com/dtolnay/semver
+seanmonstar-httparse https://github.com/seanmonstar/httparse
+humanize https://github.com/python-humanize/humanize
+itsdangerous https://github.com/pallets/itsdangerous
+ufo https://github.com/unjs/ufo
+mm-semver https://github.com/Masterminds/semver
+uuid https://github.com/google/uuid
+commons-cli https://github.com/apache/commons-cli

@@ -1,0 +1,92 @@
+language	repository	commit	file	line	mutation	judge
+rust	uuid-rs-uuid	24483df44	src/external/serde_support.rs	71	replace <impl UuidDeserialize for Uuid>::expecting -> &'static str with ""	catchable
+rust	uuid-rs-uuid	24483df44	src/external/serde_support.rs	71	replace <impl UuidDeserialize for Uuid>::expecting -> &'static str with "xyzzy"	catchable
+rust	uuid-rs-uuid	24483df44	src/external/serde_support.rs	194	replace <impl de::Visitor<'vi> for UuidReadableVisitor<T>>::expecting -> fmt::Result with Ok(Default::default())	catchable
+rust	seanmonstar-httparse	a51172dd4	src/simd/mod.rs	89	replace sse42_compile_time::match_uri_vectored with ()	catchable
+rust	seanmonstar-httparse	a51172dd4	src/simd/mod.rs	94	replace sse42_compile_time::match_header_value_vectored with ()	catchable
+rust	seanmonstar-httparse	a51172dd4	src/simd/mod.rs	127	replace avx2_compile_time::match_uri_vectored with ()	catchable
+rust	seanmonstar-httparse	a51172dd4	src/simd/mod.rs	132	replace avx2_compile_time::match_header_value_vectored with ()	catchable
+python	itsdangerous	135eb234e	src/itsdangerous/serializer.py	263	replace return use_serializer.loads(payload.decode("utf-8"))  # type: ignore[arg-type] with return use_serializer.loads(payload.decode("UTF-8"))  # type: ignore[arg-type] in Serializer.load_payload	equivalent
+python	itsdangerous	385c0eb75	src/itsdangerous/serializer.py	252	replace return rv.decode("utf-8")  # type: ignore[return-value] with return rv.decode("UTF-8")  # type: ignore[return-value] in Serializer.dumps	equivalent
+python	itsdangerous	bc88e945d	src/itsdangerous/encoding.py	12	replace s: str | bytes, encoding: str = "utf-8", errors: str = "strict" with s: str | bytes, encoding: str = "UTF-8", errors: str = "strict" in want_bytes	equivalent
+python	itsdangerous	bc88e945d	src/itsdangerous/encoding.py	12	replace s: str | bytes, encoding: str = "utf-8", errors: str = "strict" with s: str | bytes, encoding: str = "utf-8", errors: str = "STRICT" in want_bytes	catchable
+python	itsdangerous	bc88e945d	src/itsdangerous/encoding.py	12	replace s: str | bytes, encoding: str = "utf-8", errors: str = "strict" with s: str | bytes, encoding: str = "utf-8", errors: str = "XXstrictXX" in want_bytes	catchable
+python	itsdangerous	bc88e945d	src/itsdangerous/exc.py	85	replace self.header: t.Any | None = header with self.header: t.Any | None = None in BadHeader.__init__	catchable
+python	itsdangerous	bc88e945d	src/itsdangerous/exc.py	89	replace self.original_error: Exception | None = original_error with self.original_error: Exception | None = None in BadHeader.__init__	catchable
+python	itsdangerous	bc88e945d	src/itsdangerous/serializer.py	88	replace salt: str | bytes | None = b"itsdangerous", with salt: str | bytes | None = b"ITSDANGEROUS", in Serializer.__init__	catchable
+python	itsdangerous	bc88e945d	src/itsdangerous/serializer.py	88	replace salt: str | bytes | None = b"itsdangerous", with salt: str | bytes | None = b"XXitsdangerousXX", in Serializer.__init__	catchable
+python	itsdangerous	bc88e945d	src/itsdangerous/serializer.py	149	replace use_serializer = serializer with use_serializer = None in Serializer.load_payload	catchable
+python	itsdangerous	bc88e945d	src/itsdangerous/serializer.py	154	replace return use_serializer.loads(payload.decode("utf-8")) with return use_serializer.loads(payload.decode("UTF-8")) in Serializer.load_payload	equivalent
+python	itsdangerous	bc88e945d	src/itsdangerous/serializer.py	236	replace raise t.cast(BadSignature, last_exception) with raise t.cast(None, last_exception) in Serializer.loads	equivalent
+python	itsdangerous	bc88e945d	src/itsdangerous/signer.py	124	replace salt: str | bytes | None = b"itsdangerous.Signer", with salt: str | bytes | None = b"ITSDANGEROUS.SIGNER", in Signer.__init__	catchable
+python	itsdangerous	bc88e945d	src/itsdangerous/signer.py	124	replace salt: str | bytes | None = b"itsdangerous.Signer", with salt: str | bytes | None = b"XXitsdangerous.SignerXX", in Signer.__init__	catchable
+python	itsdangerous	bc88e945d	src/itsdangerous/signer.py	124	replace salt: str | bytes | None = b"itsdangerous.Signer", with salt: str | bytes | None = b"itsdangerous.signer", in Signer.__init__	catchable
+python	itsdangerous	bc88e945d	src/itsdangerous/signer.py	193	replace return t.cast(bytes, self.digest_method(self.salt + secret_key).digest()) with return t.cast(None, self.digest_method(self.salt + secret_key).digest()) in Signer.derive_key	equivalent
+python	itsdangerous	bc88e945d	src/itsdangerous/signer.py	195	replace bytes, self.digest_method(self.salt + b"signer" + secret_key).digest() with None, self.digest_method(self.salt + b"signer" + secret_key).digest() in Signer.derive_key	equivalent
+python	itsdangerous	bc88e945d	src/itsdangerous/timed.py	109	replace ts_dt: datetime | None = None with ts_dt: datetime | None = "" in TimestampSigner.unsign	catchable
+python	itsdangerous	bc88e945d	src/itsdangerous/timed.py	179	replace return t.cast("cabc.Iterator[TimestampSigner]", super().iter_unsigners(salt)) with return t.cast("CABC.ITERATOR[TIMESTAMPSIGNER]", super().iter_unsigners(salt)) in TimedSerializer.iter_unsigne	equivalent
+python	itsdangerous	bc88e945d	src/itsdangerous/timed.py	179	replace return t.cast("cabc.Iterator[TimestampSigner]", super().iter_unsigners(salt)) with return t.cast("XXcabc.Iterator[TimestampSigner]XX", super().iter_unsigners(salt)) in TimedSerializer.iter_uns	equivalent
+python	itsdangerous	bc88e945d	src/itsdangerous/timed.py	179	replace return t.cast("cabc.Iterator[TimestampSigner]", super().iter_unsigners(salt)) with return t.cast("cabc.iterator[timestampsigner]", super().iter_unsigners(salt)) in TimedSerializer.iter_unsigne	equivalent
+python	itsdangerous	bc88e945d	src/itsdangerous/timed.py	179	replace return t.cast("cabc.Iterator[TimestampSigner]", super().iter_unsigners(salt)) with return t.cast(None, super().iter_unsigners(salt)) in TimedSerializer.iter_unsigners	equivalent
+python	itsdangerous	bc88e945d	src/itsdangerous/timed.py	219	replace raise t.cast(BadSignature, last_exception) with raise t.cast(None, last_exception) in TimedSerializer.loads	equivalent
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	25	replace if name == "__version__": with if name != "__version__": in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	25	replace if name == "__version__": with if name == "XX__version__XX": in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	25	replace if name == "__version__": with if name == "__VERSION__": in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	29	delete "The '__version__' attribute is deprecated and will be removed in" " ItsDangerous 2.3. Use feature detection or" " 'importlib.metadata.version(\"itsdangerous\")' instead.", in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	29	delete DeprecationWarning, in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	29	replace "The '__version__' attribute is deprecated and will be removed in" " ItsDangerous 2.3. Use feature detection or" " 'importlib.metadata.version(\"itsdangerous\")' instead.", with None, in __get	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	29	replace DeprecationWarning, with None, in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	29	replace stacklevel=2, ) with ) in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	29	replace stacklevel=2, with stacklevel=None, in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	30	replace "The '__version__' attribute is deprecated and will be removed in" with "THE '__VERSION__' ATTRIBUTE IS DEPRECATED AND WILL BE REMOVED IN" in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	30	replace "The '__version__' attribute is deprecated and will be removed in" with "XXThe '__version__' attribute is deprecated and will be removed inXX" in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	30	replace "The '__version__' attribute is deprecated and will be removed in" with "the '__version__' attribute is deprecated and will be removed in" in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	31	replace " ItsDangerous 2.3. Use feature detection or" with " ITSDANGEROUS 2.3. USE FEATURE DETECTION OR" in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	31	replace " ItsDangerous 2.3. Use feature detection or" with " itsdangerous 2.3. use feature detection or" in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	31	replace " ItsDangerous 2.3. Use feature detection or" with "XX ItsDangerous 2.3. Use feature detection orXX" in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	32	replace " 'importlib.metadata.version(\"itsdangerous\")' instead.", with " 'IMPORTLIB.METADATA.VERSION(\"ITSDANGEROUS\")' INSTEAD.", in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	32	replace " 'importlib.metadata.version(\"itsdangerous\")' instead.", with "XX 'importlib.metadata.version(\"itsdangerous\")' instead.XX", in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	34	replace stacklevel=2, with stacklevel=3, in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	36	replace return importlib.metadata.version("itsdangerous") with return importlib.metadata.version("ITSDANGEROUS") in __getattr__	equivalent
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	36	replace return importlib.metadata.version("itsdangerous") with return importlib.metadata.version("XXitsdangerousXX") in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	36	replace return importlib.metadata.version("itsdangerous") with return importlib.metadata.version(None) in __getattr__	catchable
+python	itsdangerous	1e9550e9c	src/itsdangerous/__init__.py	38	replace raise AttributeError(name) with raise AttributeError(None) in __getattr__	catchable
+js	ufo	5cd9e6767	src/utils.ts	333	Regex: /\/+/	catchable
+js	ufo	eb2994547	src/utils.ts	298	ConditionalExpression: false	catchable
+js	ufo	eb2994547	src/utils.ts	298	StringLiteral: ""	catchable
+js	ufo	5f95528ac	src/parse.ts	112	StringLiteral: "Stryker was here!"	catchable
+js	ufo	3c4b43de1	src/utils.ts	289	BlockStatement: {}	catchable
+js	ufo	3c4b43de1	src/utils.ts	289	ConditionalExpression: false	catchable
+js	ufo	3c4b43de1	src/utils.ts	289	StringLiteral: ""	catchable
+js	ufo	7959de5b4	src/parse.ts	205	StringLiteral: "Stryker was here!"	equivalent
+js	ufo	229e83e6b	src/parse.ts	74	ArrayDeclaration: ["Stryker was here"]	equivalent
+js	ufo	229e83e6b	src/parse.ts	74	Regex: /([^#/?]*)(.*)/	equivalent
+js	ufo	229e83e6b	src/parse.ts	74	StringLiteral: "Stryker was here!"	unsure
+js	ufo	666091db3	src/parse.ts	49	Regex: /[\s\0]*(blob:|data:|javascript:|vbscript:)(.*)/i	catchable
+js	ufo	666091db3	src/parse.ts	49	Regex: /^[\S\0]*(blob:|data:|javascript:|vbscript:)(.*)/i	catchable
+js	ufo	666091db3	src/query.ts	32	StringLiteral: "Stryker was here!"	catchable
+js	ufo	666091db3	src/url.ts	80	ConditionalExpression: true	catchable
+js	ufo	9713f2f1a	src/utils.ts	374	ConditionalExpression: true	catchable
+js	ufo	9713f2f1a	src/utils.ts	374	StringLiteral: ""	catchable
+js	ufo	3910926c2	src/utils.ts	364	ConditionalExpression: true	catchable
+go	mm-semver	8b89c86cb	constraints.go	43	replace > with >= in NewConstraint	catchable
+go	mm-semver	8b89c86cb	constraints.go	51	replace > with >= in NewConstraint	catchable
+go	mm-semver	8b89c86cb	version.go	106	replace > with >= in StrictNewVersion	catchable
+go	mm-semver	8b89c86cb	version.go	177	replace > with >= in NewVersion	catchable
+go	mm-semver	80fafcef1	constraints.go	43	replace > with >= in NewConstraint	catchable
+go	mm-semver	80fafcef1	constraints.go	51	replace > with >= in NewConstraint	catchable
+go	uuid	53dda83eb	time.go	116	replace << with >> in UUID.Time	catchable
+go	uuid	53dda83eb	time.go	117	replace |= with &= in UUID.Time	catchable
+go	uuid	53dda83eb	time.go	117	replace |= with = in UUID.Time	catchable
+go	uuid	53dda83eb	time.go	118	replace |= with = in UUID.Time	catchable
+go	uuid	53dda83eb	version6.go	42	replace & with | in NewV6	catchable
+go	uuid	53dda83eb	version6.go	42	replace >> with << in NewV6	catchable
+go	uuid	53dda83eb	version6.go	43	replace & with | in NewV6	catchable
+go	uuid	53dda83eb	version6.go	43	replace >> with << in NewV6	catchable
+go	uuid	a2b2b3237	version7.go	93	replace / with * in getV7Time	catchable
+go	uuid	a2b2b3237	version7.go	96	replace + with - in getV7Time	catchable
+go	uuid	a2b2b3237	version7.go	96	replace << with >> in getV7Time	catchable
+go	uuid	a2b2b3237	version7.go	97	replace <= with > in getV7Time	catchable
+go	uuid	a2b2b3237	version7.go	99	replace >> with << in getV7Time	catchable
+java	commons-cli	dc69e8423	src/main/java/org/apache/commons/cli/help/TextHelpAppendable.java	94	Replaced integer subtraction with addition in TextHelpAppendable.indexOfWrap	equivalent
+java	commons-cli	db57942a6	src/main/java/org/apache/commons/cli/Options.java	224	replaced return value with Collections.emptyList in Options.getMatchingOptions	catchable

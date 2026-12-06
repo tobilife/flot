@@ -141,15 +141,17 @@ not the one who decides whether it merges:
 
 | Language | Tester | Linux | macOS | Windows |
 |---|---|---|---|---|
-| Rust | cargo-mutants | every pull request of flot itself; fixtures | fixtures | fixtures, without schemata, so slower |
-| JavaScript, TypeScript | StrykerJS | fixtures; unjs/ufo | not tested | not tested |
-| Python | mutmut 3.10+ | fixtures; pallets/itsdangerous | not tested | not tested |
-| Go, experimental | gremlins, which mutates operators only | fixtures; google/uuid | not tested | not tested |
-| Java, experimental | PIT, in Maven projects only | fixtures; apache/commons-cli | not tested | not tested |
+| Rust | cargo-mutants | every pull request of flot itself; fixtures; 20 merged changes of 3 projects | fixtures | fixtures, without schemata, so slower |
+| JavaScript, TypeScript | StrykerJS | fixtures; 20 merged changes of unjs/ufo | not tested | not tested |
+| Python | mutmut 3.10+ | fixtures; 20 merged changes of 2 projects | not tested | not tested |
+| Go, experimental | gremlins, which mutates operators only | fixtures; 20 merged changes of 2 projects | not tested | not tested |
+| Java, experimental | PIT, in Maven projects only | fixtures; 20 merged changes of apache/commons-cli | not tested | not tested |
 
 *Fixtures*: CI gates a small project with a weak test and a strong one on
-every pull request. A named project: measured on its commits, once
-([case studies](docs/case-studies.md)).
+every pull request. Merged changes: the last 20 a language's projects
+merged, judged once by 0.7.2, as they came: 22 `PASS`, 21 `FAIL`, 46
+`UNPROVEN` and 11 `ERROR`, the `ERROR`s since fixed
+([case studies](docs/case-studies.md#100-merged-changes-as-they-came)).
 
 ## Limits
 

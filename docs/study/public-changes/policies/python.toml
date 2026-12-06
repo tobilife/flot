@@ -1,0 +1,4 @@
+budget_secs = 900
+[python]
+install = "uv venv -q && uv pip install -q -e . pytest freezegun mutmut"
+mutmut = ".venv/bin/mutmut"

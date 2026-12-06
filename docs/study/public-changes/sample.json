@@ -1,0 +1,602 @@
+[
+ {
+  "lang": "rust",
+  "repo": "uuid-rs-uuid",
+  "commit": "a6f3723917bc8b40fb740b5a6177514682e24b80",
+  "date": "2026-11-22"
+ },
+ {
+  "lang": "rust",
+  "repo": "semver",
+  "commit": "7625c7aa3f0e8ba21e099d1765bcebcb72aa8816",
+  "date": "2026-04-03"
+ },
+ {
+  "lang": "rust",
+  "repo": "seanmonstar-httparse",
+  "commit": "a0fa552e4e0fa9a5914a736ef3a556748fef709b",
+  "date": "2026-06-30"
+ },
+ {
+  "lang": "rust",
+  "repo": "uuid-rs-uuid",
+  "commit": "266c044a9cd9845de011251525f45a6bee341774",
+  "date": "2026-11-17"
+ },
+ {
+  "lang": "rust",
+  "repo": "semver",
+  "commit": "2ed4555bae6bd985256da6f5252ee2f50fabdbfb",
+  "date": "2025-12-14"
+ },
+ {
+  "lang": "rust",
+  "repo": "seanmonstar-httparse",
+  "commit": "e48b2488f13927c064b06e4073173afdc115357a",
+  "date": "2026-06-21"
+ },
+ {
+  "lang": "rust",
+  "repo": "uuid-rs-uuid",
+  "commit": "24483df449f50ec3b4ad8b571870dece22e176f9",
+  "date": "2026-11-17"
+ },
+ {
+  "lang": "rust",
+  "repo": "semver",
+  "commit": "38fd1810a4acbc35c001abd98a891f500c32f888",
+  "date": "2025-12-13"
+ },
+ {
+  "lang": "rust",
+  "repo": "seanmonstar-httparse",
+  "commit": "ac44a38a6b3d1f2dde01c250f622def4aa89f5e0",
+  "date": "2026-03-20"
+ },
+ {
+  "lang": "rust",
+  "repo": "uuid-rs-uuid",
+  "commit": "86de51d7065e7a0c36e68687dc6e5213205535a4",
+  "date": "2026-11-17"
+ },
+ {
+  "lang": "rust",
+  "repo": "semver",
+  "commit": "a466ff6da27a3c334e182ed37c551045a7b45769",
+  "date": "2025-12-13"
+ },
+ {
+  "lang": "rust",
+  "repo": "seanmonstar-httparse",
+  "commit": "4b902ecfa09087c54e5b81e3dc674da5fff19722",
+  "date": "2026-02-05"
+ },
+ {
+  "lang": "rust",
+  "repo": "uuid-rs-uuid",
+  "commit": "553f9ef613485cebd98ef68563324bbae556347f",
+  "date": "2026-11-16"
+ },
+ {
+  "lang": "rust",
+  "repo": "semver",
+  "commit": "c06e910a87dd17da8fd3c28fa0b8e07144b42d85",
+  "date": "2025-12-13"
+ },
+ {
+  "lang": "rust",
+  "repo": "seanmonstar-httparse",
+  "commit": "21d28056a1497cb2cbf2a13e698c106da6ad5ad6",
+  "date": "2025-11-10"
+ },
+ {
+  "lang": "rust",
+  "repo": "uuid-rs-uuid",
+  "commit": "5205a6ea18425e6781f2ac09e896d88153d9cd2d",
+  "date": "2026-11-09"
+ },
+ {
+  "lang": "rust",
+  "repo": "semver",
+  "commit": "d913bcd7e6f6f423028e14d94e18f647b7f44786",
+  "date": "2025-12-13"
+ },
+ {
+  "lang": "rust",
+  "repo": "seanmonstar-httparse",
+  "commit": "a51172dd480e5b24d03069a90e6ae6fc610aafb0",
+  "date": "2025-11-03"
+ },
+ {
+  "lang": "rust",
+  "repo": "uuid-rs-uuid",
+  "commit": "c879f612c2841f65b768db857e832a4f44d58dfc",
+  "date": "2026-11-09"
+ },
+ {
+  "lang": "rust",
+  "repo": "semver",
+  "commit": "09426ba20c98c17eb00fd05b285f2cb690845b17",
+  "date": "2025-12-13"
+ },
+ {
+  "lang": "python",
+  "repo": "humanize",
+  "commit": "a95004512dde4e8f0269946bb4af754382347441",
+  "date": "2026-11-12"
+ },
+ {
+  "lang": "python",
+  "repo": "itsdangerous",
+  "commit": "31f46a3469dbfb2ecf83dd0c4297c1efc508fcca",
+  "date": "2025-05-28"
+ },
+ {
+  "lang": "python",
+  "repo": "humanize",
+  "commit": "82f617bb169d09cc6db57817c6a3e5bcaf07298b",
+  "date": "2026-11-12"
+ },
+ {
+  "lang": "python",
+  "repo": "itsdangerous",
+  "commit": "4dffa1963f896a0a311dec3c14f003a5f382c446",
+  "date": "2025-05-28"
+ },
+ {
+  "lang": "python",
+  "repo": "humanize",
+  "commit": "dbcc6ed29566debbab45ce489d8eed5087a8fb12",
+  "date": "2026-11-12"
+ },
+ {
+  "lang": "python",
+  "repo": "itsdangerous",
+  "commit": "117218e006641644a038772e557a3ae6cb1448a1",
+  "date": "2025-05-28"
+ },
+ {
+  "lang": "python",
+  "repo": "humanize",
+  "commit": "874eeb7ae265dc92192e42520940378d3869817c",
+  "date": "2026-11-12"
+ },
+ {
+  "lang": "python",
+  "repo": "itsdangerous",
+  "commit": "d408c5ef2ae186d2f4d768ac502298047f301797",
+  "date": "2024-08-23"
+ },
+ {
+  "lang": "python",
+  "repo": "humanize",
+  "commit": "2ee2a831701860f8c8bd91e205116d74fb4a37c6",
+  "date": "2026-11-12"
+ },
+ {
+  "lang": "python",
+  "repo": "itsdangerous",
+  "commit": "2f69e841d2a979c616a55b226e444694f5d9c962",
+  "date": "2024-04-16"
+ },
+ {
+  "lang": "python",
+  "repo": "humanize",
+  "commit": "318888db38ac12e5aaf3144546a11b8ebe60555d",
+  "date": "2026-11-12"
+ },
+ {
+  "lang": "python",
+  "repo": "itsdangerous",
+  "commit": "135eb234ed4a07520779ffb679407b7d27c8ffe6",
+  "date": "2024-04-16"
+ },
+ {
+  "lang": "python",
+  "repo": "humanize",
+  "commit": "a2006eabf832081cc60d8579d9d53789ed8d8d0b",
+  "date": "2026-10-22"
+ },
+ {
+  "lang": "python",
+  "repo": "itsdangerous",
+  "commit": "385c0eb7501b121b1fddafe19c547073f5a458a0",
+  "date": "2024-04-13"
+ },
+ {
+  "lang": "python",
+  "repo": "humanize",
+  "commit": "6ed367fbeee9bfc4250789b5e47b1011c99a46b6",
+  "date": "2026-10-03"
+ },
+ {
+  "lang": "python",
+  "repo": "itsdangerous",
+  "commit": "bc88e945d31c407e16c3f4e1c713c12dd598e58d",
+  "date": "2024-04-13"
+ },
+ {
+  "lang": "python",
+  "repo": "humanize",
+  "commit": "392aef707c0e74341ab4a51420984e9ea6b566c5",
+  "date": "2026-09-16"
+ },
+ {
+  "lang": "python",
+  "repo": "itsdangerous",
+  "commit": "1e9550e9c30a1a9c346fed78815c4b23573ffb73",
+  "date": "2024-04-13"
+ },
+ {
+  "lang": "python",
+  "repo": "humanize",
+  "commit": "ca892b368a535a79cc5e2181d052245b94fd6652",
+  "date": "2026-09-16"
+ },
+ {
+  "lang": "python",
+  "repo": "itsdangerous",
+  "commit": "05c805fce50a058ecc72ecbb91d02c98dc4a82ac",
+  "date": "2024-04-12"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "5cd9e676711af3f4e4b5398ddf6ca8d52c1c7e1f",
+  "date": "2026-04-29"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "eb29945470c8629309764f026a36e7f477a9a1ff",
+  "date": "2026-01-15"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "5f95528ac8770782e3537053f47cb2e881c701f8",
+  "date": "2026-01-06"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "018167768365752f0bbe5b0867818cf9a1fbea50",
+  "date": "2026-01-06"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "8515b2439f3056c66e58def2c71418c8e2620e6a",
+  "date": "2025-04-15"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "31ea74cdd893473abceb7a7a1f5350d3aefcd1fc",
+  "date": "2025-04-08"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "3c4b43de1128f2c04c2131db9a7e9fe2c7daf0d5",
+  "date": "2025-04-07"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "7959de5b49f52e7eb2919a33a9bfe30911e05712",
+  "date": "2025-04-07"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "4d024df0134e2484b1e22ba17a08fea31e90de92",
+  "date": "2025-04-07"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "a7012eb102b8493d7162ad7e9da9c7b0d67ab350",
+  "date": "2025-04-07"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "b4079eac8065e3058c9a4dfe9510ee79d84c95c9",
+  "date": "2025-03-31"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "496140d0abcc3c3636409eb403c4916fade58203",
+  "date": "2025-01-19"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "53be020c68ac72f0a2439acc8c3db7fa2191d8bb",
+  "date": "2024-11-14"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "c52e635b2ab3e95f9c62083167a14bb78ae78adc",
+  "date": "2024-09-20"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "62199a0cc84727b7b4666aaca8ff04cca2f68f3a",
+  "date": "2024-07-16"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "229e83e6b6c9c6edec4baa3a699bd6207ab031e1",
+  "date": "2024-07-16"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "666091db37a03dc871e25d3621aeff1b89648196",
+  "date": "2024-05-03"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "9713f2f1a5125223420182f8124c0a5c55f008ca",
+  "date": "2024-03-20"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "9d481ffb33e20d20878b3f3b077dfcb6098136a2",
+  "date": "2024-03-18"
+ },
+ {
+  "lang": "js",
+  "repo": "ufo",
+  "commit": "3910926c2666c8dafd193d6dd485cc7527d8ecbf",
+  "date": "2024-03-15"
+ },
+ {
+  "lang": "go",
+  "repo": "mm-semver",
+  "commit": "dd2b995c61c39ddd668b23ac919b04d607be35ab",
+  "date": "2026-08-14"
+ },
+ {
+  "lang": "go",
+  "repo": "uuid",
+  "commit": "2d3c2a9cc518326daf99a383f07c4d3c44317e4d",
+  "date": "2024-11-14"
+ },
+ {
+  "lang": "go",
+  "repo": "mm-semver",
+  "commit": "8b89c86cb53c57cfd5d07c13de12bc4d78954e99",
+  "date": "2026-04-30"
+ },
+ {
+  "lang": "go",
+  "repo": "uuid",
+  "commit": "0e97ed3b537927cb4afea366bc4cc36f6eb37e75",
+  "date": "2024-08-06"
+ },
+ {
+  "lang": "go",
+  "repo": "mm-semver",
+  "commit": "1f553986049231726a85503271fcdb5de0d664ee",
+  "date": "2026-04-15"
+ },
+ {
+  "lang": "go",
+  "repo": "uuid",
+  "commit": "d55c313874fe007c6aaecc68211b6c7c7fc84aad",
+  "date": "2024-07-01"
+ },
+ {
+  "lang": "go",
+  "repo": "mm-semver",
+  "commit": "80fafcef1a378f251b31851daef10afd2384988e",
+  "date": "2026-04-13"
+ },
+ {
+  "lang": "go",
+  "repo": "uuid",
+  "commit": "e8d82d30a3eb641530570da83295395651911778",
+  "date": "2024-07-01"
+ },
+ {
+  "lang": "go",
+  "repo": "mm-semver",
+  "commit": "71f2b39f5a1f18100def1d01ef4f59576e4c6da2",
+  "date": "2026-04-10"
+ },
+ {
+  "lang": "go",
+  "repo": "uuid",
+  "commit": "53dda83ebe99c23d0e66c2472abdbf178097c3b8",
+  "date": "2024-06-03"
+ },
+ {
+  "lang": "go",
+  "repo": "mm-semver",
+  "commit": "c4a2d7ede3baf3b34b0e36d02f55c0eae91686f2",
+  "date": "2026-04-08"
+ },
+ {
+  "lang": "go",
+  "repo": "uuid",
+  "commit": "6e10cd1027e225e3ad7bfcc13c896abd165b02ef",
+  "date": "2024-02-22"
+ },
+ {
+  "lang": "go",
+  "repo": "mm-semver",
+  "commit": "bf01c618459762fa583c24476ec46957a330c737",
+  "date": "2025-07-07"
+ },
+ {
+  "lang": "go",
+  "repo": "uuid",
+  "commit": "b5b9aeb1d146751d5a09f1b2ca83fd9731d3a8fa",
+  "date": "2024-02-12"
+ },
+ {
+  "lang": "go",
+  "repo": "mm-semver",
+  "commit": "dc05094bcba909be3d0c14364bb14b5e9142dad4",
+  "date": "2025-06-26"
+ },
+ {
+  "lang": "go",
+  "repo": "uuid",
+  "commit": "016b199544692f745ffc8867b914129ecb47ef06",
+  "date": "2024-01-12"
+ },
+ {
+  "lang": "go",
+  "repo": "mm-semver",
+  "commit": "9760c473b7cc395e48276f7f2d0c33ae824e123a",
+  "date": "2025-06-26"
+ },
+ {
+  "lang": "go",
+  "repo": "uuid",
+  "commit": "a2b2b32373ff0b1a312b7fdf6d38a977099698a6",
+  "date": "2024-01-11"
+ },
+ {
+  "lang": "go",
+  "repo": "mm-semver",
+  "commit": "057c901b9979a2a6b8e06adfbf96349a641ba2e1",
+  "date": "2025-06-26"
+ },
+ {
+  "lang": "go",
+  "repo": "uuid",
+  "commit": "c58770eb495f55fe2ced6284f93c5158a62e53e3",
+  "date": "2024-01-09"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "8d48071cf5c9b1050799ed4663fcfa9b7d342464",
+  "date": "2026-11-18"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "df669bd47f1be804af1843b24c1152a6cd1b0a8e",
+  "date": "2026-10-30"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "7dfda5bb37158b99d543f03ac8f56c68add46094",
+  "date": "2026-10-29"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "1abdc3b8c9e15e51cab8cc2b4822222c01364ba7",
+  "date": "2026-10-29"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "cf22582e4e11053668ee748670b8130716c98c3c",
+  "date": "2026-10-29"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "ee81cdabbee6aa9e53a357499185fb57da728b86",
+  "date": "2026-10-28"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "1e89544d035683439a59c46302cb3ef13883c908",
+  "date": "2026-10-28"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "e04b9bc29d1a2c3c203b7cd81235fcac9c4ec516",
+  "date": "2026-10-28"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "03960a4d9a0a8473b3ea0ad11cbd5891fafa2716",
+  "date": "2026-08-29"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "0f561e5979d1f10b93ae98ef1fcd908ec33c048e",
+  "date": "2026-08-22"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "de0bd57bd92b261152af254907f1d129869a6acf",
+  "date": "2026-08-12"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "a98d307261347ee11d2f9c4f43693db31fc0a392",
+  "date": "2026-08-08"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "dc69e8423b163da5fca292e2bf9d6482ec6202f0",
+  "date": "2026-08-08"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "05bad67d53dba6d0f7de05d2db405f0eab1fee33",
+  "date": "2026-08-02"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "7d77ecce8b11763b7282d6b40dffdb4ce8e85668",
+  "date": "2026-08-01"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "4dec263d684f03065bee21efe477d2bb33134cf0",
+  "date": "2026-08-01"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "c9ffd67e1d6185fdfb833a6b08b265235cef6817",
+  "date": "2026-08-01"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "db57942a6a593ebf2be28172a22a2f1db6bdccb9",
+  "date": "2026-08-01"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "2fb8cb4e807932f0d28a49622239489501a6d550",
+  "date": "2026-07-26"
+ },
+ {
+  "lang": "java",
+  "repo": "commons-cli",
+  "commit": "8010193eec848982cb4618a0a31487aca76851a2",
+  "date": "2026-07-11"
+ }
+]

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+[Case studies](docs/case-studies.md#100-merged-changes-as-they-came) adds
+a pre-registered study: the gate on the last 20 changes each language's
+projects merged, 100 in all, as they came: 22 `PASS`, 21 `FAIL`, 46
+`UNPROVEN`, 11 `ERROR`, the `ERROR`s flot's, fixed in #150 and #151. Its
+method, sample, policies, per-run results and script are in
+`docs/study/public-changes`. The READMEs' table of what is supported names
+it.
+
 The checkout of HEAD the testers but cargo-mutants run in is a clone that
 shares the repository's objects (`git clone --shared`), where it was the
 files of `git archive`: a project whose version comes from git, as with

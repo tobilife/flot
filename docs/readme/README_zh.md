@@ -127,14 +127,15 @@ flot gate --base origin/develop         # 相对另一个分支或提交
 
 | 语言 | 测试工具 | Linux | macOS | Windows |
 |---|---|---|---|---|
-| Rust | cargo-mutants | flot 自身的每个 pull request；测试夹具 | 测试夹具 | 测试夹具，无 schemata，所以更慢 |
-| JavaScript、TypeScript | StrykerJS | 测试夹具；unjs/ufo | 未验证 | 未验证 |
-| Python | mutmut 3.10+ | 测试夹具；pallets/itsdangerous | 未验证 | 未验证 |
-| Go，实验性 | gremlins，只变异运算符 | 测试夹具；google/uuid | 未验证 | 未验证 |
-| Java，实验性 | PIT，只限 Maven 项目 | 测试夹具；apache/commons-cli | 未验证 | 未验证 |
+| Rust | cargo-mutants | flot 自身的每个 pull request；测试夹具；3 个项目合并的 20 个改动 | 测试夹具 | 测试夹具，无 schemata，所以更慢 |
+| JavaScript、TypeScript | StrykerJS | 测试夹具；unjs/ufo 合并的 20 个改动 | 未验证 | 未验证 |
+| Python | mutmut 3.10+ | 测试夹具；2 个项目合并的 20 个改动 | 未验证 | 未验证 |
+| Go，实验性 | gremlins，只变异运算符 | 测试夹具；2 个项目合并的 20 个改动 | 未验证 | 未验证 |
+| Java，实验性 | PIT，只限 Maven 项目 | 测试夹具；apache/commons-cli 合并的 20 个改动 | 未验证 | 未验证 |
 
-*测试夹具*：CI 在每个 pull request 上对一个带弱测试和强测试的小项目运行门禁。项目名：
-在该项目的提交上测量过一次（[案例](../case-studies.md)）。
+*测试夹具*：CI 在每个 pull request 上对一个带弱测试和强测试的小项目运行门禁。合并的改动：
+每种语言取其项目最近合并的 20 个，不加挑选，用 0.7.2 各判定一次：`PASS` 22、`FAIL` 21、
+`UNPROVEN` 46、`ERROR` 11，其中的 `ERROR` 之后已修复（[案例](../case-studies.md#100-merged-changes-as-they-came)）。
 
 ## 局限
 

@@ -793,7 +793,12 @@ its own, and the schemata's tests, an endless mutant's among them
   they are equal. It fails the gate until a person allows it in the policy
   ([Allowing a mutant](#allowing-a-mutant)).
 - Code for another platform than the one the gate runs on is not built
-  there, so no test catches its mutants, as with a feature not built.
+  there, so no test catches its mutants, as with a feature not built. A
+  whole file a `cfg` leaves out is unproven ([Schemata](#schemata)); code a
+  `cfg` leaves out inside a file that is built, as a module behind
+  `#[cfg(target_feature = "avx2")]`, is not told apart, and its mutants are
+  missed: a `FAIL` that a test cannot answer here (httparse's `a51172d` in
+  the [case studies](case-studies.md#100-merged-changes-as-they-came)).
 - It judges Rust, JavaScript, TypeScript, Python, Go and Java; a change to
   code in another language is unproven. When the budget runs out while
   StrykerJS, mutmut, gremlins or PIT tests one project, the gate judges what it

@@ -1,0 +1,4 @@
+budget_secs = 900
+[js]
+install = "pnpm install --frozen-lockfile --ignore-scripts && pnpm add -D --ignore-scripts @stryker-mutator/core@8 @stryker-mutator/vitest-runner@8"
+runner = "vitest"

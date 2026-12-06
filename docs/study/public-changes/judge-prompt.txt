@@ -1,0 +1,8 @@
+You are reviewing one mutant from mutation testing. Below is a source file from an open-source library as committed, the line a mutation tool changed, what it changed, and the diff it applied.
+
+Decide whether some test that exercises the library's behaviour (its public API, or its internal functions as the library's own unit tests may call them) could tell the mutated code apart from the original:
+- "catchable": yes, there is an input or call where the observable behaviour differs (a return value, an exception or panic, an output, a warning emitted). Name the test in one line.
+- "equivalent": no, the behaviour is the same for every input and call (for example the mutation changes only an optimisation, a log line nothing observes, or code that cannot be reached). Say why in one line.
+- "unsure": you cannot tell from this material.
+
+Judge only from the material. Do not assume the project's existing tests.

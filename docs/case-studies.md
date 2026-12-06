@@ -1,7 +1,8 @@
 # Case studies
 
-Measured runs of `flot gate`: on flot's own changes, and on fixes from
-well-known projects in each language it judges. What the gate costs on a
+Measured runs of `flot gate`: on flot's own changes, on fixes from
+well-known projects in each language it judges, and on the last 100
+changes those projects merged. What the gate costs on a
 pull request is in [In CI](ci.md#what-the-gate-costs).
 
 ## flot on flot
@@ -70,6 +71,11 @@ src/main/java/org/apache/commons/cli/help/TextHelpAppendable.java:94: Replaced i
 left out  src/test/java/org/apache/commons/cli/help/TextHelpAppendableTest.java
 ```
 
+That mutant is one no test could catch: the line runs only after
+`if (end >= text.length()) return`, so `end` is below `text.length()` and
+`Math.min(end, text.length() - 1)` is `end` with `+ 1` as with `- 1`. A
+person would allow it, with that reason; the study below found it so too.
+
 Running it there found four of flot's own bugs, each fixed before these
 numbers: StrykerJS found no test runner in a pnpm project
 ([#120](https://github.com/tobilife/flot/pull/120)), a Python function
@@ -91,3 +97,68 @@ random bits, so whether a mutant of the counter's mask is caught (`>>` to
 through. uuid-rs's parser is `const fn`, which schemata cannot switch, so
 there the gate runs cargo-mutants alone, in the same time (55.6 s, against
 57.3 s for `cargo mutants --in-diff`) with the same results.
+
+## 100 merged changes, as they came
+
+The fixes above were picked. This study was not: the 20 most recent
+changes each language's projects merged that touch its non-test source
+(a merge commit standing for the pull request it merged), judged one at a
+time by the 0.7.2 release since their first parent, on 4 CPUs, with Rust's
+cache emptied before each. The method, the sample and the policies were
+written down and hashed before the first run
+([prereg.md](study/public-changes/prereg.md)); every run is in
+[results.tsv](study/public-changes/results.tsv), and
+[run.sh](study/public-changes/run.sh) runs it again. The projects are small
+libraries with fast tests, so this says how often each verdict comes, not
+how long a large project takes.
+
+| Language | Projects | PASS | FAIL | UNPROVEN | ERROR | Time, with a mutant: median, most |
+|---|---|---|---|---|---|---|
+| Rust | uuid-rs/uuid, dtolnay/semver, seanmonstar/httparse | 6 | 2 | 12 | 0 | 37 s, 60 s |
+| Python | python-humanize/humanize, pallets/itsdangerous | 1 | 4 | 5 | 10 | 3.4 s, 8.5 s |
+| TypeScript | unjs/ufo | 3 | 9 | 7 | 1 | 6.0 s, 11 s |
+| Go | Masterminds/semver, google/uuid | 7 | 4 | 9 | 0 | 5.5 s, 9.3 s |
+| Java | apache/commons-cli | 5 | 2 | 13 | 0 | 7.4 s, 14 s |
+| All | | 22 | 21 | 46 | 11 | |
+
+**`UNPROVEN` is the most common verdict, and almost always for a plain
+reason.** Of the 46, 31 changed only lines no tester mutates (a constant, a
+signature, an import, a type), 4 more did so beside a build file
+(`pyproject.toml`, `tox.ini`), 1 changed only a build file (`build.rs`), 3
+only moved code or changed comments, layout or tests, 2 only deleted code,
+1 made one mutant that did not build, and 4 changed commons-cli's
+`Converter.java`, whose changed code only a static initializer runs, which
+PIT makes no mutant of. The action passes `UNPROVEN` with a warning by
+default.
+
+**Most `FAIL`s name a test worth writing.** The 21 `FAIL`s name 91 missed
+mutants. Each was judged blind by a model given only the file and the
+mutation ([judge-prompt.txt](study/public-changes/judge-prompt.txt),
+[missed.tsv](study/public-changes/missed.tsv)): 73 a test could catch, 17
+equivalent, 1 unsure. Every `equivalent` call was checked by hand, and all
+17 hold. 13 of them are mutmut's in itsdangerous: the type argument of
+`typing.cast`, which Python ignores at run time, and the case of a codec's
+name (`"utf-8"` to `"UTF-8"`). By change: 15 `FAIL`s name at least one
+mutant a test could catch, and 4 name only equivalent ones, which a
+person would allow. One is wrong: on httparse's `a51172d`, the 4 missed
+mutants are in a module `#[cfg(target_feature = "avx2")]` leaves out of
+the test build. cargo-mutants builds such a mutant and calls it missed,
+where it should say nothing shows the tests can reach it.
+
+**The `ERROR`s were flot's.** All 10 of humanize's: it takes its version
+from git (hatch-vcs), and the checkout the testers ran in had no `.git`.
+Fixed in [#151](https://github.com/tobilife/flot/pull/151); run again with
+that fix and a policy that also installs the project's test extras, the
+10 came to 4 `PASS`, 1 `FAIL`, 5 `UNPROVEN`, in 7 to 12 s. ufo's
+`0181677`: a test's message in StrykerJS's report held half a UTF-16
+surrogate pair, which the gate refused as not JSON
+([#150](https://github.com/tobilife/flot/pull/150)). Run again with the
+fix, it is a `FAIL`: 19 mutants, 11 caught, 7 missed, 1 timed out.
+StrykerJS 9's vitest runner refused the older vitest of 6 of ufo's 20
+commits; the study then ran StrykerJS 8, which judged 5 of them.
+
+**Agents.** 6 of the 100 changes name an agent as co-author, all in
+commons-cli: 5 with Claude (4 `UNPROVEN`, 1 `PASS`) and one Copilot
+Autofix, the overflow fix above, a `FAIL` whose one missed mutant is
+equivalent.
+

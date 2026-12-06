@@ -670,6 +670,21 @@ once (the policy's `jobs`), one at least, unless `rust.test_args` sets
 `--test-threads`; a project that runs its tests one at a time
 (`RUST_TEST_THREADS = "1"`) has them run one at a time here too.
 
+The tests near the change run before the whole of them: those whose names,
+which libtest gives as the path of their module, are in a module a mutant
+is in, as `core::words::tests::counts` is for a mutant of
+`src/core/words.rs` in a crate whose root is `src/lib.rs`. They run
+unmutated, tracing, then on each mutant they reached; what a thread no test
+is named for reached, one of them did. When they catch every mutant, the
+whole of the tests never runs, which in a large crate is most of the
+gate's time. The rest of the mutants run as above, after the whole of the
+tests unmutated. A binary is left out of this when all its tests, or more
+than 100, are near: a mutant in its root file is near all of them. When the
+tests near fail unmutated, or cannot be run, nothing is concluded from
+them, and the whole of the tests runs as before. So when the tests near the
+change catch every mutant, a test elsewhere that fails is not run, nor
+told: the gate judges mutants, and the tests are the test step's to run.
+
 This only ever says a test caught a mutant, or that a mutant does not
 build: a test failed, in time, saying so, not for want of memory; or the
 compiler refused a mutant's `Default::default()` of a type that has none,

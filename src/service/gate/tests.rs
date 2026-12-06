@@ -29,6 +29,8 @@ mod edges;
 
 /// What the schemata catch, and what they leave to cargo-mutants.
 #[cfg(unix)]
+mod near;
+#[cfg(unix)]
 mod schemata;
 
 /// A file `cargo test` does not build here: not tested, and unproven.

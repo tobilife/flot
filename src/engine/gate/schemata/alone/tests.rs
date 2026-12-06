@@ -57,6 +57,7 @@ fn binary(package: &str, path: PathBuf) -> Binary {
     Binary {
         package: package.into(),
         dir: path.parent().unwrap().to_path_buf(),
+        root: "src/lib.rs".into(),
         path,
         env: Default::default(),
     }

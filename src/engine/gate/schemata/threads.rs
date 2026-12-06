@@ -50,6 +50,7 @@ mod tests {
             package: "p".into(),
             path: "t".into(),
             dir: ".".into(),
+            root: "src/lib.rs".into(),
             env: threads
                 .map(|threads| ("RUST_TEST_THREADS".to_string(), threads.to_string()))
                 .into_iter()

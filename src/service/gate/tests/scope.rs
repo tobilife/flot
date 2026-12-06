@@ -131,7 +131,10 @@ fn a_renamed_file_is_judged_at_its_new_path_and_code_behind_a_feature_is_built()
     #[cfg(unix)]
     {
         let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
-        assert!(log.contains("s  ran 4 mutants, 4 caught\n"), "{log}");
+        // The tests of `new` catch them all: the rest never run.
+        let near = "s  ran the 2 tests near the change, which caught 4 mutants\n";
+        assert!(log.contains(near), "{log}");
+        assert!(!log.contains("ran the tests unmutated"), "{log}");
         assert!(!log.contains("checked the cfgs"), "{log}");
     }
     assert_eq!(scope.judged, ["src/lib.rs", "src/new.rs"]);

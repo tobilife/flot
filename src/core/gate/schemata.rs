@@ -15,8 +15,10 @@ use crate::core::mutants::{CargoMutant, Place};
 mod cfgs;
 mod lex;
 mod marks;
+mod near;
 
 pub use marks::{file_mark, mark, marked, warned};
+pub use near::{module_of, nearby};
 
 #[cfg(any(test, kani))]
 mod proofs;

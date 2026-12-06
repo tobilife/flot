@@ -84,6 +84,8 @@ struct Message {
     #[serde(default)]
     executable: Option<PathBuf>,
     #[serde(default)]
+    target: Option<Target>,
+    #[serde(default)]
     success: Option<bool>,
 }
 
@@ -111,6 +113,11 @@ struct Span {
 #[derive(Deserialize)]
 struct Profile {
     test: bool,
+}
+
+#[derive(Deserialize)]
+struct Target {
+    src_path: PathBuf,
 }
 
 /// The tries a build may take, each putting back what the last refused.
@@ -245,6 +252,7 @@ fn binaries(messages: &[Message], env: &BTreeMap<String, String>) -> Vec<Binary>
                 package: package(&m.package_id),
                 path: m.executable.clone()?,
                 dir: m.manifest_path.as_deref()?.parent()?.to_path_buf(),
+                root: m.target.as_ref()?.src_path.clone(),
                 env: env.clone(),
             })
         })

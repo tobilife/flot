@@ -2,17 +2,21 @@
 //! which function, then each mutant on the tests that reached its own.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Result};
 
-use crate::core::mutants::CargoMutant;
-use crate::engine::exec::{self, Stream};
+use crate::engine::exec;
 
-use super::super::{named, past_budget, OutOfTime, Step};
-use super::{command, test_args, watched, Binary, Fast, MUTANT, TRACE};
+use super::super::{named, past_budget, OutOfTime};
+use super::{command, test_args, watched, Binary, Fast, TRACE};
+
+mod run;
+
+#[cfg(test)]
+pub(super) use run::{failed, failed_line};
+pub(super) use run::{run_mutants, timeout};
 
 /// The tests of a binary that reached a function: some by name, or any, when
 /// a thread or process no test is named for reached it.
@@ -28,7 +32,7 @@ pub(super) struct Reached {
 }
 
 /// The most tests named to a binary; past it, it runs them all.
-const NAMED: usize = 100;
+pub(super) const NAMED: usize = 100;
 
 /// What cargo sets when it runs a test binary of `binary`'s package: its
 /// configuration's `[env]`, and the package's directory and name.
@@ -40,11 +44,41 @@ pub(super) fn env(binary: &Binary) -> BTreeMap<String, String> {
     env
 }
 
+/// The tests of `binary` that run as the policy says, listed in `timeout`,
+/// and what listing them came to.
+pub(super) fn listed(
+    fast: &Fast,
+    binary: &Binary,
+    timeout: Duration,
+) -> Result<(exec::Outcome, BTreeSet<String>)> {
+    let mut listing = vec!["--list".to_string(), "--format".into(), "terse".into()];
+    listing.extend(test_args(fast.policy));
+    let script = command(&binary.path, &listing);
+    let listed = watched(
+        &script,
+        &binary.dir,
+        &env(binary),
+        (timeout, None),
+        fast.stop,
+        None,
+    )?;
+    let tests = String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .filter_map(|line| line.strip_suffix(": test").map(str::to_string))
+        .collect();
+    Ok((listed, tests))
+}
+
 /// Run each binary unmutated, as the policy runs the tests, noting which
 /// test reached which function: refused when one fails, and an
 /// [`OutOfTime`] when they run past the policy's time for a mutant's tests,
-/// or the budget.
-pub(super) fn baseline(fast: &Fast, binaries: &[Binary]) -> Result<Reached> {
+/// or the budget. With `only`, each binary runs only those of its tests it
+/// names, and none when it names none.
+pub(super) fn baseline(
+    fast: &Fast,
+    binaries: &[Binary],
+    only: Option<&[BTreeSet<String>]>,
+) -> Result<Reached> {
     let traces = fast.cache.join("trace");
     if traces.exists() {
         std::fs::remove_dir_all(&traces)?;
@@ -64,26 +98,24 @@ pub(super) fn baseline(fast: &Fast, binaries: &[Binary]) -> Result<Reached> {
     let until = bound.unwrap_or(fast.deadline);
     let left = || until.saturating_duration_since(Instant::now());
     for (index, binary) in binaries.iter().enumerate() {
-        let mut listing = vec!["--list".to_string(), "--format".into(), "terse".into()];
-        listing.extend(test_args(fast.policy));
-        let script = command(&binary.path, &listing);
-        let listed = watched(
-            &script,
-            &binary.dir,
-            &env(binary),
-            (left(), None),
-            fast.stop,
-            None,
-        )?;
-        let listed_tests: BTreeSet<String> = String::from_utf8_lossy(&listed.stdout)
-            .lines()
-            .filter_map(|line| line.strip_suffix(": test").map(str::to_string))
-            .collect();
+        let picked = only.map(|only| &only[index]);
+        if picked.is_some_and(BTreeSet::is_empty) {
+            reached.took.push(Duration::ZERO);
+            reached.tests.push(Arc::default());
+            continue;
+        }
+        let (listed, listed_tests) = listed(fast, binary, left())?;
         let dir = traces.join(index.to_string());
         std::fs::create_dir_all(&dir)?;
         let mut env = env(binary);
         env.insert(TRACE.into(), dir.to_string_lossy().into());
-        let script = command(&binary.path, &test_args(fast.policy));
+        let mut args = Vec::new();
+        if let Some(names) = picked {
+            args.push("--exact".to_string());
+            args.extend(names.iter().cloned());
+        }
+        args.extend(test_args(fast.policy));
+        let script = command(&binary.path, &args);
         let limits = (left(), Some(fast.memory));
         let ran = watched(&script, &binary.dir, &env, limits, fast.stop, None)?;
         if (listed.timed_out || ran.timed_out) && !fast.stop.is_set() {
@@ -148,148 +180,4 @@ fn file_name(path: &std::path::Path) -> String {
         .unwrap_or(path.as_os_str())
         .to_string_lossy()
         .into_owned()
-}
-
-/// Whether a run shows a test failed: it exited other than 0, not by a
-/// signal, in time, saying a test failed, and not for want of memory.
-pub(super) fn failed(ran: &exec::Outcome) -> bool {
-    let has = |text: &[u8]| {
-        [&ran.stdout, &ran.stderr]
-            .iter()
-            .any(|out| out.windows(text.len()).any(|window| window == text))
-    };
-    !ran.timed_out
-        && !ran.interrupted
-        && !ran.output_overflow
-        && ran.exit_code.is_some_and(|code| code != 0)
-        && has(b"\ntest result: FAILED.")
-        && !(has(b"memory allocation of ") && has(b" bytes failed"))
-}
-
-/// How long a mutant's tests may run: as the policy says, or five times
-/// what they took unmutated, and 20 s at least.
-pub(super) fn timeout(policy: Option<u64>, took: Duration) -> Duration {
-    policy.map_or_else(
-        || (took * 5).max(Duration::from_secs(20)),
-        Duration::from_secs,
-    )
-}
-
-/// Whether `line`, printed by a test binary, says one of its `tests`
-/// failed, as libtest says it.
-pub(super) fn failed_line(line: &[u8], tests: &BTreeSet<String>) -> bool {
-    let line = String::from_utf8_lossy(line);
-    line.strip_prefix("test ")
-        .and_then(|rest| rest.strip_suffix(" ... FAILED"))
-        .is_some_and(|name| tests.contains(name))
-}
-
-/// Whether a test of `binary`, the `at`th, run as `args` say, caught
-/// `mutant`: the first that fails stops the rest.
-fn catches(
-    fast: &Fast,
-    reached: &Reached,
-    (at, binary): (usize, &Binary),
-    args: &[String],
-    mutant: u32,
-) -> bool {
-    let timeout = timeout(fast.policy.rust.timeout_secs, reached.took[at]).min(fast.left());
-    let mut env = env(binary);
-    env.insert(MUTANT.into(), mutant.to_string());
-    let stop = fast.stop.part();
-    let saw = Arc::new(AtomicBool::new(false));
-    let lines: exec::Lines = {
-        let (stop, saw) = (stop.clone(), saw.clone());
-        let tests = reached.tests[at].clone();
-        Arc::new(move |stream, line| {
-            if matches!(stream, Stream::Stdout) && failed_line(line, &tests) {
-                saw.store(true, Ordering::SeqCst);
-                stop.stop();
-            }
-        })
-    };
-    let script = command(&binary.path, args);
-    let ran = watched(
-        &script,
-        &binary.dir,
-        &env,
-        (timeout, Some(fast.memory)),
-        &stop,
-        Some(&lines),
-    );
-    saw.load(Ordering::SeqCst) || ran.is_ok_and(|ran| failed(&ran))
-}
-
-/// The indexes of `mutants` a test caught, of those `functions` places,
-/// each mutant's number by its function's, and what testing each took.
-pub(super) fn run_mutants(
-    fast: &Fast,
-    binaries: &[Binary],
-    reached: &Reached,
-    mutants: &[CargoMutant],
-    functions: &BTreeMap<u32, u32>,
-) -> (BTreeSet<usize>, Vec<String>) {
-    let work: Vec<(u32, &BTreeMap<usize, Tests>)> = functions
-        .iter()
-        .filter_map(|(&mutant, function)| Some((mutant, reached.by.get(function)?)))
-        .collect();
-    let args = test_args(fast.policy);
-    let cores = std::thread::available_parallelism().map_or(1, usize::from);
-    let next = AtomicUsize::new(0);
-    let done = Mutex::new(Vec::new());
-    std::thread::scope(|scope| {
-        for _ in 0..fast.jobs {
-            scope.spawn(|| {
-                while let Some(&(mutant, by)) = work.get(next.fetch_add(1, Ordering::SeqCst)) {
-                    // Past the budget, what is left is not tested here.
-                    if fast.left().is_zero() {
-                        break;
-                    }
-                    let started = Instant::now();
-                    let package = mutants[mutant as usize - 1].package.as_deref();
-                    // The binary that took least unmutated first.
-                    let mut by: Vec<(&usize, &Tests)> = by
-                        .iter()
-                        .filter(|(&at, _)| package.is_none_or(|p| p == binaries[at].package))
-                        .collect();
-                    by.sort_by_key(|&(&at, _)| (reached.took[at], at));
-                    let (mut runs, mut whole) = (0, 0);
-                    let caught = by.into_iter().any(|(&at, tests)| {
-                        runs += 1;
-                        let mut words = Vec::new();
-                        match tests.as_ref().filter(|names| names.len() <= NAMED) {
-                            Some(names) => {
-                                words.push("--exact".to_string());
-                                words.extend(names.iter().cloned());
-                            }
-                            None => whole += 1,
-                        }
-                        let each = super::threads::each(&binaries[at], cores, fast.jobs);
-                        words.extend(super::threads::bounded(&args, each));
-                        catches(fast, reached, (at, &binaries[at]), &words, mutant)
-                    });
-                    let note = format!(
-                        "{:>7.1}s  mutant {mutant} {} in {runs} runs, {whole} of whole binaries",
-                        started.elapsed().as_secs_f64(),
-                        if caught { "caught" } else { "not caught" }
-                    );
-                    let mut done = done.lock().unwrap();
-                    done.push((mutant, caught, note));
-                    (fast.tell)(&Step::Schemata {
-                        done: done.len(),
-                        of: work.len(),
-                        caught: done.iter().filter(|d| d.1).count(),
-                    });
-                }
-            });
-        }
-    });
-    let mut done = done.into_inner().unwrap();
-    done.sort();
-    let caught = done
-        .iter()
-        .filter(|d| d.1)
-        .map(|d| d.0 as usize - 1)
-        .collect();
-    (caught, done.into_iter().map(|d| d.2).collect())
 }

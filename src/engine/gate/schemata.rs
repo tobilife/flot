@@ -29,6 +29,7 @@ mod cargo;
 mod choose;
 mod compiled;
 mod configured;
+mod near;
 mod threads;
 mod trace;
 mod work;
@@ -75,6 +76,8 @@ struct Binary {
     path: PathBuf,
     /// Where cargo runs it: its package's directory.
     dir: PathBuf,
+    /// The file its crate is built from, as `src/lib.rs` of its package.
+    root: PathBuf,
     /// What cargo's configuration sets in its environment.
     env: BTreeMap<String, String>,
 }
@@ -150,20 +153,7 @@ pub fn caught(
         .filter(|(mutant, _)| !built.left.contains(mutant))
         .collect();
     (fast.tell)(&Step::Unmutated);
-    let mut reached = trace::baseline(fast, &built.binaries)?;
-    note("ran the tests unmutated".into());
-    let whole = alone::whole(&reached, &built.binaries, mutants, &functions);
-    if whole.values().any(|&mutants| mutants >= alone::WORTH) {
-        let ran = alone::attribute(fast, &built.binaries, &mut reached, &whole)?;
-        note(format!("ran {} alone, unmutated", counted(ran, "test")));
-    }
-    // Past the budget, what it caught stands, and the rest is untested.
-    let (caught, each) = trace::run_mutants(fast, &built.binaries, &reached, mutants, &functions);
-    note(format!(
-        "ran {}, {} caught",
-        counted(functions.len(), "mutant"),
-        caught.len()
-    ));
+    let (caught, each) = near::tested(fast, &copy, &built.binaries, mutants, functions, &mut note)?;
     if fast.left().is_zero() {
         note(format!(
             "the budget ran out with {} of them tested",

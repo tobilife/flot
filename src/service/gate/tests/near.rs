@@ -14,7 +14,7 @@ fn fixture(near_test: &str) -> Fixture {
     fixture.write("src/a.rs", "");
     fixture.write(
         "src/b.rs",
-        "#[cfg(test)]\nmod tests {\n    #[test]\n    fn doubles_three() {\n        assert_eq!(crate::a::double(3), 6);\n    }\n}\n",
+        "#[cfg(test)]\nmod tests {\n    #[test]\n    fn doubles_three() {\n        assert_eq!(super::super::a::double(3), 6);\n    }\n}\n",
     );
     fixture.commit("a and b");
     fixture.git(&["branch", "-f", "main", "HEAD"]);

@@ -2,16 +2,20 @@
 
 ## Unreleased
 
-A mutant in a function a `cfg` leaves out of `cargo test` here, in a file it
-compiles, as in a module behind `#[cfg(target_feature = "avx2")]`, is no
-longer missed: no test here can reach it. When the schemata leave mutants
-no test caught, the gate marks their functions and files with
-`compile_error!`s, runs `cargo check --all-targets`, and reads which marks
-the compiler reached. Those mutants are not tested, and their file is
-unproven, naming their lines. Found on seanmonstar/httparse `a51172d`, a
-`FAIL` of 4 such mutants in the study of public changes, now `UNPROVEN`,
-in 20 s instead of 50 s; the check took 4 s there and 2.5 s on
-uuid-rs/uuid `24483df`, whose verdict it did not change.
+A mutant in code a `cfg` leaves out of `cargo test` here, in a file it
+compiles, is no longer missed: no test here can reach it. That is code
+behind a `#[cfg]` on a function, a module (as
+`#[cfg(target_feature = "avx2")]`), a statement, a block, a `match` arm or
+a field, code in a file a `#![cfg]` at its top leaves out, and code
+`if cfg!(..)` never runs. When the schemata leave mutants no test caught,
+the gate reads which `cfg`s hold at each from its file, adds to the file an
+unused `macro_rules!` behind each set, runs `cargo check --all-targets`,
+and reads which the compiler warned of. Those mutants are not tested, and
+their file is unproven, naming their lines; when no `cfg` holds at any,
+nothing is checked. Found on seanmonstar/httparse `a51172d`, a `FAIL` of 4
+such mutants in the study of public changes, now `UNPROVEN`, in 18 s
+instead of 50 s, the check taking 4.4 s; uuid-rs/uuid `24483df`, with no
+such mutant, runs no check.
 
 ## 0.7.3
 

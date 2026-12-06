@@ -12,10 +12,11 @@ use std::collections::BTreeMap;
 
 use crate::core::mutants::{CargoMutant, Place};
 
+mod cfgs;
 mod lex;
 mod marks;
 
-pub use marks::{file_mark, mark, marked};
+pub use marks::{file_mark, mark, marked, warned};
 
 #[cfg(any(test, kani))]
 mod proofs;
@@ -164,6 +165,31 @@ fn offset(text: &str, (line, column): (u32, u32)) -> Option<usize> {
         return None;
     }
     Some(start + at)
+}
+
+/// The `cfg`s of a Rust file at places in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    /// The predicates that hold at each place asked of, outermost first.
+    pub each: Vec<Vec<String>>,
+    /// Whether one holds the whole file, so that none of it is compiled
+    /// where it is false.
+    pub whole: bool,
+}
+
+/// The `cfg`s that hold at each of `starts`, lines and columns of `text`,
+/// a Rust file, as the `cfgs` module reads them; none at a start not in the text.
+/// `None` when the file's tokens do not pair.
+pub fn held(text: &str, starts: &[(u32, u32)]) -> Option<Held> {
+    let cfgs = cfgs::cfgs(text)?;
+    let each = starts
+        .iter()
+        .map(|&start| offset(text, start).map_or_else(Vec::new, |at| cfgs.at(at)))
+        .collect();
+    Some(Held {
+        each,
+        whole: cfgs.whole,
+    })
 }
 
 /// `text` with each of `functions` built with its arms, and `choose`, the

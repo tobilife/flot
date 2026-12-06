@@ -86,8 +86,9 @@ impl Tester for CargoMutants {
 }
 
 /// The files of the mutants `listed` at `indexes`, which are in code
-/// `cargo test` does not compile here though it compiles their file, each
-/// with the lines of those mutants.
+/// no test here can run, though `cargo test` compiles their file: a `cfg`
+/// leaves it out, or `cfg!` never runs it. Each with the lines of those
+/// mutants.
 fn uncompiled(
     listed: &[run::Listed],
     indexes: &std::collections::BTreeSet<usize>,
@@ -107,7 +108,7 @@ fn uncompiled(
             };
             Unproven {
                 path: path.to_string(),
-                reason: format!("`cargo test` does not compile the code of its mutants on {noun} {lines} here: a `cfg` leaves it out on this platform or with the policy's features, so no test here runs it; gate it where it is built"),
+                reason: format!("no test here can run the code of its mutants on {noun} {lines}: a `cfg` leaves it out, or `cfg!` never runs it, on this platform or with the policy's features; gate it where it is built"),
             }
         })
         .collect()

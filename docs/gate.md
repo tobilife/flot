@@ -682,18 +682,31 @@ Its mutants are not tested, and the file is unproven, so the verdict is
 `UNPROVEN`; gate it on a platform, or with the features, that build it.
 `schemata.log` ends with the files so left out.
 
-A `cfg` can leave out code inside a file that is built, too: a function, or
-a module behind `#[cfg(target_feature = "avx2")]`. When mutants are left
-that no test caught, the gate tells which of their functions the build
-compiles: it marks each with a `compile_error!` naming it, and its file
-with one at its end, and runs `cargo check --all-targets --keep-going` on
-the copy, with the policy's features. The compiler expands the macros of
-the code it compiles and of nothing a `cfg` leaves out, so a function whose
-file's mark was said and its own was not is left out here. Its mutants are
-not tested, and its file is unproven, naming their lines; the check is
-noted in `schemata.log`, and when it fails, cargo-mutants tests the
-mutants as before. A `cfg` on a block or a statement inside a function that
-is compiled is not seen, and its mutants are still missed.
+A `cfg` can leave out code inside a file that is built, too: a function, a
+module behind `#[cfg(target_feature = "avx2")]`, a statement, a block, a
+`match` arm or a field; and `if cfg!(..)` never runs its block where its
+predicate is false, nor its `else` where it is true. When mutants are left
+that no test caught, the gate reads from each one's file which `cfg`s hold
+at it: the predicate of each `#[cfg]` over what the attribute is on, of each
+`#![cfg]` over what it is in, of `if cfg!(..)` over its block and its
+negation over its `else`s. Whether they hold here it asks of the compiler:
+it adds to the end of each such file a `macro_rules!` that no code uses,
+and one behind each set of `cfg`s found in it, `#[cfg(all(..))]`, and runs
+`cargo check --all-targets --keep-going` on the copy, with the policy's
+features. The compiler warns of each unused macro it compiles, once for
+each target that compiles it; a warning, not an error, so the crate builds
+and the binaries, tests and examples that use it are checked too. A mutant
+is in code left out when its file's macro was warned of and that of its
+`cfg`s was not, or when a `#![cfg]` at the top of its file holds over all
+of it and not even the file's macro was. Its mutants are not tested, and
+its file is unproven, naming their lines; the check is noted in
+`schemata.log`. When no `cfg` holds at any of them, nothing is checked;
+when the check fails, or warns of none, nothing is concluded and
+cargo-mutants tests the mutants as before. Where the text leaves unclear
+what an attribute is on, the gate takes it to end early, so a mutant is
+held by fewer `cfg`s, not more: of the 62,917 `cfg` attributes in 13,018
+files of 355 crates, it took none to reach past what `syn` parses it to be
+on.
 
 The copy they are built in and its build directory are kept between runs,
 under `$XDG_CACHE_HOME/flot/gate/<work tree's digest, 12>` (`~/.cache`;
@@ -804,12 +817,13 @@ its own, and the schemata's tests, an endless mutant's among them
   they are equal. It fails the gate until a person allows it in the policy
   ([Allowing a mutant](#allowing-a-mutant)).
 - Code for another platform than the one the gate runs on is not built
-  there, so no test catches its mutants, as with a feature not built. A
-  file, or a function, a `cfg` leaves out is unproven
-  ([Schemata](#schemata)), on Unix; a `cfg` on a block inside a function
-  that is built is not seen, and its mutants are missed, a `FAIL` no test
-  here can answer. Without the schemata (on Windows, or with
-  `rust.schemata = false`) every mutant a `cfg` leaves out is missed.
+  there, so no test catches its mutants, as with a feature not built. On
+  Unix, code a `cfg` leaves out, or `if cfg!(..)` never runs, is unproven
+  ([Schemata](#schemata)). A `cfg` the source does not show, as one inside
+  a macro's input (`cfg_if!`) or one a build script sets only on some
+  targets, is told only when it is on what holds the mutant. Without the
+  schemata (on Windows, or with `rust.schemata = false`) every mutant a
+  `cfg` leaves out is missed.
 - It judges Rust, JavaScript, TypeScript, Python, Go and Java; a change to
   code in another language is unproven. When the budget runs out while
   StrykerJS, mutmut, gremlins or PIT tests one project, the gate judges what it

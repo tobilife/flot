@@ -1,14 +1,16 @@
-//! The mutants in code `cargo test` does not compile here, though it
-//! compiles their file: in a function a `cfg` leaves out, as a module
-//! behind `#[cfg(target_feature = "avx2")]`. Such a mutant builds and no
-//! test fails on it, so cargo-mutants would call it missed, where no test
-//! here can reach it.
+//! The mutants in code no test here can run: code a `cfg` leaves out of
+//! the build though it compiles its file, as a statement behind
+//! `#[cfg(target_feature = "avx2")]`, or code `if cfg!(..)` never runs.
+//! Such a mutant builds and no test fails on it, so cargo-mutants would
+//! call it missed, where no test here can reach it.
 //!
-//! Each function of the mutants asked of is marked with a
-//! `compile_error!` naming it, and its file with one at its end, and every
-//! target is checked: the errors name what the compiler compiled. A
-//! function is left out when its file was compiled and it was not; a file
-//! not compiled at all says nothing, as when its crate failed before.
+//! The `cfg`s that hold at each mutant are read from its file's text, and
+//! whether they hold here asked of the compiler: each file is marked at its
+//! end, and each set of `cfg`s found in it behind them all, and every
+//! target is checked. The compiler warns of each mark it compiles. A mutant
+//! is in code left out when its file's mark was compiled and that of its
+//! `cfg`s was not anywhere, or when a `#![cfg]` holds over its whole file
+//! and not even the file's mark was. A check that fails says nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -16,8 +18,8 @@ use std::path::Path;
 use anyhow::{bail, Result};
 use serde::Deserialize;
 
-use crate::core::gate::schemata::{file_mark, mark, marked};
-use crate::core::mutants::{CargoMutant, Place};
+use crate::core::gate::schemata::{file_mark, held, mark, marked, warned};
+use crate::core::mutants::CargoMutant;
 use crate::core::words::counted;
 
 use super::{cargo, run, work, Fast};
@@ -27,6 +29,8 @@ struct Message {
     reason: String,
     #[serde(default)]
     message: Option<Diagnostic>,
+    #[serde(default)]
+    success: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -34,100 +38,144 @@ struct Diagnostic {
     message: String,
 }
 
-/// The functions of `asked`, indexes of `mutants`, numbered from 1 by file
-/// and place, and the function of each mutant; a mutant with no function
-/// The functions of each file, by number and where each is.
-type ByFile = BTreeMap<String, Vec<(u32, Place)>>;
-
-/// has none.
-fn functions(mutants: &[CargoMutant], asked: &BTreeSet<usize>) -> (ByFile, BTreeMap<usize, u32>) {
-    let mut numbered: BTreeMap<(String, Place), u32> = BTreeMap::new();
-    let mut of = BTreeMap::new();
-    for &index in asked {
-        let mutant = &mutants[index];
-        let Some(place) = mutant.function() else {
-            continue;
-        };
-        let next = u32::try_from(numbered.len() + 1).unwrap_or(u32::MAX);
-        let id = *numbered.entry((mutant.file.clone(), place)).or_insert(next);
-        of.insert(index, id);
-    }
-    let mut files: BTreeMap<String, Vec<(u32, Place)>> = BTreeMap::new();
-    for ((file, place), id) in numbered {
-        files.entry(file).or_default().push((id, place));
-    }
-    (files, of)
+/// A file marked: its number, whether a `cfg` holds over all of it, and
+/// each mutant asked of in it, by index, with the number of its `cfg`s.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Marked {
+    number: u32,
+    whole: bool,
+    mutants: Vec<(usize, u32)>,
 }
 
-/// The messages of the errors cargo `printed`.
-fn said(printed: &str) -> BTreeSet<String> {
-    printed
+/// What cargo `printed`: the marks it warned of, and whether the check
+/// succeeded.
+fn said(printed: &str) -> (BTreeSet<String>, bool) {
+    let mut marks = BTreeSet::new();
+    let mut success = false;
+    for message in printed
         .lines()
         .filter_map(|line| serde_json::from_str::<Message>(line).ok())
-        .filter(|m| m.reason == "compiler-message")
-        .filter_map(|m| m.message.map(|d| d.message))
-        .collect()
+    {
+        match message.reason.as_str() {
+            "compiler-message" => marks.extend(
+                message
+                    .message
+                    .as_ref()
+                    .and_then(|m| warned(&m.message))
+                    .map(str::to_owned),
+            ),
+            "build-finished" => success = message.success == Some(true),
+            _ => {}
+        }
+    }
+    (marks, success)
 }
 
-/// Of the functions `marked`, each with the number of its file, those
-/// whose file the compiler compiled and that it did not, by what it `said`.
-fn left_out(said: &BTreeSet<String>, marked: &BTreeMap<u32, u32>) -> BTreeSet<u32> {
-    marked
-        .iter()
-        .filter(|&(&id, &file)| said.contains(&file_mark(file)) && !said.contains(&mark(id)))
-        .map(|(&id, _)| id)
-        .collect()
+/// The mutants of `marked` the compiler did not compile, by the marks it
+/// `said` it did.
+fn left_out(said: &BTreeSet<String>, marked: &[Marked]) -> BTreeSet<usize> {
+    let mut left = BTreeSet::new();
+    for file in marked {
+        let compiled = said.contains(&file_mark(file.number));
+        for &(index, cfgs) in &file.mutants {
+            if (compiled && !said.contains(&mark(file.number, cfgs))) || (!compiled && file.whole) {
+                left.insert(index);
+            }
+        }
+    }
+    left
+}
+
+/// Each file of `asked`, indexes of `mutants` as listed in the work tree
+/// at `root`, in which a `cfg` holds at any of them, as `marked` makes it,
+/// with what was marked; none with no such mutant.
+fn marks(
+    root: &Path,
+    mutants: &[CargoMutant],
+    asked: &BTreeSet<usize>,
+) -> Result<Vec<(String, String, Marked)>> {
+    let mut by_file: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for &index in asked {
+        by_file.entry(&mutants[index].file).or_default().push(index);
+    }
+    let mut files = Vec::new();
+    for (number, (file, indexes)) in (1..).zip(by_file) {
+        let text = std::fs::read_to_string(root.join(file))?;
+        let starts: Vec<(u32, u32)> = indexes.iter().map(|&i| mutants[i].place().0).collect();
+        let Some(held) = held(&text, &starts) else {
+            continue;
+        };
+        let mut sets: Vec<Vec<String>> = Vec::new();
+        let mut of = Vec::new();
+        for (index, cfgs) in indexes.into_iter().zip(held.each) {
+            if cfgs.is_empty() {
+                continue;
+            }
+            let at = match sets.iter().position(|set| *set == cfgs) {
+                Some(at) => at,
+                None => {
+                    sets.push(cfgs);
+                    sets.len() - 1
+                }
+            };
+            of.push((index, u32::try_from(at + 1).unwrap_or(u32::MAX)));
+        }
+        if !of.is_empty() {
+            let marks = Marked {
+                number,
+                whole: held.whole,
+                mutants: of,
+            };
+            files.push((file.to_string(), marked(&text, number, &sets), marks));
+        }
+    }
+    Ok(files)
 }
 
 /// Which of `asked`, indexes of `mutants` as listed in the work tree at
-/// `root`, are in a function the build does not compile, by a check of the
-/// copy at `copy` with their functions marked; the copy is put back after.
+/// `root`, are in code the build leaves out, by a check of the copy at
+/// `copy` with their files marked, which is put back after; none, with
+/// nothing checked, when no `cfg` holds at any of them.
 pub(super) fn uncompiled(
     root: &Path,
     copy: &Path,
     fast: &Fast,
     mutants: &[CargoMutant],
     asked: &BTreeSet<usize>,
-) -> Result<BTreeSet<usize>> {
-    let (files, of) = functions(mutants, asked);
-    let mut all = BTreeMap::new();
-    for (number, (file, functions)) in (1..).zip(&files) {
-        let text = std::fs::read_to_string(root.join(file))?;
-        let (text, ids) = marked(&text, number, functions);
-        all.extend(ids.into_iter().map(|id| (id, number)));
-        std::fs::write(copy.join(file), text)?;
+) -> Result<Option<(usize, BTreeSet<usize>)>> {
+    let files = marks(root, mutants, asked)?;
+    if files.is_empty() {
+        return Ok(None);
     }
-    let checked = if all.is_empty() {
-        Ok(None)
-    } else {
-        let script = cargo::script(fast, &["check", "--all-targets", "--keep-going"]);
-        run(fast, &script, copy, &cargo::env(fast), Some(fast.memory)).map(Some)
-    };
+    let mut marked = Vec::new();
+    let mut held = 0;
+    for (file, text, of) in files {
+        std::fs::write(copy.join(&file), text)?;
+        held += of.mutants.len();
+        marked.push(of);
+    }
+    let script = cargo::script(fast, &["check", "--all-targets", "--keep-going"]);
+    let checked = run(fast, &script, copy, &cargo::env(fast), Some(fast.memory));
     work::copy(root, copy)?;
-    let Some(ran) = checked? else {
-        return Ok(BTreeSet::new());
-    };
-    let said = said(&String::from_utf8_lossy(&ran.stdout));
-    if !said
-        .iter()
-        .any(|message| message.starts_with("flot compiled "))
-    {
+    let ran = checked?;
+    let (warned, success) = said(&String::from_utf8_lossy(&ran.stdout));
+    if !success || warned.is_empty() {
         bail!(
-            "the check of which functions are compiled compiled none: {}",
+            "the check of what is compiled {}: {}",
+            if success {
+                "warned of no mark"
+            } else {
+                "failed"
+            },
             String::from_utf8_lossy(&ran.stderr).trim()
         );
     }
-    let left = left_out(&said, &all);
-    Ok(of
-        .into_iter()
-        .filter(|(_, id)| left.contains(id))
-        .map(|(index, _)| index)
-        .collect())
+    Ok(Some((held, left_out(&warned, &marked))))
 }
 
 /// Which of `rest`, the mutants no test caught, are in code left out, as
-/// [`uncompiled`] finds, and what to note of it; none when there are none
-/// to ask of, the budget has run out, or the check fails, which leaves them
+/// [`uncompiled`] finds, and what to note of it; none when no `cfg` holds
+/// at any, the budget has run out, or the check fails, which leaves them
 /// to cargo-mutants, as before.
 pub(super) fn of_rest(
     root: &Path,
@@ -140,17 +188,18 @@ pub(super) fn of_rest(
         return (BTreeSet::new(), None);
     }
     match uncompiled(root, copy, fast, mutants, rest) {
-        Ok(left) => {
+        Ok(None) => (BTreeSet::new(), None),
+        Ok(Some((held, left))) => {
             let said = format!(
-                "checked what is compiled for {}, {} in code left out",
-                counted(rest.len(), "mutant"),
+                "checked the cfgs of {}, {} in code left out",
+                counted(held, "mutant"),
                 left.len()
             );
             (left, Some(said))
         }
         Err(error) => (
             BTreeSet::new(),
-            Some(format!("checked what is compiled, which failed: {error:#}")),
+            Some(format!("checked the cfgs, which failed: {error:#}")),
         ),
     }
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+flot's own tests no longer fail now and then on a process another test left
+(#141). A push to a repository on disk starts `git receive-pack`, which
+detached `git maintenance run --auto`: the variables that turned maintenance
+off for the tests' gits do not reach it, as git clears them for the
+repository pushed to. Found on CI by having the escape sweep name what it
+charged. Each repository a test makes now starts from a template whose
+configuration turns maintenance off. [Flows](docs/flows.md) says the same
+for a step whose tests push to a repository on disk.
+
 ## 0.7.1
 
 The README is about the gate, in about a quarter of its length: what it

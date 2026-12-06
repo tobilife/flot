@@ -483,7 +483,11 @@ step unverified: start it outside the flow. Since git 2.47 every `git commit`
 which usually ends at once, but a step whose tests commit can be found
 leaving one behind (`git`); keep it in the foreground in the step's `env`
 with `GIT_CONFIG_COUNT = "1"`, `GIT_CONFIG_KEY_0 = "maintenance.autoDetach"`,
-`GIT_CONFIG_VALUE_0 = "false"`, as flot's own tests turn it off. On macOS a
+`GIT_CONFIG_VALUE_0 = "false"`. The `git receive-pack` of a push to a
+repository on disk starts one too, and does not hear those variables, which
+git clears for the repository pushed to: set it in that repository's own
+configuration, or in a `GIT_TEMPLATE_DIR` whose `config` every repository the
+tests make starts from, as flot's own tests turn maintenance off. On macOS a
 process that clears its environment and leaves its parent within 20 ms,
 before flot has looked, is never seen and keeps running; flot stops reading its output after a short
 grace period and says the captured output may be incomplete.

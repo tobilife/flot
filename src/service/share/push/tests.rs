@@ -91,6 +91,7 @@ fn a_push_the_remote_refuses_for_another_reason_is_not_tried_again() {
     let here = Git::open(local.path()).unwrap();
     let hooks = remote.path().join("hooks");
     let hook = hooks.join("pre-receive");
+    std::fs::create_dir_all(&hooks).unwrap();
     std::fs::write(&hook, "#!/bin/sh\necho no runs here >&2\nexit 1\n").unwrap();
     std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
     // Whatever hooks this host's git configuration names instead.

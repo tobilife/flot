@@ -1,0 +1,4 @@
+# The configuration of every repository the tests make with git init or
+# git clone; see GIT_TEMPLATE_DIR in ../config.toml.
+[maintenance]
+	auto = false

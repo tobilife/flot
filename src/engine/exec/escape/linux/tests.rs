@@ -170,19 +170,29 @@ fn an_orphan_of_a_command_this_flot_swept_is_stopped_and_charged_to_no_other() {
 
 /// A git the tests run starts no maintenance, which would detach and be
 /// adopted by this process, then charged to every command running here
-/// (#122): `.cargo/config.toml` turns it off, past the configuration of
-/// the user and the system that the tests' gits shut out.
+/// (#122, #141): `.cargo/config.toml` has each repository a test makes,
+/// bare or not, turn it off in its own configuration, which the
+/// receive-pack of a push to it reads too, past the user's and the
+/// system's that the tests' gits shut out.
 #[test]
 fn the_tests_gits_start_no_maintenance() {
     let dir = tempfile::tempdir().unwrap();
-    let auto = Command::new("git")
-        .args(["config", "--get", "maintenance.auto"])
-        .current_dir(dir.path())
-        .env("GIT_CONFIG_GLOBAL", dir.path().join("no-global-gitconfig"))
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .output()
-        .unwrap();
-    assert_eq!(String::from_utf8_lossy(&auto.stdout), "false\n");
+    let git = |args: &[&str]| {
+        Command::new("git")
+            .args(args)
+            .current_dir(dir.path())
+            .env("GIT_CONFIG_GLOBAL", dir.path().join("no-global-gitconfig"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap()
+    };
+    assert!(git(&["init", "-q", "work"]).status.success());
+    assert!(git(&["init", "-q", "--bare", "remote"]).status.success());
+    for repository in ["work", "remote"] {
+        let auto = git(&["-C", repository, "config", "--local", "maintenance.auto"]);
+        let auto = String::from_utf8_lossy(&auto.stdout);
+        assert_eq!(auto, "false\n", "{repository}");
+    }
 }
 
 /// One past the start of its exit is taken as one that has exited.

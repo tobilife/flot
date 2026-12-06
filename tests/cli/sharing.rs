@@ -239,6 +239,7 @@ fn a_push_outrun_by_other_pushes_builds_on_theirs_until_it_lands() {
     project.flot(&["run"]).ok();
     project.flot(&["push", "--remote", &url]).ok();
     let hooks = remote.path().join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
     std::fs::write(hooks.join("pre-receive"), OUTRUN).unwrap();
     std::fs::set_permissions(
         hooks.join("pre-receive"),

@@ -7,12 +7,15 @@
 [env]
 RUST_TEST_THREADS = "16"
 
-# No git a test runs leaves maintenance running behind it. A `git commit`
-# starts `git maintenance run --auto`, which since git 2.47 detaches into a
-# session of its own and outlives the commit. A test process that has run a
+# No git a test runs leaves maintenance running behind it. A `git commit`,
+# and the `git receive-pack` a push to a repository on disk starts, start
+# `git maintenance run --auto`, which since git 2.47 detaches into a
+# session of its own and outlives them. A test process that has run a
 # command adopts every orphan below it (on Linux, as flot does), so such a
 # daemon was found as a process that left its group, untraced, and charged
-# to whatever command another test was running then (#122).
-GIT_CONFIG_COUNT = "1"
-GIT_CONFIG_KEY_0 = "maintenance.auto"
-GIT_CONFIG_VALUE_0 = "false"
+# to whatever command another test was running then (#122, #141). Each
+# repository a test makes takes its configuration from this template, so
+# maintenance is off in the repository's own configuration: what the
+# `GIT_CONFIG_*` variables said, a receive-pack does not hear, as git
+# clears them for the repository it pushes to.
+GIT_TEMPLATE_DIR = { value = ".cargo/git-template", relative = true }

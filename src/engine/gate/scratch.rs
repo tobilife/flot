@@ -119,17 +119,17 @@ pub(super) fn tail(log: &Path) -> String {
     format!("its log, {}, ends:\n{}", log.display(), lines.join("\n"))
 }
 
-/// HEAD of the work tree at `root`, checked out in `out/scratch`.
+/// HEAD of the work tree at `root`, checked out in `out/scratch`: a clone
+/// that shares the repository's objects and writes nothing to it, so the
+/// checkout is a repository as CI's is, whose tags a project's version may
+/// come from (setuptools-scm, hatch-vcs).
 pub fn checkout(root: &Path, out: &Path, timeout: Duration, stop: &StopSignal) -> Result<Scratch> {
     let scratch = Scratch(out.join("scratch"));
     std::fs::create_dir_all(&scratch.0)
         .with_context(|| format!("cannot create {}", scratch.0.display()))?;
-    let tar = out.join("head.tar");
+    let at = quoted(&scratch.0.to_string_lossy());
     let checkout = format!(
-        "git archive --format=tar -o {} HEAD && tar -xf {} -C {}",
-        quoted(&tar.to_string_lossy()),
-        quoted(&tar.to_string_lossy()),
-        quoted(&scratch.0.to_string_lossy())
+        "head=$(git rev-parse --verify HEAD) && git clone -q --shared --no-checkout . {at} && git -C {at} -c advice.detachedHead=false checkout -q --detach \"$head\""
     );
     let log = out.join("checkout.log");
     if !run(&checkout, root, &log, timeout, stop)?.succeeded() {
@@ -138,7 +138,6 @@ pub fn checkout(root: &Path, out: &Path, timeout: Duration, stop: &StopSignal) -
             tail(&log)
         );
     }
-    let _ = std::fs::remove_file(&tar);
     Ok(scratch)
 }
 

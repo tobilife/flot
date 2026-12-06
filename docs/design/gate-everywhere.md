@@ -790,7 +790,9 @@ install = "uv sync --frozen"
 - `mutate`의 줄 범위 문법 `"src/a.ts:12-20"`, 설정 파일 경로를 `stryker run <path>`로 주면 저장소의
   `stryker.config.json`을 읽지 않는 것, `jsonReporter.fileName` 절대경로를 확인했다.
 - 스크래치는 `git worktree`가 아니라 `git archive HEAD | tar -x`로 `<out>/scratch`에 만든다: 저장소에
-  worktree 기록을 남기지 않고 `Drop`에서 디렉터리만 지우면 된다.
+  worktree 기록을 남기지 않고 `Drop`에서 디렉터리만 지우면 된다. (PR #151에서 `git clone --shared`로 바꿨다:
+  `.git`이 없으면 setuptools-scm·hatch-vcs로 버전을 정하는 Python 프로젝트가 설치되지 않는다. 공유 클론도
+  원래 저장소에 아무것도 쓰지 않는다.)
 - Stryker를 `inPlace: true`로 돌린다. 스크래치가 게이트 소유라 제자리 변이가 안전하고, 샌드박스 복사가
   없어 빠르며(데모 5.0 s → 2.1 s), TypeScript 7에서 core의 `TSConfigPreprocessor`가
   `ts.parseConfigFileTextToJson`이 없어 죽는 문제(stryker-js #6110, #6231)를 피한다. 같은 이유로

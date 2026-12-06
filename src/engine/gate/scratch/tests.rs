@@ -6,6 +6,8 @@ use std::path::Path;
 
 use super::removed;
 
+mod checkout;
+
 /// What removing came to, how many times it was tried and how many times
 /// it waited, when removing fails `failing` times with `kind` first.
 fn tried(tries: usize, failing: usize, kind: ErrorKind) -> (bool, usize, usize) {

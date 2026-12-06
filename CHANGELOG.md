@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+The checkout of HEAD the testers but cargo-mutants run in is a clone that
+shares the repository's objects (`git clone --shared`), where it was the
+files of `git archive`: a project whose version comes from git, as with
+setuptools-scm or hatch-vcs, failed to install there, so the gate said
+`ERROR` on every change to it. Found on python-humanize/humanize, all 10 of
+whose changes in the study of public projects it refused. The clone, like
+the archive, writes nothing to the work tree's repository.
+
 A StrykerJS report is read when a test's message in it holds half a UTF-16
 surrogate pair alone, as one that prints a string a mutant broke does:
 JavaScript writes it as an escape (`\udbae`) no UTF-8 string can hold, and

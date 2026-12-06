@@ -200,7 +200,7 @@ names `@stryker-mutator/core` and its runner's plugin, as
 does not install them for it, so the version that judged is the one in the
 lockfile and in the receipt's `engines` (`StrykerJS 10.1.1`).
 
-The gate checks HEAD out (`git archive`) into `scratch` in its output
+The gate checks HEAD out into `scratch` in its output
 directory, runs the policy's `js.install` (`npm ci`) once in each
 directory its projects are installed from, the nearest to the project, it
 or one above it, with a lockfile (`package-lock.json`, `yarn.lock`,
@@ -615,6 +615,16 @@ same results. flot's tests took 23 s under `cargo test` and 19 s under
 `cargo nextest run`. `rust.nextest` is for what cargo-mutants tests: every
 mutant with `schemata = false`, else what the schemata leave, which on this
 change was its unmutated tests and one mutant, the rest not building.
+
+## The checkout
+
+Every tester but cargo-mutants runs in a checkout of HEAD in `scratch` in
+the gate's output directory, removed when the gate ends: a clone of the
+repository that shares its objects (`git clone --shared`), with HEAD's
+commit checked out. It is a repository as CI's checkout is, so a project
+that reads its version from git, as setuptools-scm and hatch-vcs do,
+installs there; and it writes nothing to the work tree's repository, which
+neither the clone nor its removal changes. Work not committed is not in it.
 
 ## Schemata
 

@@ -47,14 +47,10 @@ pub(super) fn cfgs(text: &str) -> Option<Cfgs> {
         held: Vec::new(),
         whole: false,
     };
-    let mut within: Vec<usize> = Vec::new();
     for (i, token) in tokens.iter().enumerate() {
-        while within.last().is_some_and(|&open| read.close(open) < i) {
-            within.pop();
-        }
         if let Some((predicate, after, inner)) = read.attribute(i) {
-            let to = match (inner, within.last()) {
-                (true, Some(&open)) => tokens[read.close(open)].start,
+            let to = match (inner, token.within) {
+                (true, Some(open)) => tokens[read.close(open)].start,
                 (true, None) => {
                     cfgs.whole = true;
                     text.len()
@@ -66,14 +62,12 @@ pub(super) fn cfgs(text: &str) -> Option<Cfgs> {
             let close = read.close(block);
             cfgs.held
                 .push((tokens[block].start, tokens[close].end, predicate.clone()));
-            if read.word(close + 1, "else") {
-                let to = read.chain(close + 1);
+            let otherwise = close + 1;
+            if read.word(otherwise, "else") {
+                let to = read.chain(otherwise);
                 cfgs.held
-                    .push((tokens[close + 1].start, to, format!("not({predicate})")));
+                    .push((tokens[otherwise].start, to, format!("not({predicate})")));
             }
-        }
-        if matches!(token.kind, Kind::Open(..)) {
-            within.push(i);
         }
     }
     Some(cfgs)
@@ -159,8 +153,10 @@ impl Read<'_> {
     /// The index of the first token at or past `i` that is no outer
     /// attribute.
     fn past_attributes(&self, mut i: usize) -> usize {
-        while self.punct(i, '#') && self.opens(i + 1, '[') {
-            i = self.close(i + 1) + 1;
+        while let (Some(Kind::Punct('#')), Some(Kind::Open('[', close))) =
+            (self.kind(i), self.kind(i + 1))
+        {
+            i = close + 1;
         }
         i
     }
@@ -177,30 +173,33 @@ impl Read<'_> {
             }
         }
         let item = ITEMS.iter().any(|word| self.word(first, word));
-        let mut i = start;
-        loop {
-            let Some(token) = self.tokens.get(i) else {
-                return self.text.len();
-            };
+        let Some(depth) = self.tokens.get(start).map(|token| token.within) else {
+            return self.text.len();
+        };
+        for token in &self.tokens[start..] {
+            if token.within != depth {
+                continue;
+            }
             match token.kind {
                 Kind::Open('{', close) if !self.goes_on(close + 1) => {
                     return self.tokens[close].end
                 }
-                Kind::Open(_, close) => i = close + 1,
                 Kind::Close => return token.start,
                 Kind::Punct(';') => return token.end,
                 Kind::Punct(',') if !item => return token.end,
-                _ => i += 1,
+                _ => {}
             }
         }
+        self.text.len()
     }
 
     /// Whether the token at `i`, after a block, goes on with what the
     /// block is in: `else`, `=>`, `.`, `?` or `as`.
     fn goes_on(&self, i: usize) -> bool {
-        let arrow = self.punct(i, '=')
-            && self.punct(i + 1, '>')
-            && self.tokens[i].end == self.tokens[i + 1].start;
+        let arrow = self
+            .tokens
+            .get(i)
+            .is_some_and(|token| self.text[token.start..].starts_with("=>"));
         arrow
             || self.word(i, "else")
             || self.word(i, "as")
@@ -230,30 +229,27 @@ impl Read<'_> {
         })
     }
 
-    /// Where the chain of `else`s from the one at `i` ends, in bytes: past
-    /// the block of the last; at the `else` itself when it is no chain.
-    fn chain(&self, mut i: usize) -> usize {
-        loop {
-            let mut block = i + 1;
-            if self.word(block, "if") {
-                block += 1;
-                while !self.opens(block, '{') {
-                    match self.kind(block) {
-                        Some(Kind::Open(_, close)) => block = close + 1,
-                        Some(Kind::Close) | None => return self.tokens[i].end,
-                        Some(_) => block += 1,
-                    }
-                }
-            }
-            if !self.opens(block, '{') {
-                return self.tokens[i].end;
-            }
+    /// Where the chain of `else`s from the one at `first` ends, in bytes:
+    /// past the block of the last, the first brace at its depth after each
+    /// `else`; at the `else` itself when no `{` or `if` follows it.
+    fn chain(&self, first: usize) -> usize {
+        let depth = self.tokens[first].within;
+        let mut end = self.tokens[first].end;
+        let mut at = first;
+        while self.opens(at + 1, '{') || self.word(at + 1, "if") {
+            let block = (at..self.tokens.len())
+                .find(|&j| self.tokens[j].within == depth && self.opens(j, '{'));
+            let Some(block) = block else {
+                return end;
+            };
             let close = self.close(block);
+            end = self.tokens[close].end;
             if !self.word(close + 1, "else") {
-                return self.tokens[close].end;
+                break;
             }
-            i = close + 1;
+            at = close + 1;
         }
+        end
     }
 }
 

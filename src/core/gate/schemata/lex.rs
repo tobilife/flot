@@ -16,12 +16,15 @@ pub(super) enum Kind {
     Literal,
 }
 
-/// A token: its kind and the bytes of the text it is.
+/// A token: its kind, the bytes of the text it is, and the index of the
+/// innermost bracket open where it starts, none outside all; for a closing
+/// bracket, the one it closes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Token {
     pub(super) kind: Kind,
     pub(super) start: usize,
     pub(super) end: usize,
+    pub(super) within: Option<usize>,
 }
 
 /// The tokens of `text`, each bracket that opens with the one that closes
@@ -36,6 +39,7 @@ pub(super) fn tokens(text: &str) -> Option<Vec<Token>> {
     let mut i = 0;
     while let Some(c) = at(i) {
         let start = i;
+        let within = open.last().copied();
         let kind = match c {
             '/' if at(i + 1) == Some('/') => {
                 while at(i).is_some_and(|c| c != '\n') {
@@ -112,6 +116,7 @@ pub(super) fn tokens(text: &str) -> Option<Vec<Token>> {
             kind,
             start: byte(start),
             end: byte(i + 1),
+            within,
         });
         i += 1;
     }

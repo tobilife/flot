@@ -706,7 +706,8 @@ cargo-mutants tests the mutants as before. Where the text leaves unclear
 what an attribute is on, the gate takes it to end early, so a mutant is
 held by fewer `cfg`s, not more: of the 62,917 `cfg` attributes in 13,018
 files of 355 crates, it took none to reach past what `syn` parses it to be
-on.
+on, and each of the 2,021 blocks and `else`s of `if cfg!(..)` that `syn`
+parses (the rest are in macros' input) where `syn` has it.
 
 The copy they are built in and its build directory are kept between runs,
 under `$XDG_CACHE_HOME/flot/gate/<work tree's digest, 12>` (`~/.cache`;

@@ -47,17 +47,20 @@ fn an_attribute_holds_over_the_statement_item_arm_or_field_it_is_on() {
 #[test]
 fn an_item_or_let_is_not_ended_by_a_comma_and_a_block_ends_what_it_does_not_go_on_with() {
     let text = "#[cfg(x)]\n/// { a doc\n#[inline]\npub(crate) fn g<A, B>(a: A, b: B) -> [u8; 2] { a1 }\nfn n() { b1 }\n\
-                fn k() {\n    #[cfg(y)]\n    let f = |a, b| c1;\n    d1;\n    #[cfg(z)]\n    { e1 }.len();\n    f1;\n    #[cfg(w)]\n    if a { g1 } else { h1 }\n    i1;\n    #[cfg(v)]\n    foo(j1, 2);\n    k1(3);\n}\n";
+                fn k() {\n    #[cfg(y)]\n    let f = |a, b| c1;\n    d1;\n    #[cfg(z)]\n    { e1 }.f(m1)?.g(n1) as u8 + o1;\n    f1;\n    #[cfg(w)]\n    if a { g1 } else { h1 }\n    i1;\n    #[cfg(v)]\n    foo(j1, 2);\n    k1(3);\n}\n";
     assert_eq!(
         held(
             text,
-            &["a1", "b1", "c1", "d1", "e1", "f1", "g1", "h1", "i1", "j1", "k1"]
+            &["a1", "b1", "c1", "d1", "e1", "m1", "n1", "o1", "f1", "g1", "h1", "i1", "j1", "k1"]
         ),
         [
             one(&["x"]),
             one(&[]),
             one(&["y"]),
             one(&[]),
+            one(&["z"]),
+            one(&["z"]),
+            one(&["z"]),
             one(&["z"]),
             one(&[]),
             one(&["w"]),
@@ -66,6 +69,13 @@ fn an_item_or_let_is_not_ended_by_a_comma_and_a_block_ends_what_it_does_not_go_o
             one(&["v"]),
             one(&[]),
         ]
+    );
+    // What an attribute is on ends where its `;` does, and at the end of
+    // what it is in.
+    let text = "fn f() {\n    #[cfg(x)]\n    let a = 1;p1();\n    match v {\n        1 => 2,\n        #[cfg(q)]\n        _ => q1\n    }\n    r1();\n}\n";
+    assert_eq!(
+        held(text, &["p1", "q1", "r1"]),
+        [one(&[]), one(&["q"]), one(&[])]
     );
     // A `,` ends what is no item, as a field of a struct.
     let text = "struct S {\n    #[cfg(x)]\n    a: Vec<u8>,\n    b: [u8; a1],\n}\n";
@@ -87,11 +97,11 @@ fn an_inner_attribute_holds_over_what_it_is_in_and_at_the_top_over_the_file() {
 
 #[test]
 fn the_block_of_if_cfg_holds_its_predicate_and_the_else_chain_its_negation() {
-    let text = "fn f() {\n    if cfg!(feature = \"x\") { a1 } else if y { b1 } else { c1 }\n    d1;\n    if !cfg!(unix) { e1 } else { f1 }\n    let v = if cfg!(test) { g1 } else if cfg!(miri) { h1 } else { i1 };\n    if cfg!(a) && b { j1 }\n    if cfg!(c) { k1 }\n    l1;\n}\n";
+    let text = "fn f() {\n    if cfg!(feature = \"x\") { a1 } else if y { b1 } else { c1 }\n    d1;\n    if !cfg!(unix) { e1 } else { f1 }\n    let v = if cfg!(test) { g1 } else if cfg!(miri) { h1 } else { i1 };\n    if cfg!(a) && b { j1 }\n    if cfg!(c) { k1 }\n    l1;\n    if m!(n) { m1 }\n}\n";
     assert_eq!(
         held(
             text,
-            &["a1", "b1", "c1", "d1", "e1", "f1", "g1", "h1", "i1", "j1", "k1", "l1"]
+            &["a1", "b1", "c1", "d1", "e1", "f1", "g1", "h1", "i1", "j1", "k1", "l1", "m1"]
         ),
         [
             one(&["feature = \"x\""]),
@@ -106,7 +116,16 @@ fn the_block_of_if_cfg_holds_its_predicate_and_the_else_chain_its_negation() {
             one(&[]),
             one(&["c"]),
             one(&[]),
+            one(&[]),
         ]
+    );
+    // The `else` itself is in its chain; an `else` with no block, none.
+    let text = "fn f() {\n    if cfg!(a) { x } else { y }\n}\n";
+    assert_eq!(held(text, &["else"]), [one(&["not(a)"])]);
+    let text = "fn f() {\n    if cfg!(a) { x } else ; s1 { t1 }\n}\n";
+    assert_eq!(
+        held(text, &["else", "s1", "t1"]),
+        [one(&["not(a)"]), one(&[]), one(&[])]
     );
 }
 

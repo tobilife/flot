@@ -12,7 +12,11 @@ again after the change below (#146); it took 108 s.
 A gate stopped by its budget while cargo-mutants runs no longer leaves a
 copy of the work tree in the system's directory for temporary files on
 Windows now and then: removing the gate's own directories is tried again for
-up to 5 s, as a file a stopped process had open stays open a moment.
+up to 5 s, as a file a stopped process had open stays open a moment. Nor
+does a step on Windows now and then say it left processes running when all
+it started had exited: a process that has just exited stays counted in the
+step's job object a moment, so once the step's shell has ended the job is
+counted again for up to 200 ms while it shows others.
 
 The schemata run a binary's tests as many at once as libtest runs them in
 it, `RUST_TEST_THREADS` from cargo's `[env]` or the environment, where they

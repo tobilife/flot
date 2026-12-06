@@ -196,7 +196,13 @@ pub fn run_confined(
     #[cfg(windows)]
     let stopped_others = {
         let leader_running = matches!(child.try_wait(), Ok(None));
-        let others = others_in_job(step_job.active(), leader_running);
+        let active = settled(
+            &mut || step_job.active(),
+            leader_running,
+            LOOKS,
+            &mut || std::thread::sleep(SETTLING),
+        );
+        let others = others_in_job(active, leader_running);
         step_job.stop();
         others
     };
@@ -228,6 +234,37 @@ pub fn run_confined(
         started_at_ms,
         duration_ms: millis(started.elapsed()),
     })
+}
+
+/// How many times the job is counted after its leader ended while it
+/// still counts other processes, [`SETTLING`] apart: 200 ms in all. A
+/// process that has just exited, as the shell Git for Windows' `sh.exe`
+/// starts, stays counted a moment after it is gone.
+#[cfg(any(windows, test))]
+pub(super) const LOOKS: usize = 20;
+
+#[cfg(windows)]
+const SETTLING: Duration = Duration::from_millis(10);
+
+/// The processes `active` counts in the job, counted again, at most
+/// `looks` times in all and calling `wait` before each, while the leader
+/// has ended and others are still counted.
+#[cfg(any(windows, test))]
+pub(super) fn settled(
+    active: &mut dyn FnMut() -> u32,
+    leader_running: bool,
+    looks: usize,
+    wait: &mut dyn FnMut(),
+) -> u32 {
+    let mut count = active();
+    for _ in 1..looks {
+        if leader_running || count == 0 {
+            break;
+        }
+        wait();
+        count = active();
+    }
+    count
 }
 
 /// Whether a job holding `active` processes holds any besides the step's

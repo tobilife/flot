@@ -3,44 +3,41 @@
 
 use std::io::{Error, ErrorKind};
 use std::path::Path;
-use std::time::{Duration, Instant};
 
 use super::removed;
 
-#[test]
-fn a_directory_still_held_is_removed_once_it_is_let_go() {
-    let mut tries = 0;
+/// What removing came to, how many times it was tried and how many times
+/// it waited, when removing fails `failing` times with `kind` first.
+fn tried(tries: usize, failing: usize, kind: ErrorKind) -> (bool, usize, usize) {
+    let (mut removes, mut waits) = (0, 0);
     let gone = removed(
         Path::new("held"),
-        Instant::now() + Duration::from_secs(5),
+        tries,
         &mut |_| {
-            tries += 1;
-            match tries {
-                3 => Ok(()),
-                _ => Err(Error::from(ErrorKind::PermissionDenied)),
+            removes += 1;
+            match removes > failing {
+                true => Ok(()),
+                false => Err(Error::from(kind)),
             }
         },
+        &mut || waits += 1,
     );
-    assert!(gone);
-    assert_eq!(tries, 3);
+    (gone, removes, waits)
 }
 
 #[test]
-fn a_directory_held_past_the_time_is_given_up_and_one_gone_is_removed() {
-    let mut tries = 0;
-    let gone = removed(Path::new("held"), Instant::now(), &mut |_| {
-        tries += 1;
-        Err(Error::from(ErrorKind::PermissionDenied))
-    });
-    assert!(!gone);
-    assert_eq!(tries, 1);
-    let mut tries = 0;
-    let gone = removed(Path::new("gone"), Instant::now(), &mut |_| {
-        tries += 1;
-        Err(Error::from(ErrorKind::NotFound))
-    });
-    assert!(gone);
-    assert_eq!(tries, 1);
+fn a_directory_still_held_is_removed_once_it_is_let_go() {
+    let held = ErrorKind::PermissionDenied;
+    assert_eq!(tried(5, 2, held), (true, 3, 2));
+    assert_eq!(tried(5, 0, held), (true, 1, 0));
+}
+
+#[test]
+fn a_directory_held_past_the_tries_is_given_up_and_one_gone_is_removed() {
+    let held = ErrorKind::PermissionDenied;
+    assert_eq!(tried(3, 9, held), (false, 3, 2));
+    assert_eq!(tried(1, 9, held), (false, 1, 0));
+    assert_eq!(tried(3, 9, ErrorKind::NotFound), (true, 1, 0));
 }
 
 #[test]
@@ -51,5 +48,4 @@ fn what_a_directory_holds_is_removed_with_it() {
     std::fs::write(made.join("deep").join("file"), "x").unwrap();
     super::remove(&made);
     assert!(!made.exists());
-    super::remove(&made);
 }

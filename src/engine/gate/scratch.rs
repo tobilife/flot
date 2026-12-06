@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 
@@ -32,34 +32,43 @@ impl Drop for Scratch {
     }
 }
 
-/// How long removing a directory of the gate's own is tried. On Windows a
-/// file a stopped process had open stays open a moment after it is
-/// stopped, and the directory holding it cannot be removed until then.
-const REMOVING: Duration = Duration::from_secs(5);
+/// How many times removing a directory of the gate's own is tried, [`WAIT`]
+/// apart: 5 s in all. On Windows a file a stopped process had open stays
+/// open a moment after it is stopped, and the directory holding it cannot
+/// be removed until then.
+const TRIES: usize = 100;
+
+/// How long to wait before trying again.
+const WAIT: Duration = Duration::from_millis(50);
 
 /// Remove `dir`, a directory of the gate's own, and all it holds, trying
 /// again for a while when that fails.
 pub(super) fn remove(dir: &Path) {
-    removed(dir, Instant::now() + REMOVING, &mut |dir| {
-        std::fs::remove_dir_all(dir)
-    });
+    removed(
+        dir,
+        TRIES,
+        &mut |dir| std::fs::remove_dir_all(dir),
+        &mut || std::thread::sleep(WAIT),
+    );
 }
 
-/// Whether `remove` removed `dir`, or found it gone, trying again until
-/// `until`.
+/// Whether `remove` removed `dir`, or found it gone, in at most `tries`,
+/// calling `wait` before each after the first.
 fn removed(
     dir: &Path,
-    until: Instant,
+    tries: usize,
     remove: &mut dyn FnMut(&Path) -> std::io::Result<()>,
+    wait: &mut dyn FnMut(),
 ) -> bool {
-    loop {
-        match remove(dir) {
-            Ok(()) => return true,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return true,
-            Err(_) if Instant::now() < until => std::thread::sleep(Duration::from_millis(50)),
-            Err(_) => return false,
+    (0..tries).any(|tried| {
+        if tried > 0 {
+            wait();
         }
-    }
+        match remove(dir) {
+            Ok(()) => true,
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+        }
+    })
 }
 
 /// The file of the output `out` named `name` for the project at

@@ -184,3 +184,29 @@ fn a_job_holds_others_when_more_run_in_it_than_the_step() {
     assert!(run::others_in_job(1, false));
     assert!(!run::others_in_job(0, false));
 }
+
+/// A process that has just exited is counted in the job a moment longer:
+/// once the leader has ended, the count is taken again while it shows
+/// others, and a process still running is still counted at the end.
+#[test]
+fn a_job_is_counted_again_while_a_process_that_has_exited_is_still_in_it() {
+    let counted = |counts: &[u32], leader_running: bool, looks: usize| {
+        let (mut taken, mut waits) = (0, 0);
+        let count = run::settled(
+            &mut || {
+                taken += 1;
+                counts[(taken - 1).min(counts.len() - 1)]
+            },
+            leader_running,
+            looks,
+            &mut || waits += 1,
+        );
+        (count, taken, waits)
+    };
+    assert_eq!(counted(&[1, 1, 0], false, run::LOOKS), (0, 3, 2));
+    assert_eq!(counted(&[0], false, run::LOOKS), (0, 1, 0));
+    // A process left running stays, looked at no more than `looks` times.
+    assert_eq!(counted(&[1], false, 3), (1, 3, 2));
+    // While the leader runs, it is one of them: no wait.
+    assert_eq!(counted(&[2, 1], true, run::LOOKS), (2, 1, 0));
+}

@@ -29,71 +29,46 @@ pub(super) struct Token {
 
 /// The tokens of `text`, each bracket that opens with the one that closes
 /// it; `None` when a comment or a string is not closed, or the brackets do
-/// not pair.
+/// not pair. Each loop is over the characters, so none runs on for ever.
 pub(super) fn tokens(text: &str) -> Option<Vec<Token>> {
     let chars: Vec<(usize, char)> = text.char_indices().collect();
     let at = |i: usize| chars.get(i).map(|&(_, c)| c);
     let byte = |i: usize| chars.get(i).map_or(text.len(), |&(at, _)| at);
+    let word = |c: char| c == '_' || c.is_alphanumeric();
     let mut tokens: Vec<Token> = Vec::new();
     let mut open: Vec<usize> = Vec::new();
-    let mut i = 0;
-    while let Some(c) = at(i) {
-        let start = i;
+    let mut next = 0;
+    for (i, &(_, c)) in chars.iter().enumerate() {
+        if i < next {
+            continue;
+        }
         let within = open.last().copied();
-        let kind = match c {
-            '/' if at(i + 1) == Some('/') => {
-                while at(i).is_some_and(|c| c != '\n') {
-                    i += 1;
-                }
-                continue;
-            }
-            '/' if at(i + 1) == Some('*') => {
-                let mut depth = 0;
-                loop {
-                    match (at(i)?, at(i + 1)) {
-                        ('/', Some('*')) => (depth, i) = (depth + 1, i + 2),
-                        ('*', Some('/')) => {
-                            (depth, i) = (depth - 1, i + 2);
-                            if depth == 0 {
-                                break;
-                            }
-                        }
-                        _ => i += 1,
-                    }
-                }
-                continue;
-            }
-            '"' => {
-                i = quoted(&chars, i + 1, '"')?;
-                Kind::Literal
-            }
+        // What the token is, none for a comment or a space, and the index
+        // of the character past it.
+        let (kind, end) = match c {
+            '/' if at(i + 1) == Some('/') => (None, ended(&chars, i, |c| c == '\n')),
+            '/' if at(i + 1) == Some('*') => (None, comment(&chars, i)?),
+            '"' => (Some(Kind::Literal), quoted(&chars, i + 1, '"')? + 1),
             '\'' if at(i + 1) == Some('\\') => {
-                i = quoted(&chars, i + 1, '\'')?;
-                Kind::Literal
+                (Some(Kind::Literal), quoted(&chars, i + 1, '\'')? + 1)
             }
-            '\'' if at(i + 2) == Some('\'') => {
-                i += 2;
-                Kind::Literal
-            }
-            c if c == '_' || c.is_alphanumeric() => {
-                while at(i + 1).is_some_and(|c| c == '_' || c.is_alphanumeric()) {
-                    i += 1;
-                }
-                let word: String = chars[start..=i].iter().map(|&(_, c)| c).collect();
-                let mut hashes = 0;
-                while at(i + 1 + hashes) == Some('#') {
-                    hashes += 1;
-                }
-                if matches!(word.as_str(), "r" | "br" | "cr") && at(i + 1 + hashes) == Some('"') {
-                    i = raw(&chars, i + 2 + hashes, hashes)?;
-                    Kind::Literal
+            '\'' if at(i + 2) == Some('\'') => (Some(Kind::Literal), i + 3),
+            c if word(c) => {
+                let end = ended(&chars, i, |c| !word(c));
+                let prefix: String = chars[i..end].iter().map(|&(_, c)| c).collect();
+                let hashes = ended(&chars, end, |c| c != '#') - end;
+                if matches!(prefix.as_str(), "r" | "br" | "cr") && at(end + hashes) == Some('"') {
+                    (
+                        Some(Kind::Literal),
+                        raw(&chars, end + hashes + 1, hashes)? + 1,
+                    )
                 } else {
-                    Kind::Word
+                    (Some(Kind::Word), end)
                 }
             }
             '(' | '[' | '{' => {
                 open.push(tokens.len());
-                Kind::Open(c, 0)
+                (Some(Kind::Open(c, 0)), i + 1)
             }
             ')' | ']' | '}' => {
                 let opened = open.pop()?;
@@ -104,23 +79,54 @@ pub(super) fn tokens(text: &str) -> Option<Vec<Token>> {
                     return None;
                 }
                 tokens[opened].kind = Kind::Open(kind, tokens.len());
-                Kind::Close
+                (Some(Kind::Close), i + 1)
             }
-            c if c.is_whitespace() => {
-                i += 1;
-                continue;
-            }
-            c => Kind::Punct(c),
+            c if c.is_whitespace() => (None, i + 1),
+            c => (Some(Kind::Punct(c)), i + 1),
         };
-        tokens.push(Token {
-            kind,
-            start: byte(start),
-            end: byte(i + 1),
-            within,
-        });
-        i += 1;
+        next = end;
+        if let Some(kind) = kind {
+            tokens.push(Token {
+                kind,
+                start: byte(i),
+                end: byte(end),
+                within,
+            });
+        }
     }
     open.is_empty().then_some(tokens)
+}
+
+/// The index of the first character at or past `i` that `ends`, or of the
+/// end.
+fn ended(chars: &[(usize, char)], i: usize, ends: impl Fn(char) -> bool) -> usize {
+    chars[i..]
+        .iter()
+        .position(|&(_, c)| ends(c))
+        .map_or(chars.len(), |n| i + n)
+}
+
+/// The index past the block comment that opens at `i`, which may hold
+/// others.
+fn comment(chars: &[(usize, char)], i: usize) -> Option<usize> {
+    let mut depth = 0_u32;
+    let mut next = i;
+    for j in i..chars.len() {
+        if j < next {
+            continue;
+        }
+        match (chars[j].1, chars.get(j + 1).map(|&(_, c)| c)) {
+            ('/', Some('*')) => (depth, next) = (depth + 1, j + 2),
+            ('*', Some('/')) => {
+                (depth, next) = (depth.checked_sub(1)?, j + 2);
+                if depth == 0 {
+                    return Some(next);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// The bytes of `text` at which the brace that closes it, its last
@@ -136,24 +142,25 @@ pub(super) fn body(text: &str) -> Option<(usize, usize)> {
 }
 
 /// The index of the `end` that closes what starts at `i`, past escapes.
-fn quoted(chars: &[(usize, char)], mut i: usize, end: char) -> Option<usize> {
-    loop {
-        match chars.get(i)?.1 {
-            '\\' => i += 2,
-            c if c == end => return Some(i),
-            _ => i += 1,
+fn quoted(chars: &[(usize, char)], i: usize, end: char) -> Option<usize> {
+    let mut next = i;
+    for (j, &(_, c)) in chars.iter().enumerate().skip(i) {
+        if j < next {
+            continue;
+        }
+        match c {
+            '\\' => next = j + 2,
+            c if c == end => return Some(j),
+            _ => {}
         }
     }
+    None
 }
 
 /// The index of the last `#` that closes a raw string starting at `i`.
-fn raw(chars: &[(usize, char)], mut i: usize, hashes: usize) -> Option<usize> {
-    loop {
-        if chars.get(i)?.1 == '"'
-            && (1..=hashes).all(|n| chars.get(i + n).is_some_and(|&(_, c)| c == '#'))
-        {
-            return Some(i + hashes);
-        }
-        i += 1;
-    }
+fn raw(chars: &[(usize, char)], i: usize, hashes: usize) -> Option<usize> {
+    let closes = |j: usize| {
+        chars[j].1 == '"' && (1..=hashes).all(|n| chars.get(j + n).is_some_and(|&(_, c)| c == '#'))
+    };
+    (i..chars.len()).find(|&j| closes(j)).map(|j| j + hashes)
 }

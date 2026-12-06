@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+The schemata run a binary's tests as many at once as libtest runs them in
+it, `RUST_TEST_THREADS` from cargo's `[env]` or the environment, where they
+ran one a core: the tests run alone, unmutated, and each mutant's tests,
+with the binary's threads shared among the mutants run at once. A project
+whose tests mostly wait sets it above its cores, as this one does (16); one
+that needs its tests one at a time (`1`) now has them so in the gate too,
+where they ran several at once. On 4 cores, the gate on a change of 12 Rust
+files (`2489d22`, 25 mutants) took 75 s instead of 130 s, with the same
+verdict and the same mutants caught: its tests alone 28 s instead of 48 s,
+its mutants 12 s instead of 44 s.
+
 The crate's description, keywords and `flot --help` lead with the gate, as
 the README does.
 

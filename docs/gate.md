@@ -637,7 +637,13 @@ a test binary whole for it, each test of that binary first runs alone,
 unmutated, tracing into a directory of its own, so whatever it started is
 its own; the function is then the tests' that reached it alone, and the
 whole binary's still when none did, when one of the binary's tests fails
-alone, or when the budget runs out before they have all run.
+alone, or when the budget runs out before they have all run. Tests run alone
+as many at once as libtest runs them in their binary: `RUST_TEST_THREADS`
+as cargo's `[env]` or the gate's environment sets it, else one a core. Each
+mutant's tests run with that many threads shared among the mutants run at
+once (the policy's `jobs`), one at least, unless `rust.test_args` sets
+`--test-threads`; a project that runs its tests one at a time
+(`RUST_TEST_THREADS = "1"`) has them run one at a time here too.
 
 This only ever says a test caught a mutant, or that a mutant does not
 build: a test failed, in time, saying so, not for want of memory; or the

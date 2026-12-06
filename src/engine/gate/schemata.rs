@@ -25,6 +25,7 @@ pub use built::Caught;
 mod alone;
 mod built;
 mod configured;
+mod threads;
 mod trace;
 mod work;
 

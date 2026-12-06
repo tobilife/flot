@@ -125,6 +125,7 @@ tests it reaches, not the size of the repository. Measured:
 |---|---|---|---|---|
 | only docs, tests or moved code ([#135](https://github.com/tobilife/flot/pull/135)) | 0 | GitHub's `ubuntu-latest` | | about 1 s: nothing is built |
 | one line of Rust ([#138](https://github.com/tobilife/flot/pull/138)) | 3 | GitHub's `ubuntu-latest` | from main | 108 s: build 13 s, tests 94 s, mutants 0 s |
+| 12 files of Rust (`2489d22`), tests run as many at once as `RUST_TEST_THREADS` says ([#145](https://github.com/tobilife/flot/pull/145)) | 25 | 4 cores, WSL2 | built | 75 s, against 130 s before: tests alone 48 s to 28 s, mutants 44 s to 12 s |
 | 5 files of Rust ([#134](https://github.com/tobilife/flot/pull/134)) | 15 | GitHub's `ubuntu-latest` | none | 125 s: build 41 s |
 | 12 files of Rust ([#129](https://github.com/tobilife/flot/pull/129)) | 25 | 4 cores, WSL2 | none | 154 s |
 | 4 files of Rust (`8c878ec`) | 25 | 4 cores, WSL2 | built | 110 to 115 s |

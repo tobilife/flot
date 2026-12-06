@@ -68,9 +68,9 @@ pub(super) fn attribute(
     Ok(ran)
 }
 
-/// Each of `tests`, the `at`th binary's, run alone, at most as many at
-/// once as the mutants' tests run threads; those past the budget are not
-/// run.
+/// Each of `tests`, the `at`th binary's, run alone, as many at once as
+/// libtest runs the binary's tests, and as the mutants run, at least;
+/// those past the budget are not run.
 fn run(
     fast: &Fast,
     (at, binary): (usize, &Binary),
@@ -82,11 +82,12 @@ fn run(
         std::fs::remove_dir_all(&dir)?;
     }
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    let at_once = super::threads::of(binary, cores).max(fast.jobs);
     let timeout = timeout(fast.policy.rust.timeout_secs, reached.took[at]);
     let next = AtomicUsize::new(0);
     let done = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
-        for _ in 0..cores.max(fast.jobs) {
+        for _ in 0..at_once {
             scope.spawn(|| loop {
                 let index = next.fetch_add(1, Ordering::SeqCst);
                 let Some(test) = tests.get(index) else {

@@ -684,6 +684,10 @@ tests near fail unmutated, or cannot be run, nothing is concluded from
 them, and the whole of the tests runs as before. So when the tests near the
 change catch every mutant, a test elsewhere that fails is not run, nor
 told: the gate judges mutants, and the tests are the test step's to run.
+On this repository, on 4 CPUs with the cache warm, a one-line change to
+`src/core/mutants/pit.rs`, whose 7 tests near it caught its 5 mutants, took
+the gate 3.0 s instead of 33.6 s; one to `src/core/words.rs`, which has no
+tests of its own, took as long as before (63 s and 68 s).
 
 This only ever says a test caught a mutant, or that a mutant does not
 build: a test failed, in time, saying so, not for want of memory; or the

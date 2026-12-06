@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+On the schemata, the tests of the modules a change's mutants are in run
+first, unmutated and then on each mutant they reach; the whole of the tests
+runs, unmutated and on the mutants, only for those they did not catch. In a
+large crate the whole of the tests is most of the gate's time: on this
+repository, with the cache warm on 4 CPUs, a one-line change to a file
+with tests of its own took 3.0 s instead of 33.6 s. When those tests catch
+every mutant, a test elsewhere that fails is no longer run by the gate.
+
 ## 0.7.4
 
 A mutant in code a `cfg` leaves out of `cargo test` here, in a file it

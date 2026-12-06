@@ -27,7 +27,7 @@ use schema::schema;
 pub use allow::{judge, read_allow, reasoned, Allowed};
 pub use cargo::{outcomes, outcomes_so_far, CargoMutant, Outcome, Place, Tested};
 pub use changes::{changes, files, in_diff, Changed};
-pub use schema::{each as each_of_report, Each};
+pub use schema::{each as each_of_report, mended as mended_json, Each};
 
 /// A mutant the proof did not catch, as a person names it in the allow list:
 /// the file, what the mutation does, and the code it changes, so the entry
@@ -81,7 +81,7 @@ pub fn read_report(
     root: &std::path::Path,
 ) -> Result<Report> {
     let value: serde_json::Value =
-        serde_json::from_slice(report).context("the report is not JSON")?;
+        serde_json::from_slice(&schema::mended(report)).context("the report is not JSON")?;
     if value.get("cargo_mutants_version").is_some() {
         let planned = planned
             .context("cargo-mutants' outcomes.json has no mutants.json beside it, which lists the mutants to test")?;

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+A StrykerJS report is read when a test's message in it holds half a UTF-16
+surrogate pair alone, as one that prints a string a mutant broke does:
+JavaScript writes it as an escape (`\udbae`) no UTF-8 string can hold, and
+the gate refused the whole report as not JSON, an `ERROR`. Such an escape
+now reads as the replacement character, U+FFFD. Found on unjs/ufo `0181677`.
+
 ## 0.7.2
 
 The README says what the action does with `UNPROVEN` by default: it passes

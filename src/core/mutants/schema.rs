@@ -13,8 +13,10 @@ use crate::core::digest;
 use crate::core::flow::is_contained;
 
 mod each;
+mod surrogates;
 
 pub use each::{each, Each};
+pub use surrogates::mended;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

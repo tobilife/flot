@@ -2,7 +2,7 @@
 //! the work tree.
 
 use crate::core::gate::Verdict;
-use crate::core::mutants::Tested;
+use crate::core::mutants::{mended_json, Tested};
 
 use super::super::super::Gated;
 use super::super::{short, Fixture};
@@ -66,9 +66,10 @@ fn a_file_is_judged_in_the_nearest_project_above_it_that_names_stryker() {
     // StrykerJS ran in web, given its files from there, and installed
     // there, which has the nearest lockfile, or none.
     let out = gated.path.parent().unwrap();
-    let report: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(out.join("stryker-web-report.json")).unwrap())
-            .unwrap();
+    let report: serde_json::Value = serde_json::from_slice(&mended_json(
+        &std::fs::read(out.join("stryker-web-report.json")).unwrap(),
+    ))
+    .unwrap();
     assert_eq!(
         report["config"]["mutate"],
         serde_json::json!(["src/age.ts:2-4"])

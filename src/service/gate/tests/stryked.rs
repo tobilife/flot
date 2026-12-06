@@ -5,7 +5,7 @@
 #![cfg(unix)]
 
 use crate::core::gate::Verdict;
-use crate::core::mutants::Tested;
+use crate::core::mutants::{mended_json, Tested};
 use crate::engine::gate::Step;
 
 use super::super::{gate, Request};
@@ -15,7 +15,9 @@ mod projects;
 
 /// A StrykerJS that does as the file `mode` in the checkout says:
 /// `report` writes a report of two mutants of the first line of each range
-/// it is given, the first caught, the second not; `fail` fails; `sleep`
+/// it is given, the first caught, the second not, each with a reason that
+/// holds half a surrogate pair alone, as a test's message can that prints a
+/// string a mutant broke; `fail` fails; `sleep`
 /// sleeps past any budget; `partial` records, as StrykerJS's event
 /// recorder does, those two mutants planned and the first caught, then
 /// sleeps past any budget.
@@ -35,7 +37,7 @@ for (const range of config.mutate) {
   const text = source.split("\n")[line - 1];
   const start = { line, column: text.length - text.trimStart().length + 1 };
   const end = { line, column: text.length + 1 };
-  const mutant = (id, status) => ({ id, mutatorName: "Fake", replacement: "true", status, location: { start, end } });
+  const mutant = (id, status) => ({ id, mutatorName: "Fake", replacement: "true", status, statusReason: "expected '\udbae'", location: { start, end } });
   files[file] = { source, mutants: [mutant("0", "Killed"), mutant("1", "Survived")] };
   // A plan counts lines and columns from 0, and names files in full.
   const planned = (id) => ({ id, fileName: process.cwd() + "/" + file, mutatorName: "Fake", replacement: "true",
@@ -118,8 +120,10 @@ fn what_stryker_reports_is_judged_in_the_receipt_and_the_checkout_is_removed() {
     );
     // The changed lines, and nothing of Rust, were what it was given.
     let out = gated.path.parent().unwrap();
-    let report: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(out.join("stryker-report.json")).unwrap()).unwrap();
+    let report: serde_json::Value = serde_json::from_slice(&mended_json(
+        &std::fs::read(out.join("stryker-report.json")).unwrap(),
+    ))
+    .unwrap();
     assert_eq!(
         report["config"]["mutate"],
         serde_json::json!(["src/age.ts:2-4"])

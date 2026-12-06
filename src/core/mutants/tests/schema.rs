@@ -40,6 +40,20 @@ fn read(report: &str) -> Result<Report> {
 }
 
 #[test]
+fn a_schema_report_with_half_a_surrogate_pair_alone_in_a_message_is_read() {
+    // As StrykerJS writes a test's message that prints a string a mutant
+    // broke: JSON no UTF-8 string can hold.
+    let report = stryker(["Survived", "Killed", "NoCoverage", "Timeout"]).replacen(
+        "\"status\":\"Killed\"",
+        "\"status\":\"Killed\",\"statusReason\":\"expected '\\udbae'\"",
+        1,
+    );
+    assert!(report.contains(r"'\udbae'"), "{report}");
+    let report = read(&report).unwrap();
+    assert_eq!((report.caught, report.survived.len()), (1, 2));
+}
+
+#[test]
 fn a_schema_report_counts_what_survived_by_the_code_it_changes() {
     let report = read(&stryker(["Survived", "Killed", "NoCoverage", "Timeout"])).unwrap();
     assert_eq!((report.caught, report.untested), (1, 0));

@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::Value;
 
 use crate::core::gate::Policy;
-use crate::core::mutants::{each_of_report, Each};
+use crate::core::mutants::{each_of_report, mended_json, Each};
 use crate::engine::exec::StopSignal;
 
 use super::scratch::{named, run, tail, Scratch};
@@ -156,11 +156,10 @@ pub fn test(stryker: &Stryker, scratch: &Scratch, root: &Path) -> Result<Tested>
     if !ran.succeeded() {
         bail!("StrykerJS failed; {}", tail(&log));
     }
-    let value = serde_json::from_slice(
-        &std::fs::read(&report)
-            .with_context(|| format!("StrykerJS wrote no report; {}", tail(&log)))?,
-    )
-    .context("StrykerJS's report is not JSON")?;
+    let report = std::fs::read(&report)
+        .with_context(|| format!("StrykerJS wrote no report; {}", tail(&log)))?;
+    let value =
+        serde_json::from_slice(&mended_json(&report)).context("StrykerJS's report is not JSON")?;
     Ok(Tested {
         each: each_of_report(value)?,
         untested: Vec::new(),

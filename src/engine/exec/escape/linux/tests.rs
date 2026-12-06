@@ -53,6 +53,15 @@ fn an_empty_environment_is_unread_not_tokenless() {
             .to_vec(),
     );
     let deadline = Instant::now() + Duration::from_secs(5);
+    // Until `execve` has replaced its memory, a child started by vfork
+    // reads as having this process's environment, and spawn can return
+    // before then. Once it has its new name, it is past that.
+    for child in [&marked, &other, &empty] {
+        while comm(child.id() as libc::pid_t).trim() != "sleep" {
+            assert!(Instant::now() < deadline, "sleep never started");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
     let mark = |child: &Child| loop {
         let mark = mark_of(child.id() as libc::pid_t);
         if mark != Mark::Unread || Instant::now() >= deadline {

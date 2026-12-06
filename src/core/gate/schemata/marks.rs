@@ -38,7 +38,10 @@ pub fn marked(text: &str, file: u32, functions: &[(u32, Place)]) -> (String, Vec
     // compiler expands both or neither.
     let mut kept: Vec<(usize, usize, u32)> = Vec::new();
     for function in opens {
-        if kept.last().is_none_or(|last| function.0 > last.1) {
+        if kept
+            .last()
+            .is_none_or(|last| !(last.0..=last.1).contains(&function.0))
+        {
             kept.push(function);
         }
     }

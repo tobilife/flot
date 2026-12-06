@@ -44,7 +44,7 @@ fn a_mutant_in_code_a_cfg_leaves_out_of_a_built_file_is_unproven_not_missed() {
     );
     let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
     assert!(
-        log.contains("checked what is compiled, 4 mutants in code left out"),
+        log.contains("checked what is compiled for 4 mutants, 4 in code left out"),
         "{log}"
     );
     // cargo-mutants was given none of them.

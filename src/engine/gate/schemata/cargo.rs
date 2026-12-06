@@ -43,3 +43,6 @@ fn features(fast: &Fast) -> Vec<String> {
         vec!["--features".into(), fast.policy.rust.features.join(",")]
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -142,8 +142,9 @@ pub(super) fn of_rest(
     match uncompiled(root, copy, fast, mutants, rest) {
         Ok(left) => {
             let said = format!(
-                "checked what is compiled, {} in code left out",
-                counted(left.len(), "mutant")
+                "checked what is compiled for {}, {} in code left out",
+                counted(rest.len(), "mutant"),
+                left.len()
             );
             (left, Some(said))
         }

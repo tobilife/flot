@@ -9,7 +9,7 @@ pub fn counted(count: usize, noun: &str) -> String {
 /// `1 try`, `2 tries`.
 pub fn counted_as(count: usize, one: &str, many: &str) -> String {
     match count {
-        1 => format!("1 {one}"),
+        1 => format!("{count} {one}"),
         _ => format!("{count} {many}"),
     }
 }

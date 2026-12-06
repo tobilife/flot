@@ -7,7 +7,8 @@ the job with a warning, and `fail-on` blocks it. [In CI](docs/ci.md) shows
 how to pin the action to the commit of a release's tag, which also fixes the
 flot it installs, and how Dependabot keeps that pin up to date. A one-line
 Rust change in flot now takes the gate 88 s on GitHub's runners, measured
-again after the change below (#146); it took 108 s.
+again (#146) once the schemata ran tests as many at once as libtest does;
+it took 108 s.
 
 A gate stopped by its budget while cargo-mutants runs no longer leaves a
 copy of the work tree in the system's directory for temporary files on

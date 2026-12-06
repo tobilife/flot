@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-最新版本 **0.7.2**：schemata 像 libtest 一样同时运行多个测试，GitHub 运行器上一行 Rust 改动 88 秒即可判定；写明了 action 默认如何处理 `UNPROVEN`，以及如何把它固定到一个提交 · [更新日志](../../CHANGELOG.md)
+最新版本 **0.7.3**：版本来自 git 的 Python 项目能在门禁的检出中安装，含孤立代理项的 StrykerJS 报告也能读取；[公开项目合并的 100 个改动](../case-studies.md#100-merged-changes-as-they-came)，不加挑选地判定 · [更新日志](../../CHANGELOG.md)
 
 </div>
 
@@ -85,7 +85,7 @@ flot gate --base origin/develop         # 相对另一个分支或提交
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # HEAD 离开 base 的位置
-      - uses: tobilife/flot/gate@v0.7.2
+      - uses: tobilife/flot/gate@v0.7.3
         with:
           policy: .github/flot-gate.toml   # 可选
 ```

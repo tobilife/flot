@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-최신 릴리스 **0.7.2**: 스키마타가 테스트를 libtest만큼 동시에 돌려, GitHub 러너에서 Rust 한 줄 변경이 88초에 판정됩니다. action이 기본으로 `UNPROVEN`을 어떻게 다루는지와 커밋으로 고정하는 법을 적었습니다 · [변경 기록](../../CHANGELOG.md)
+최신 릴리스 **0.7.3**: git에서 버전을 정하는 Python 프로젝트가 게이트의 체크아웃에서 설치되고, 서로게이트 반쪽이 든 StrykerJS 리포트를 읽습니다. [공개 프로젝트의 머지된 변경 100개](../case-studies.md#100-merged-changes-as-they-came)를 골라내지 않고 판정했습니다 · [변경 기록](../../CHANGELOG.md)
 
 </div>
 
@@ -88,7 +88,7 @@ pull request에서는 action이 gate를 돌리고, 정책을 base 브랜치의 �
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # HEAD가 base를 떠난 지점
-      - uses: tobilife/flot/gate@v0.7.2
+      - uses: tobilife/flot/gate@v0.7.3
         with:
           policy: .github/flot-gate.toml   # 선택
 ```

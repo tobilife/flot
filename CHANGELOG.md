@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.3
 
 [Case studies](docs/case-studies.md#100-merged-changes-as-they-came) adds
 a pre-registered study: the gate on the last 20 changes each language's

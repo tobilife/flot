@@ -1,6 +1,6 @@
 [package]
 name = "flot-cli"
-version = "0.7.2"
+version = "0.7.3"
 edition = "2021"
 rust-version = "1.89"
 description = "Do the tests catch the change? flot gate runs mutation testing on the code a commit changed and gives one verdict with a receipt; flot flows hold each step's claims to a command that proves them."

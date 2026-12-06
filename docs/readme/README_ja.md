@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-最新リリース **0.7.2**：スキーマタが libtest と同じだけテストを同時に走らせ、GitHub のランナーで Rust 一行の変更が 88 秒で判定されます。action が既定で `UNPROVEN` をどう扱うかと、コミットに固定する方法を書きました · [変更履歴](../../CHANGELOG.md)
+最新リリース **0.7.3**：git からバージョンを決める Python プロジェクトがゲートのチェックアウトでインストールでき、孤立したサロゲートを含む StrykerJS のレポートも読めます。[公開プロジェクトのマージ済み変更 100 件](../case-studies.md#100-merged-changes-as-they-came)を選ばずに判定しました · [変更履歴](../../CHANGELOG.md)
 
 </div>
 
@@ -88,7 +88,7 @@ pull request では、action がゲートを実行し、ポリシーを base ブ
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # HEAD が base から分かれた地点
-      - uses: tobilife/flot/gate@v0.7.2
+      - uses: tobilife/flot/gate@v0.7.3
         with:
           policy: .github/flot-gate.toml   # 省略可
 ```

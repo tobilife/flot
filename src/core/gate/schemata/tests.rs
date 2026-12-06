@@ -65,6 +65,34 @@ fn a_body_is_the_block_the_last_brace_closes_past_comments_strings_and_character
 }
 
 #[test]
+fn tokens_are_what_the_text_is_past_comments_and_spaces_each_bracket_paired() {
+    use lex::Kind::*;
+    let text = "a1 ; /* b /* c */ */ (\"d\" 'e' '\\'' r#\"f\"#)// g\n{x}";
+    let tokens: Vec<(lex::Kind, &str, Option<usize>)> = lex::tokens(text)
+        .unwrap()
+        .into_iter()
+        .map(|t| (t.kind, &text[t.start..t.end], t.within))
+        .collect();
+    assert_eq!(
+        tokens,
+        [
+            (Word, "a1", None),
+            (Punct(';'), ";", None),
+            (Open('(', 7), "(", None),
+            (Literal, "\"d\"", Some(2)),
+            (Literal, "'e'", Some(2)),
+            (Literal, "'\\''", Some(2)),
+            (Literal, "r#\"f\"#", Some(2)),
+            (Close, ")", Some(2)),
+            (Open('{', 10), "{", None),
+            (Word, "x", Some(8)),
+            (Close, "}", Some(8)),
+        ]
+    );
+    assert_eq!(lex::tokens("/* a /* b */"), None);
+}
+
+#[test]
 fn the_mutants_of_a_function_are_built_together_and_those_of_nested_ones_are_not() {
     let f = ((1, 1), (3, 2));
     let g = ((5, 1), (9, 2));

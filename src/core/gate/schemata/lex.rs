@@ -81,7 +81,7 @@ pub(super) fn tokens(text: &str) -> Option<Vec<Token>> {
                 tokens[opened].kind = Kind::Open(kind, tokens.len());
                 (Some(Kind::Close), i + 1)
             }
-            c if c.is_whitespace() => (None, i + 1),
+            c if c.is_whitespace() => continue,
             c => (Some(Kind::Punct(c)), i + 1),
         };
         next = end;

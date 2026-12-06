@@ -234,7 +234,6 @@ pub(super) fn run_mutants(
         .filter_map(|(&mutant, function)| Some((mutant, reached.by.get(function)?)))
         .collect();
     let args = test_args(fast.policy);
-    let threads = !args.iter().any(|arg| arg.starts_with("--test-threads"));
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     let next = AtomicUsize::new(0);
     let done = Mutex::new(Vec::new());
@@ -265,11 +264,8 @@ pub(super) fn run_mutants(
                             }
                             None => whole += 1,
                         }
-                        words.extend(args.iter().cloned());
-                        if threads {
-                            let each = super::threads::each(&binaries[at], cores, fast.jobs);
-                            words.push(format!("--test-threads={each}"));
-                        }
+                        let each = super::threads::each(&binaries[at], cores, fast.jobs);
+                        words.extend(super::threads::bounded(&args, each));
                         catches(fast, reached, (at, &binaries[at]), &words, mutant)
                     });
                     let note = format!(

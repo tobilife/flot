@@ -17,6 +17,16 @@ pub(super) fn each(binary: &Binary, cores: usize, jobs: usize) -> usize {
     (of(binary, cores) / jobs.max(1)).max(1)
 }
 
+/// `args`, what the policy passes the tests, with `--test-threads=each`
+/// unless they set it.
+pub(super) fn bounded(args: &[String], each: usize) -> Vec<String> {
+    let mut bounded = args.to_vec();
+    if !args.iter().any(|arg| arg.starts_with("--test-threads")) {
+        bounded.push(format!("--test-threads={each}"));
+    }
+    bounded
+}
+
 /// [`of`], the gate's environment read through `var`.
 fn threads(binary: &Binary, cores: usize, var: &dyn Fn(&str) -> Option<String>) -> usize {
     binary
@@ -68,5 +78,17 @@ mod tests {
         assert_eq!(each(&binary(Some("16")), 4, 1), 16);
         assert_eq!(each(&binary(Some("2")), 4, 3), 1);
         assert_eq!(each(&binary(Some("16")), 4, 0), 16);
+    }
+
+    #[test]
+    fn a_policy_that_sets_the_test_threads_keeps_them() {
+        let words = |args: &[&str]| args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            bounded(&words(&["--include-ignored"]), 5),
+            words(&["--include-ignored", "--test-threads=5"])
+        );
+        for set in [&["--test-threads=2"][..], &["--test-threads", "2"]] {
+            assert_eq!(bounded(&words(set), 5), words(set));
+        }
     }
 }

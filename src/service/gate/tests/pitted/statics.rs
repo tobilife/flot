@@ -7,15 +7,23 @@ use crate::core::mutants::Tested;
 use super::super::short;
 use super::{fixture, policy};
 
-const RULES: &str = "package a;\n\npublic interface Rules {\n    boolean test(int age);\n\n    Rules ADULT = age -> age >= 18;\n}\n";
+/// `ADULT`, which the change adds on line 6, and `OLD`, which it does not
+/// touch.
+const RULES: &str = "package a;\n\npublic interface Rules {\n    boolean test(int age);\n\n    Rules ADULT = age -> age >= 18;\n\n    Rules OLD = age -> age >= 65;\n}\n";
 
 #[test]
 fn what_pit_leaves_out_as_static_is_mutated_again_and_what_survives_proves_nothing() {
     let fixture = fixture(&[""]);
     fixture.git(&["branch", "-f", "main", "HEAD"]);
     let file = "src/main/java/a/Rules.java";
+    fixture.write(
+        file,
+        &RULES.replace("    Rules ADULT = age -> age >= 18;\n\n", ""),
+    );
+    fixture.commit("old");
+    fixture.git(&["branch", "-f", "main", "HEAD"]);
     fixture.write(file, RULES);
-    fixture.commit("rules");
+    fixture.commit("adult");
     let gated = fixture
         .gate(&fixture.policy(&policy("report", 60)), None)
         .unwrap();

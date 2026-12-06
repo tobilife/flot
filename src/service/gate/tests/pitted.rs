@@ -160,6 +160,8 @@ fn the_mutants_of_the_changed_lines_of_the_changed_classes_are_judged() {
     let out = gated.path.parent().unwrap();
     let log = std::fs::read_to_string(out.join("pit.log")).unwrap();
     assert_eq!(log, "profile True ['1']\ntargets a.Age\n");
+    // Each changed file has a mutant on its changed lines: PIT runs once.
+    assert!(!out.join("pit-statics.log").exists());
     assert!(!out.join("scratch").exists());
 }
 

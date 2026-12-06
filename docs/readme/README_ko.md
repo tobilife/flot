@@ -106,6 +106,10 @@ pull request에서는 action이 gate를 돌리고, 정책을 base 브랜치의 �
 `other`는 판정하는 언어가 아닌 파일을 나열합니다. 둘 다 판정에 들어가지 않으니
 diff를 읽듯이 읽으세요([보지 못하는 것](../trust.md#what-it-does-not-see)).
 
+action에서 기본으로 job을 실패시키는 것은 `FAIL`과 `ERROR`뿐입니다
+(`fail-on: fail,error`). `UNPROVEN`은 경고를 남기고 통과하며, 코멘트에 사유가
+적힙니다. 그것도 막으려면 `fail-on`에 `unproven`을 더합니다.
+
 ## 왜 cargo-mutants를 직접 돌리지 않는가?
 
 `cargo mutants --in-diff`, `stryker run --incremental`, PIT용 Arcmutate git
@@ -163,7 +167,7 @@ request마다 gate를 돌립니다. 프로젝트 이름: 그 프로젝트의 커
    `CODEOWNERS`로 보호합니다.
 
 GitHub 러너에서 문서나 테스트만 바뀐 변경은 1초쯤, flot의 Rust 한 줄 변경은
-108초 걸렸습니다([비용](../ci.md#what-the-gate-costs)). 릴리스 사이에 고정되는
+88초 걸렸습니다([비용](../ci.md#what-the-gate-costs)). 릴리스 사이에 고정되는
 것, gate가 어느 쪽으로 실패하는지, 에이전트가 넘을 수 없는 것은
 [게이트를 믿을 수 있는가](../trust.md)에 있습니다.
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+The README says what the action does with `UNPROVEN` by default: it passes
+the job with a warning, and `fail-on` blocks it. [In CI](docs/ci.md) shows
+how to pin the action to the commit of a release's tag, which also fixes the
+flot it installs, and how Dependabot keeps that pin up to date. A one-line
+Rust change in flot now takes the gate 88 s on GitHub's runners, measured
+again after the change below (#146); it took 108 s.
+
 The schemata run a binary's tests as many at once as libtest runs them in
 it, `RUST_TEST_THREADS` from cargo's `[env]` or the environment, where they
 ran one a core: the tests run alone, unmutated, and each mutant's tests,

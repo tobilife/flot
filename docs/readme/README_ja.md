@@ -106,6 +106,10 @@ pull request では、action がゲートを実行し、ポリシーを base ブ
 ファイルを、`other` は判定対象の言語でないファイルを並べます。どちらも判定には入らないので、
 diff を読むように読んでください（[見えないもの](../trust.md#what-it-does-not-see)）。
 
+action が既定で job を失敗させるのは `FAIL` と `ERROR` だけです（`fail-on: fail,error`）。
+`UNPROVEN` は警告を出して通り、コメントに理由が書かれます。これも止めるには
+`fail-on` に `unproven` を加えます。
+
 ## なぜ cargo-mutants を直接実行しないのか？
 
 `cargo mutants --in-diff`、`stryker run --incremental`、PIT 用の Arcmutate の git
@@ -162,7 +166,7 @@ request でゲートを実行します。プロジェクト名：そのプロジ
    `CODEOWNERS` で守ります。
 
 GitHub のランナーでは、ドキュメントやテストだけの変更は約 1 秒、flot の Rust 一行の変更は
-108 秒でした（[コスト](../ci.md#what-the-gate-costs)）。リリース間で固定されるもの、
+88 秒でした（[コスト](../ci.md#what-the-gate-costs)）。リリース間で固定されるもの、
 ゲートがどちらに倒れて失敗するか、エージェントが越えられないものは
 [ゲートを信頼できるか](../trust.md)にあります。
 

@@ -103,6 +103,9 @@ flot gate --base origin/develop         # 相对另一个分支或提交
 它判断的语言的文件。两者都不计入结论，所以要像读 diff 一样读它们
 （[它看不到的东西](../trust.md#what-it-does-not-see)）。
 
+在 action 里，默认只有 `FAIL` 和 `ERROR` 会让 job 失败（`fail-on: fail,error`）：
+`UNPROVEN` 带着警告通过，评论里写明原因。要连它也拦下，就在 `fail-on` 里加上 `unproven`。
+
 ## 为什么不直接运行 cargo-mutants？
 
 `cargo mutants --in-diff`、`stryker run --incremental` 和 PIT 的 Arcmutate git 插件
@@ -148,7 +151,7 @@ flot gate --base origin/develop         # 相对另一个分支或提交
 3. 去掉 `fail-on`，把这个 job 设为必需检查，并用 `CODEOWNERS` 保护 `.github/` 和策略
    文件。
 
-在 GitHub 的运行器上，只改文档或测试的改动约 1 秒，flot 的一行 Rust 改动用了 108 秒
+在 GitHub 的运行器上，只改文档或测试的改动约 1 秒，flot 的一行 Rust 改动用了 88 秒
 （[成本](../ci.md#what-the-gate-costs)）。版本之间固定的内容、门禁朝哪个方向失败、智能体
 绕不过的东西，见[信任门禁](../trust.md)。
 

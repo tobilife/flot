@@ -107,6 +107,10 @@ comments or layout, and `other` the files in no language it judges. Neither
 counts toward the verdict, so read them as you read the diff
 ([what it does not see](docs/trust.md#what-it-does-not-see)).
 
+In the action, only `FAIL` and `ERROR` fail the job by default
+(`fail-on: fail,error`): `UNPROVEN` passes it with a warning, and the
+comment gives the reason. Add `unproven` to `fail-on` to block it too.
+
 ## Why not run cargo-mutants directly?
 
 `cargo mutants --in-diff`, `stryker run --incremental` and Arcmutate's git
@@ -167,7 +171,7 @@ every pull request. A named project: measured on its commits, once
    and the policy with `CODEOWNERS`.
 
 On GitHub's runners, a change only to docs or tests takes about a second and
-a one-line Rust change in flot 108 s
+a one-line Rust change in flot 88 s
 ([what it costs](docs/ci.md#what-the-gate-costs)). What stays fixed between
 releases, which way the gate fails, and what an agent cannot get past are in
 [Trusting the gate](docs/trust.md).

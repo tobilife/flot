@@ -51,6 +51,29 @@ the outputs `verdict` and `receipt` name it and where it is.
 A shallow checkout is an `ERROR`: check out with `fetch-depth: 0`. With the
 default `fail-on`, `UNPROVEN` passes the job with a warning.
 
+**Pinning it.** A tag can be moved; a commit cannot. To run exactly the
+action you reviewed, name the commit the release's tag points at, which
+`git ls-remote https://github.com/tobilife/flot 'refs/tags/v0.7.1^{}'`
+prints, and keep the version beside it:
+
+```yaml
+      - uses: tobilife/flot/gate@<commit>   # v0.7.1
+```
+
+That commit also fixes the flot it installs: its `version` default, checked
+against the release's `.sha256` and its build provenance attestation.
+Dependabot keeps such a pin up to date, the comment too, with
+`.github/dependabot.yml`:
+
+```yaml
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+```
+
 A change with more mutants than one runner tests in the budget can be
 judged in shards, one runner each, and merged:
 
@@ -124,7 +147,7 @@ tests it reaches, not the size of the repository. Measured:
 | Change | Mutants | Where | Gate's cache | Time |
 |---|---|---|---|---|
 | only docs, tests or moved code ([#135](https://github.com/tobilife/flot/pull/135)) | 0 | GitHub's `ubuntu-latest` | | about 1 s: nothing is built |
-| one line of Rust ([#138](https://github.com/tobilife/flot/pull/138)) | 3 | GitHub's `ubuntu-latest` | from main | 108 s: build 13 s, tests 94 s, mutants 0 s |
+| one line of Rust ([#146](https://github.com/tobilife/flot/pull/146)) | 3 | GitHub's `ubuntu-latest` | from main | 88 s: build 16 s, tests 70 s, mutants under 1 s; the same change took 108 s before [#145](https://github.com/tobilife/flot/pull/145) ([#138](https://github.com/tobilife/flot/pull/138)) |
 | 12 files of Rust (`2489d22`), tests run as many at once as `RUST_TEST_THREADS` says ([#145](https://github.com/tobilife/flot/pull/145)) | 25 | 4 cores, WSL2 | built | 75 s, against 130 s before: tests alone 48 s to 28 s, mutants 44 s to 12 s |
 | 5 files of Rust ([#134](https://github.com/tobilife/flot/pull/134)) | 15 | GitHub's `ubuntu-latest` | none | 125 s: build 41 s |
 | 12 files of Rust ([#129](https://github.com/tobilife/flot/pull/129)) | 25 | 4 cores, WSL2 | none | 154 s |

@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-Latest release **0.7.1**: [Trusting the gate](docs/trust.md) says what stays fixed between releases and how to check a receipt without flot, and Rust mutants that cannot build are judged without a second build · [changelog](CHANGELOG.md)
+Latest release **0.7.2**: a one-line Rust change now takes the gate 88 s on GitHub's runners, as the schemata run tests as many at once as libtest does; the action's default on `UNPROVEN` and pinning it to a commit are spelled out · [changelog](CHANGELOG.md)
 
 </div>
 
@@ -88,7 +88,7 @@ has it, and comments on each line no test caught a mutant of:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # where HEAD left the base
-      - uses: tobilife/flot/gate@v0.7.1
+      - uses: tobilife/flot/gate@v0.7.2
         with:
           policy: .github/flot-gate.toml   # optional
 ```

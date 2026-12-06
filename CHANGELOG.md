@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.2
 
 The README says what the action does with `UNPROVEN` by default: it passes
 the job with a warning, and `fail-on` blocks it. [In CI](docs/ci.md) shows

@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-最新版本 **0.7.1**：[信任门禁](../trust.md)说明版本之间固定不变的内容和不用 flot 检查收据的方法；无法构建的 Rust 变异体不再二次构建即可判定 · [更新日志](../../CHANGELOG.md)
+最新版本 **0.7.2**：schemata 像 libtest 一样同时运行多个测试，GitHub 运行器上一行 Rust 改动 88 秒即可判定；写明了 action 默认如何处理 `UNPROVEN`，以及如何把它固定到一个提交 · [更新日志](../../CHANGELOG.md)
 
 </div>
 
@@ -85,7 +85,7 @@ flot gate --base origin/develop         # 相对另一个分支或提交
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # HEAD 离开 base 的位置
-      - uses: tobilife/flot/gate@v0.7.1
+      - uses: tobilife/flot/gate@v0.7.2
         with:
           policy: .github/flot-gate.toml   # 可选
 ```

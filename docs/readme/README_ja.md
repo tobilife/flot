@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-最新リリース **0.7.1**：[ゲートを信頼できるか](../trust.md)に、リリース間で固定されるものと flot なしでレシートを確かめる方法を書き、ビルドできない Rust のミュータントは再ビルドせずに判定します · [変更履歴](../../CHANGELOG.md)
+最新リリース **0.7.2**：スキーマタが libtest と同じだけテストを同時に走らせ、GitHub のランナーで Rust 一行の変更が 88 秒で判定されます。action が既定で `UNPROVEN` をどう扱うかと、コミットに固定する方法を書きました · [変更履歴](../../CHANGELOG.md)
 
 </div>
 
@@ -88,7 +88,7 @@ pull request では、action がゲートを実行し、ポリシーを base ブ
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # HEAD が base から分かれた地点
-      - uses: tobilife/flot/gate@v0.7.1
+      - uses: tobilife/flot/gate@v0.7.2
         with:
           policy: .github/flot-gate.toml   # 省略可
 ```

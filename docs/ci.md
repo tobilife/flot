@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # where HEAD left the base
-      - uses: tobilife/flot/gate@v0.7.1
+      - uses: tobilife/flot/gate@v0.7.2
         with:
           policy: .github/flot-gate.toml   # optional
 ```
@@ -53,11 +53,11 @@ default `fail-on`, `UNPROVEN` passes the job with a warning.
 
 **Pinning it.** A tag can be moved; a commit cannot. To run exactly the
 action you reviewed, name the commit the release's tag points at, which
-`git ls-remote https://github.com/tobilife/flot 'refs/tags/v0.7.1^{}'`
+`git ls-remote https://github.com/tobilife/flot 'refs/tags/v0.7.2^{}'`
 prints, and keep the version beside it:
 
 ```yaml
-      - uses: tobilife/flot/gate@<commit>   # v0.7.1
+      - uses: tobilife/flot/gate@<commit>   # v0.7.2
 ```
 
 That commit also fixes the flot it installs: its `version` default, checked
@@ -87,7 +87,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: tobilife/flot/gate@v0.7.1
+      - uses: tobilife/flot/gate@v0.7.2
         with:
           policy: .github/flot-gate.toml
           shard: ${{ matrix.shard }}/4
@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # the policy as the base has it
-      - uses: tobilife/flot/gate@v0.7.1
+      - uses: tobilife/flot/gate@v0.7.2
         with:
           policy: .github/flot-gate.toml
           merge: "true"
@@ -206,7 +206,7 @@ jobs:
       pull-requests: write   # for the comment
     steps:
       - uses: actions/checkout@v4
-      - uses: tobilife/flot@v0.7.1
+      - uses: tobilife/flot@v0.7.2
 ```
 
 The report goes to the job summary and, on a pull request, into one comment

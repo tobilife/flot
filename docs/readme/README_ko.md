@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-최신 릴리스 **0.7.1**: [게이트를 믿을 수 있는가](../trust.md)에 릴리스 사이에 고정되는 것과 flot 없이 영수증을 확인하는 법을 적었고, 빌드되지 않는 Rust 뮤턴트는 다시 빌드하지 않고 판정합니다 · [변경 기록](../../CHANGELOG.md)
+최신 릴리스 **0.7.2**: 스키마타가 테스트를 libtest만큼 동시에 돌려, GitHub 러너에서 Rust 한 줄 변경이 88초에 판정됩니다. action이 기본으로 `UNPROVEN`을 어떻게 다루는지와 커밋으로 고정하는 법을 적었습니다 · [변경 기록](../../CHANGELOG.md)
 
 </div>
 
@@ -88,7 +88,7 @@ pull request에서는 action이 gate를 돌리고, 정책을 base 브랜치의 �
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # HEAD가 base를 떠난 지점
-      - uses: tobilife/flot/gate@v0.7.1
+      - uses: tobilife/flot/gate@v0.7.2
         with:
           policy: .github/flot-gate.toml   # 선택
 ```

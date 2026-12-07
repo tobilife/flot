@@ -68,7 +68,10 @@ fn a_weak_test_fails_and_one_that_catches_every_mutant_passes_with_a_receipt() {
     if cfg!(unix) {
         // The schemata caught two; cargo-mutants found the third lives.
         assert_eq!(receipt.engines[1..], ["flot schemata"]);
-        assert!(log.contains("s  ran 3 mutants, 2 caught\n"), "{log}");
+        assert!(
+            log.contains(" unmutated, then 3 mutants they reached, 2 caught\n"),
+            "{log}"
+        );
         assert!(
             planned.contains("with true") && !planned.contains("with false"),
             "{planned}"

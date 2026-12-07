@@ -659,21 +659,26 @@ the environment `cargo test` gives them: the package's `CARGO_MANIFEST_DIR`
 and `CARGO_PKG_NAME`, and the `[env]` of cargo's configuration
 (`.cargo/config.toml` in the work tree and above it, then cargo's own), a
 variable already set kept unless the entry says `force`, and a `relative`
-one a path. The tests run once unmutated, noting which test
-reached which function, then each mutant runs on the tests that reached its function,
-and stops at the first test libtest says failed. A function reached by a
-thread a test started, or by a process it ran (a CLI's tests running its
-binary), is reached by no test by name. When two mutants or more would run
-a test binary whole for it, those mutants are first tried as the tests
-reached them, the binary whole, for as long as all the tests took
-unmutated and 2 s at least: most that a test catches, one does at once,
-and a mutant caught so needs nothing more. A try cut short at that time
-catches nothing, and what it did not catch is tested on as follows. When
-two or more left would still run a test binary whole, each test of that
+one a path. The tests run unmutated one test binary at a time, the one of
+the fewest tests first, noting which test reached which function. A
+function reached by a thread a test started, or by a process it ran (a
+CLI's tests running its binary), is reached by no test by name, and a
+mutant of it runs the binary whole. After each binary, the mutants it
+reached are tried on it, as its tests reached them, each stopped at the
+first test libtest says failed, for as long as its tests took unmutated
+and 2 s at least: most that a test catches, one does at once. A try cut
+short at that time catches nothing. The next binary runs only for the
+mutants left, so when one binary's tests catch every mutant, the others
+never run: a test of theirs that fails is not run, nor told, as with the
+tests near the change below. The policy's `rust.timeout_secs` bounds the
+runs unmutated of all the binaries together. When two mutants or more left
+after every binary would still run a test binary whole, each test of that
 binary runs alone, unmutated, tracing into a directory of its own, so
-whatever it started is its own; the function is then the tests' that reached it alone, and the
-whole binary's still when none did, when one of the binary's tests fails
-alone, or when the budget runs out before they have all run. On this
+whatever it started is its own; the function is then the tests' that
+reached it alone, and the whole binary's still when none did, when one of
+the binary's tests fails alone, or when the budget runs out before they
+have all run. Each mutant left then runs on the tests that reached its
+function, in every binary. On this
 repository, on 4 CPUs with the cache warm, a one-line change to
 `src/core/words.rs`, whose 3 mutants a test of the CLI's binary caught on
 the first try, took the gate 34.7 s instead of 65.9 s: its 946 tests no
@@ -692,8 +697,7 @@ is in, as `core::words::tests::counts` is for a mutant of
 unmutated, tracing, then on each mutant they reached; what a thread no test
 is named for reached, one of them did. When they catch every mutant, the
 whole of the tests never runs, which in a large crate is most of the
-gate's time. The rest of the mutants run as above, after the whole of the
-tests unmutated. A mutant in a binary's root file, as `src/lib.rs`, is near
+gate's time. The rest of the mutants run as above. A mutant in a binary's root file, as `src/lib.rs`, is near
 no test of it, as all are in its module; a binary is left out of this when
 all its tests, or more than 100, are near. When the
 tests near fail unmutated, or cannot be run, nothing is concluded from

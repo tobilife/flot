@@ -90,14 +90,14 @@ pub fn options() -> Opts {
         "{log}"
     );
     // Threads no test is named for reach triple: its 4 mutants are tried
-    // first on the whole binary, stopped at the first test that fails, not
-    // after the one that sleeps a minute, and no test needs to run alone.
+    // on the whole binary, stopped at the first test that fails, not after
+    // the one that sleeps a minute, and no test needs to run alone.
     assert!(
-        log.contains("s  tried 4 mutants before running tests alone, 4 caught\n"),
+        log.contains(" unmutated, then 6 mutants they reached, 6 caught\n"),
         "{log}"
     );
     assert!(!log.contains("alone, unmutated"), "{log}");
-    assert!(log.contains("s  ran 2 mutants, 2 caught\n"), "{log}");
+    assert!(!log.contains("s  ran 6 mutants"), "{log}");
     let each: Vec<&str> = log
         .lines()
         .filter(|line| line.contains("  mutant "))
@@ -202,7 +202,13 @@ fn a_policy_naming_the_test_threads_runs_the_mutants_with_them_and_an_arm_that_d
         log.contains("built in 2 tries, 1 mutant left out, 1 unviable, 3 test binaries\n"),
         "{log}"
     );
-    assert!(log.contains("s  ran 5 mutants, 4 caught\n"), "{log}");
+    // The library's tests catch the 4 mutants they reach; the fifth, which
+    // no test reaches, is not run again.
+    assert!(
+        log.contains(" unmutated, then 4 mutants they reached, 4 caught\n"),
+        "{log}"
+    );
+    assert!(!log.contains("s  ran 1 mutant"), "{log}");
     // `Default::default()` of a type with none builds no more alone than
     // in the schemata: it is unviable there, and cargo-mutants, left the
     // one mutant no test caught, does not build it again.
@@ -224,7 +230,10 @@ fn a_policy_naming_the_test_threads_runs_the_mutants_with_them_and_an_arm_that_d
     fixture.commit("no program");
     let gated = fixture.gate(&policy, None).unwrap();
     let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
-    assert!(log.contains("s  ran 4 mutants, 4 caught\n"), "{log}");
+    assert!(
+        log.contains(" unmutated, then 4 mutants they reached, 4 caught\n"),
+        "{log}"
+    );
 }
 
 #[test]
@@ -260,7 +269,7 @@ fn mutants_a_try_does_not_catch_in_its_time_run_on_the_tests_that_reached_them_a
     // tests run alone, and each mutant then runs the one that reached it,
     // not the whole binary.
     assert!(
-        log.contains("s  tried 4 mutants before running tests alone, 0 caught\n"),
+        log.contains(" unmutated, then 4 mutants they reached, 0 caught\n"),
         "{log}"
     );
     assert!(log.contains("s  ran 2 tests alone, unmutated\n"), "{log}");

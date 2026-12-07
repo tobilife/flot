@@ -17,8 +17,8 @@ use crate::core::words::counted;
 use super::trace::{self, Reached, NAMED};
 use super::{alone, Binary, Fast};
 
-/// The least time the mutants that would run a binary whole are tried in
-/// first, however short the tests ran unmutated.
+/// The least time the mutants are tried in on a binary, however short its
+/// tests ran unmutated.
 const TRIED_AT_LEAST: Duration = Duration::from_secs(2);
 
 /// The indexes of `mutants`, each in the function `functions` places it,
@@ -48,30 +48,43 @@ pub(super) fn tested(
         First::Not(said) => note(said),
     }
     if !functions.is_empty() {
-        let mut reached = match trace::baseline(fast, binaries, None) {
-            Ok(reached) => reached,
-            // Past the budget, what the tests near caught stands.
-            Err(error) if !caught.is_empty() && fast.left().is_zero() => {
-                note(format!("{error:#}"));
-                return Ok((caught, each));
+        let mut reached = Reached::none(binaries.len());
+        // Those a binary's try left open, cut short or not run: one every
+        // binary that reached it ran to the end on, no test failing, tells
+        // no more run again.
+        let mut unsettled = BTreeSet::new();
+        // One binary at a time, and the next only for what is left: a test
+        // of a binary not run, that would fail, is not run, nor told.
+        for at in order(fast, binaries) {
+            if functions.is_empty() {
+                break;
             }
-            Err(error) => return Err(error),
-        };
-        note("ran the tests unmutated".into());
-        if worth_alone(&reached, binaries, mutants, &functions) {
-            let (by, took, said) = tried(fast, binaries, &reached, mutants, &functions);
+            let spent = reached.took.iter().sum();
+            let one = match trace::baseline(fast, binaries, None, (Some(at), spent)) {
+                Ok(one) => one,
+                // Past the budget, what was caught stands.
+                Err(error) if !caught.is_empty() && fast.left().is_zero() => {
+                    note(format!("{error:#}"));
+                    return Ok((caught, each));
+                }
+                Err(error) => return Err(error),
+            };
+            let (by, took, open, said) = tried(fast, binaries, (at, &one), mutants, &functions);
             note(said);
             functions.retain(|&mutant, _| !by.contains(&(mutant as usize - 1)));
+            unsettled.extend(open);
             caught.extend(by);
             each.extend(took);
+            reached.add(at, one);
         }
+        functions.retain(|mutant, _| unsettled.contains(mutant));
         if worth_alone(&reached, binaries, mutants, &functions) {
             let whole = alone::whole(&reached, binaries, mutants, &functions);
             let ran = alone::attribute(fast, binaries, &mut reached, &whole)?;
             note(format!("ran {} alone, unmutated", counted(ran, "test")));
         }
         if !functions.is_empty() {
-            let (more, took) =
+            let (more, took, _) =
                 trace::run_mutants(fast, binaries, &reached, mutants, (&functions, None));
             note(format!(
                 "ran {}, {} caught",
@@ -98,37 +111,56 @@ fn worth_alone(
     whole.values().any(|&mutants| mutants >= alone::WORTH)
 }
 
-/// The mutants that would run a binary whole, tried first as the tests
-/// reached them, for as long as the tests took unmutated: most that a test
-/// catches, one does at once, and those need no test run alone. The
-/// indexes of those caught, what testing each took, and what it came to.
+/// The test binaries, those with the fewest tests first: the likeliest to
+/// run soonest, as far as can be told before they run. One that cannot be
+/// listed comes last, for its run unmutated to say why.
+fn order(fast: &Fast, binaries: &[Binary]) -> Vec<usize> {
+    let mut order: Vec<(usize, usize)> = binaries
+        .iter()
+        .enumerate()
+        .map(|(at, binary)| {
+            let listed = trace::listed(fast, binary, fast.left());
+            (listed.map_or(usize::MAX, |(_, tests)| tests.len()), at)
+        })
+        .collect();
+    order.sort();
+    order.into_iter().map(|(_, at)| at).collect()
+}
+
+/// The mutants the `at`th binary reached, as `one`, its run unmutated,
+/// has it, tried on it as its tests reached them, for as long as they took
+/// unmutated: most that a test catches, one does at once. The indexes of
+/// those caught, what testing each took, the numbers of those it did not
+/// run to the end on, caught or cut short or not run, and what it came to.
 fn tried(
     fast: &Fast,
     binaries: &[Binary],
-    reached: &Reached,
+    (at, one): (usize, &Reached),
     mutants: &[CargoMutant],
     functions: &BTreeMap<u32, u32>,
-) -> (BTreeSet<usize>, Vec<String>, String) {
-    let wholly: BTreeMap<u32, u32> = functions
+) -> (BTreeSet<usize>, Vec<String>, BTreeSet<u32>, String) {
+    let reached: BTreeMap<u32, u32> = functions
         .iter()
-        .filter(|(&mutant, &function)| {
-            let mutant = &mutants[mutant as usize - 1];
-            alone::wholly(reached, binaries, mutant, function)
-                .next()
-                .is_some()
-        })
+        .filter(|(_, function)| one.by.contains_key(function))
         .map(|(&mutant, &function)| (mutant, function))
         .collect();
-    let took: Duration = reached.took.iter().sum();
-    let until = Instant::now() + took.max(TRIED_AT_LEAST);
-    let (caught, each) =
-        trace::run_mutants(fast, binaries, reached, mutants, (&wholly, Some(until)));
+    let until = Instant::now() + one.took[at].max(TRIED_AT_LEAST);
+    let (caught, each, settled) =
+        trace::run_mutants(fast, binaries, one, mutants, (&reached, Some(until)));
+    let open = reached
+        .keys()
+        .filter(|mutant| !settled.contains(mutant))
+        .copied()
+        .collect();
+    let name = binaries[at].path.file_name().unwrap_or_default();
     let said = format!(
-        "tried {} before running tests alone, {} caught",
-        counted(wholly.len(), "mutant"),
+        "ran the {} of {} unmutated, then {} they reached, {} caught",
+        counted(one.tests[at].len(), "test"),
+        name.to_string_lossy(),
+        counted(reached.len(), "mutant"),
         caught.len()
     );
-    (caught, each, said)
+    (caught, each, open, said)
 }
 
 /// What running the tests near the change first came to: the indexes of
@@ -225,7 +257,8 @@ fn ran(
     if count == 0 {
         return Ok(First::Not("no test is near the change alone".into()));
     }
-    let mut reached: Reached = trace::baseline(fast, binaries, Some(&near))?;
+    let mut reached: Reached =
+        trace::baseline(fast, binaries, Some(&near), (None, Duration::ZERO))?;
     // Only those tests ran: what a thread no test is named for reached,
     // one of them did.
     for by in reached.by.values_mut() {
@@ -234,7 +267,8 @@ fn ran(
         }
     }
     reached.tests = near.into_iter().map(Arc::new).collect();
-    let (caught, each) = trace::run_mutants(fast, binaries, &reached, mutants, (functions, None));
+    let (caught, each, _) =
+        trace::run_mutants(fast, binaries, &reached, mutants, (functions, None));
     let said = format!(
         "ran the {} near the change, which caught {}",
         counted(count, "test"),

@@ -42,7 +42,7 @@ fn when_the_tests_near_catch_every_mutant_the_rest_never_run() {
         log.contains("s  ran the 1 test near the change, which caught 4 mutants\n"),
         "{log}"
     );
-    assert!(!log.contains("ran the tests unmutated"), "{log}");
+    assert!(!log.contains(" unmutated, then "), "{log}");
 }
 
 #[test]
@@ -53,8 +53,10 @@ fn what_the_tests_near_do_not_catch_all_the_tests_run_on() {
         log.contains("s  ran the 1 test near the change, which caught 2 mutants\n"),
         "{log}"
     );
-    assert!(log.contains("s  ran the tests unmutated\n"), "{log}");
-    assert!(log.contains("s  ran 2 mutants, 2 caught\n"), "{log}");
+    assert!(
+        log.contains(" unmutated, then 2 mutants they reached, 2 caught\n"),
+        "{log}"
+    );
 }
 
 #[test]
@@ -112,4 +114,32 @@ fn what_the_tests_near_caught_stands_when_the_budget_runs_out_in_the_rest() {
     );
     let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
     assert!(log.contains("s  the gate ran past its budget"), "{log}");
+}
+
+#[test]
+fn a_binary_whose_tests_catch_every_mutant_leaves_the_others_unrun() {
+    let fixture = Fixture::new();
+    fixture.edit(
+        "pub fn add",
+        "pub fn double(x: u32) -> u32 {\n    x * 2\n}\n\npub fn add",
+    );
+    // A test of the library fails: the test step's to tell, not the gate's.
+    fixture.edit(
+        "        assert_eq!(super::add(2, 3), 5);\n    }",
+        "        assert_eq!(super::add(2, 3), 5);\n    }\n\n    #[test]\n    fn fails() {\n        panic!(\"failed\");\n    }",
+    );
+    fixture.write(
+        "tests/it.rs",
+        "#[test]\nfn doubles() {\n    assert_eq!(gated::double(3), 6);\n}\n",
+    );
+    fixture.commit("double");
+    let log = log(&fixture);
+    // The binary of the fewest tests runs first, and catches every mutant.
+    assert!(
+        log.contains("s  ran the 1 test of it-")
+            && log.contains(" unmutated, then 4 mutants they reached, 4 caught\n"),
+        "{log}"
+    );
+    assert!(!log.contains("do not pass unmutated"), "{log}");
+    assert!(!log.contains("s  ran the 2 tests of "), "{log}");
 }

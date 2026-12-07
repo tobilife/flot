@@ -13,6 +13,8 @@ use super::super::{named, past_budget, OutOfTime};
 use super::{command, test_args, watched, Binary, Fast, TRACE};
 
 mod run;
+#[cfg(test)]
+mod tests;
 
 #[cfg(all(test, unix))]
 pub(super) use run::{failed, failed_line};
@@ -29,6 +31,29 @@ pub(super) struct Reached {
     pub(super) took: Vec<Duration>,
     /// The tests of each binary.
     pub(super) tests: Vec<Arc<BTreeSet<String>>>,
+}
+
+impl Reached {
+    /// What `binaries` test binaries reached before any ran.
+    pub(super) fn none(binaries: usize) -> Reached {
+        Reached {
+            by: BTreeMap::new(),
+            took: vec![Duration::ZERO; binaries],
+            tests: vec![Arc::default(); binaries],
+        }
+    }
+
+    /// Add what the `at`th binary reached, as `one`, a baseline of it
+    /// alone, has it.
+    pub(super) fn add(&mut self, at: usize, one: Reached) {
+        for (function, mut by) in one.by {
+            if let Some(tests) = by.remove(&at) {
+                self.by.entry(function).or_default().insert(at, tests);
+            }
+        }
+        self.took[at] = one.took[at];
+        self.tests[at] = one.tests[at].clone();
+    }
 }
 
 /// The most tests named to a binary; past it, it runs them all.
@@ -72,12 +97,14 @@ pub(super) fn listed(
 /// Run each binary unmutated, as the policy runs the tests, noting which
 /// test reached which function: refused when one fails, and an
 /// [`OutOfTime`] when they run past the policy's time for a mutant's tests,
-/// or the budget. With `only`, each binary runs only those of its tests it
-/// names, and none when it names none.
+/// less what `spent` runs unmutated took already, or the budget. With
+/// `only`, each binary runs only those of its tests it names, and none when
+/// it names none; with `at`, that binary alone runs.
 pub(super) fn baseline(
     fast: &Fast,
     binaries: &[Binary],
     only: Option<&[BTreeSet<String>]>,
+    (at, spent): (Option<usize>, Duration),
 ) -> Result<Reached> {
     let traces = fast.cache.join("trace");
     if traces.exists() {
@@ -93,13 +120,13 @@ pub(super) fn baseline(
         .policy
         .rust
         .timeout_secs
-        .map(|secs| Instant::now() + Duration::from_secs(secs))
+        .map(|secs| Instant::now() + Duration::from_secs(secs).saturating_sub(spent))
         .filter(|bound| *bound < fast.deadline);
     let until = bound.unwrap_or(fast.deadline);
     let left = || until.saturating_duration_since(Instant::now());
     for (index, binary) in binaries.iter().enumerate() {
         let picked = only.map(|only| &only[index]);
-        if picked.is_some_and(BTreeSet::is_empty) {
+        if picked.is_some_and(BTreeSet::is_empty) || at.is_some_and(|at| at != index) {
             reached.took.push(Duration::ZERO);
             reached.tests.push(Arc::default());
             continue;

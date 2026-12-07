@@ -51,17 +51,22 @@ pub(in crate::engine::gate::schemata) fn failed_line(
 }
 
 /// Whether a test of `binary`, the `at`th, run as `args` say, caught
-/// `mutant` before `until`: the first that fails stops the rest.
+/// `mutant` before `until`: the first that fails stops the rest. None when
+/// the tests did not run to their end, cut short or not run at all.
 fn catches(
     fast: &Fast,
     reached: &Reached,
     (at, binary): (usize, &Binary),
     (args, until): (&[String], Option<Instant>),
     mutant: u32,
-) -> bool {
+) -> Option<bool> {
     let mut timeout = timeout(fast.policy.rust.timeout_secs, reached.took[at]).min(fast.left());
     if let Some(until) = until {
         timeout = timeout.min(until.saturating_duration_since(Instant::now()));
+    }
+    // With no time left, no test can say it failed in time.
+    if timeout.is_zero() {
+        return None;
     }
     let mut env = env(binary);
     env.insert(MUTANT.into(), mutant.to_string());
@@ -86,20 +91,29 @@ fn catches(
         &stop,
         Some(&lines),
     );
-    saw.load(Ordering::SeqCst) || ran.is_ok_and(|ran| failed(&ran))
+    if saw.load(Ordering::SeqCst) {
+        return Some(true);
+    }
+    match ran {
+        Ok(ran) if failed(&ran) => Some(true),
+        Ok(ran) if !ran.timed_out && !ran.interrupted => Some(false),
+        _ => None,
+    }
 }
 
-/// The indexes of `mutants` a test caught, of those `functions` places,
-/// each mutant's number by its function's, and what testing each took.
-/// Tried `until` a time, none is tested past it, and only what was caught
-/// is told: the rest is left to test again.
+/// The mutants a test caught, of those `functions` places, each mutant's
+/// number by its function's, as indexes of `mutants`; what testing each
+/// took; and the numbers of those every binary that reached them ran to
+/// the end on without a test failing. Tried `until` a time, none is tested
+/// past it, and only what was caught is told: the rest is left to test
+/// again.
 pub(in crate::engine::gate::schemata) fn run_mutants(
     fast: &Fast,
     binaries: &[Binary],
     reached: &Reached,
     mutants: &[CargoMutant],
     (functions, until): (&BTreeMap<u32, u32>, Option<Instant>),
-) -> (BTreeSet<usize>, Vec<String>) {
+) -> (BTreeSet<usize>, Vec<String>, BTreeSet<u32>) {
     let work: Vec<(u32, &BTreeMap<usize, Tests>)> = functions
         .iter()
         .filter_map(|(&mutant, function)| Some((mutant, reached.by.get(function)?)))
@@ -124,7 +138,7 @@ pub(in crate::engine::gate::schemata) fn run_mutants(
                         .filter(|(&at, _)| package.is_none_or(|p| p == binaries[at].package))
                         .collect();
                     by.sort_by_key(|&(&at, _)| (reached.took[at], at));
-                    let (mut runs, mut whole) = (0, 0);
+                    let (mut runs, mut whole, mut cut) = (0, 0, false);
                     let caught = by.into_iter().any(|(&at, tests)| {
                         runs += 1;
                         let mut words = Vec::new();
@@ -137,7 +151,10 @@ pub(in crate::engine::gate::schemata) fn run_mutants(
                         }
                         let each = threads::each(&binaries[at], cores, fast.jobs);
                         words.extend(threads::bounded(&args, each));
-                        catches(fast, reached, (at, &binaries[at]), (&words, until), mutant)
+                        let caught =
+                            catches(fast, reached, (at, &binaries[at]), (&words, until), mutant);
+                        cut |= caught.is_none();
+                        caught == Some(true)
                     });
                     let note = format!(
                         "{:>7.1}s  mutant {mutant} {} in {runs} runs, {whole} of whole binaries",
@@ -145,7 +162,7 @@ pub(in crate::engine::gate::schemata) fn run_mutants(
                         if caught { "caught" } else { "not caught" }
                     );
                     let mut done = done.lock().unwrap();
-                    done.push((mutant, caught, note));
+                    done.push((mutant, caught, cut, note));
                     (fast.tell)(&Step::Schemata {
                         done: done.len(),
                         of: work.len(),
@@ -156,6 +173,7 @@ pub(in crate::engine::gate::schemata) fn run_mutants(
         }
     });
     let mut done = done.into_inner().unwrap();
+    let settled = done.iter().filter(|d| !d.1 && !d.2).map(|d| d.0).collect();
     done.retain(|d| d.1 || until.is_none());
     done.sort();
     let caught = done
@@ -163,5 +181,5 @@ pub(in crate::engine::gate::schemata) fn run_mutants(
         .filter(|d| d.1)
         .map(|d| d.0 as usize - 1)
         .collect();
-    (caught, done.into_iter().map(|d| d.2).collect())
+    (caught, done.into_iter().map(|d| d.3).collect(), settled)
 }

@@ -38,7 +38,7 @@ pub(super) fn whole(
 
 /// The binaries `mutant`, in `function`, would run whole: those of its
 /// package that a thread or a process no test is named for reached it in.
-pub(super) fn wholly<'a>(
+fn wholly<'a>(
     reached: &'a Reached,
     binaries: &'a [Binary],
     mutant: &'a CargoMutant,

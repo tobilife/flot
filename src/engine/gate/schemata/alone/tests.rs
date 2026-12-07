@@ -213,7 +213,7 @@ fn a_mutant_counts_the_binaries_it_ran_whole_until_one_caught_it() {
     );
     let mutants = [mutant(Some("a")), mutant(Some("a"))];
     let functions = BTreeMap::from([(1, 1), (2, 2)]);
-    let (caught, notes) = run_mutants(&fast, &binaries, &reached, &mutants, (&functions, None));
+    let (caught, notes, _) = run_mutants(&fast, &binaries, &reached, &mutants, (&functions, None));
     assert_eq!(caught, BTreeSet::from([0, 1]));
     assert!(
         notes[0].ends_with("mutant 1 caught in 2 runs, 2 of whole binaries"),
@@ -237,12 +237,13 @@ fn a_mutant_tried_until_a_time_is_not_run_past_it_and_told_only_when_caught() {
     // Its time past, the binary that would catch it does not run.
     let failing = [binary("a", libtest(dir.path(), true))];
     let tried = (&functions, Some(Instant::now()));
-    let (caught, notes) = run_mutants(&fast, &failing, &reached(by.clone(), &[]), &mutants, tried);
+    let (caught, notes, _) =
+        run_mutants(&fast, &failing, &reached(by.clone(), &[]), &mutants, tried);
     assert!(caught.is_empty() && notes.is_empty(), "{notes:?}");
     // In time, one no test caught is left to test again, untold.
     let passing = [binary("a", libtest(dir.path(), false))];
     let until = Some(Instant::now() + Duration::from_secs(30));
-    let (caught, notes) = run_mutants(
+    let (caught, notes, _) = run_mutants(
         &fast,
         &passing,
         &reached(by, &[]),
@@ -250,4 +251,35 @@ fn a_mutant_tried_until_a_time_is_not_run_past_it_and_told_only_when_caught() {
         (&functions, until),
     );
     assert!(caught.is_empty() && notes.is_empty(), "{notes:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_try_tells_the_mutants_every_binary_ran_to_the_end_apart_from_those_cut_short() {
+    let dir = tempfile::tempdir().unwrap();
+    let policy = parse_policy("").unwrap();
+    let (cache, stop) = (dir.path().join("cache"), StopSignal::default());
+    let fast = fast(&policy, &cache, Duration::from_secs(30), &stop);
+    let reached = reached(BTreeMap::from([(1, BTreeMap::from([(0, None)]))]), &[]);
+    let (mutants, functions) = ([mutant(Some("a"))], BTreeMap::from([(1, 1)]));
+    let at = |secs| Some(Instant::now() + Duration::from_millis(secs));
+    // Its binary passes to the end: not caught, and nothing more to run.
+    let passing = [binary("a", libtest(dir.path(), false))];
+    let (caught, _, settled) = run_mutants(
+        &fast,
+        &passing,
+        &reached,
+        &mutants,
+        (&functions, at(30_000)),
+    );
+    assert!(caught.is_empty());
+    assert_eq!(settled, BTreeSet::from([1]));
+    // Its binary still runs at the try's time: cut short, left open.
+    let slow = dir.path().join("slow");
+    std::fs::write(&slow, "#!/bin/sh\nsleep 5\n").unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&slow, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let slow = [binary("a", slow)];
+    let (caught, _, settled) = run_mutants(&fast, &slow, &reached, &mutants, (&functions, at(300)));
+    assert!(caught.is_empty() && settled.is_empty(), "{settled:?}");
 }

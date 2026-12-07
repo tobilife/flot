@@ -118,6 +118,8 @@ pub fn test(pit: &Pit, scratch: &Scratch) -> Result<Pitted> {
     let xml = reports.join("mutations.xml");
     let read = match std::fs::read_to_string(&xml) {
         Ok(text) => text,
+        // PIT writes no report when it made no mutant.
+        Err(_) if ran.succeeded() => String::new(),
         Err(_) if ran.timed_out => {
             let while_ = format!("PIT tested the mutants; its log is {}", log.display());
             return Err(past_budget(policy, &while_).into());

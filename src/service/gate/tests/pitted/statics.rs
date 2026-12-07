@@ -86,3 +86,27 @@ fn what_pit_leaves_out_as_static_is_mutated_again_and_what_survives_proves_nothi
     assert_eq!(receipt.scope.unproven.len(), 1, "{receipt:#?}");
     assert_eq!(receipt.scope.unproven[0].reason, "PIT made no mutant of its changed lines, and the budget ran out when PIT ran again to mutate what runs as a class is initialized (its filter FSTATI off)");
 }
+
+#[test]
+fn no_report_from_a_pit_that_ran_is_no_mutant() {
+    let fixture = fixture(&[""]);
+    let gated = fixture
+        .gate(&fixture.policy(&policy("none", 60)), None)
+        .unwrap();
+    let receipt = &gated.envelope.receipt;
+    assert_eq!(receipt.verdict, Verdict::Unproven, "{receipt:#?}");
+    assert!(receipt.mutants.is_empty(), "{receipt:#?}");
+    let unproven: Vec<&str> = receipt
+        .scope
+        .unproven
+        .iter()
+        .map(|u| u.path.as_str())
+        .collect();
+    assert_eq!(
+        unproven,
+        [
+            "src/main/java/a/package-info.java",
+            "src/main/java/a/Age.java"
+        ]
+    );
+}

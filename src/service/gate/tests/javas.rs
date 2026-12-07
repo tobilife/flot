@@ -147,4 +147,21 @@ fn a_lambda_pit_takes_for_static_is_judged_and_a_static_initializer_proves_nothi
         unproven[0].1.starts_with("its mutants on line 8 are of code PIT mutates only with its filter of static initializers (FSTATI) off"),
         "{unproven:?}"
     );
+
+    // A file of no code the class's initialization runs, as `javap` reads
+    // its class: PIT does not run again.
+    fixture.git(&["branch", "-f", "main", "HEAD"]);
+    let named = "src/main/java/com/example/age/Named.java";
+    fixture.write(
+        named,
+        "package com.example.age;\n\npublic interface Named {\n    String name();\n}\n",
+    );
+    fixture.commit("a name");
+    let gated = fixture.gate(&policy, None).unwrap();
+    let receipt = &gated.envelope.receipt;
+    assert_eq!(receipt.verdict, Verdict::Unproven, "{receipt:#?}");
+    assert_eq!(receipt.scope.unproven[0].path, named);
+    let out = gated.path.parent().unwrap();
+    assert!(out.join("javap.log").exists());
+    assert!(!out.join("pit-statics.log").exists());
 }

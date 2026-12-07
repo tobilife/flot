@@ -199,5 +199,9 @@ pub fn mutation(reported: &Reported) -> String {
     format!("{words} in {class}.{}", reported.method)
 }
 
+mod initialized;
+
+pub use initialized::initialized;
+
 #[cfg(test)]
 mod tests;

@@ -16,7 +16,8 @@ use super::{short, Fixture};
 /// `-Dflot.reports` says: the negation caught, the boundary not. A line
 /// with `->` is a lambda PIT's filter of static initializers leaves out:
 /// mutated only when the profile turns the filter off, and then only it is.
-/// `fail` fails, and `statics-fail` with the filter off; `sleep` sleeps
+/// `none` writes no report, as PIT when it makes no mutant; `fail` fails,
+/// and `statics-fail` with the filter off; `sleep` sleeps
 /// past any budget before it writes, and `statics-sleep` with the filter
 /// off; `unstarted` writes the second as not
 /// started; `partial` does, then sleeps past any budget.
@@ -31,6 +32,8 @@ statics = "<value>-FSTATI</value>" in pom
 if mode == "fail" or (mode == "statics-fail" and statics):
     print("one line\nthe last line said")
     sys.exit(1)
+if mode == "none":
+    sys.exit(0)
 if mode == "sleep" or (mode == "statics-sleep" and statics):
     time.sleep(600)
 reports = [a.split("=", 1)[1] for a in args if a.startswith("-Dflot.reports=")][0]

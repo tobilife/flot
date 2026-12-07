@@ -17,7 +17,61 @@ use anyhow::{Context, Result};
 
 use crate::core::mutants::pit::{self, Status};
 
-use super::{changed, maven, profiled, Pit, Pitted};
+use super::{changed, maven, named, profiled, quoted, run, Pit, Pitted};
+
+/// Those of `quiet`, each file's class and source, whose changed lines
+/// may run as their class is initialized: in a static initializer or a
+/// lambda it makes, as `javap` reads the class and those inside it from
+/// the build in the project at `dir`. A file whose classes it cannot read
+/// is kept, so PIT runs again for it.
+fn initializing<'a>(
+    pit: &Pit,
+    dir: &Path,
+    quiet: &BTreeMap<&'a String, &'a (String, String)>,
+) -> BTreeMap<&'a String, &'a (String, String)> {
+    let log = named(pit.out, pit.project, "javap.log");
+    let read = |class: &str| -> Option<Vec<(u32, u32)>> {
+        let (package, name) = class.rsplit_once('.').unwrap_or(("", class));
+        let at = dir.join("target/classes").join(package.replace('.', "/"));
+        let mut files: Vec<String> = std::fs::read_dir(&at)
+            .ok()?
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .filter(|file| {
+                file.strip_suffix(".class").is_some_and(|stem| {
+                    stem == name
+                        || stem
+                            .strip_prefix(name)
+                            .is_some_and(|rest| rest.starts_with('$'))
+                })
+            })
+            .map(|file| quoted(&at.join(file).to_string_lossy()))
+            .collect();
+        files.sort();
+        if files.is_empty() {
+            return None;
+        }
+        let script = format!(
+            "\"${{JAVA_HOME:+$JAVA_HOME/bin/}}javap\" -p -l {}",
+            files.join(" ")
+        );
+        let ran = run(&script, dir, &log, pit.left(), pit.stop).ok()?;
+        let text = std::fs::read_to_string(&log).ok()?;
+        ran.succeeded().then(|| pit::initialized(&text))
+    };
+    quiet
+        .iter()
+        .filter(|(file, (class, _))| {
+            read(class).is_none_or(|lines| {
+                pit.ranges[file.as_str()].iter().any(|&(from, to)| {
+                    lines
+                        .iter()
+                        .any(|&(first, last)| from <= last && first <= to)
+                })
+            })
+        })
+        .map(|(&file, &classes)| (file, classes))
+        .collect()
+}
 
 /// What a run of PIT with the filter off says of `file`: a reason when it
 /// did not run.
@@ -36,18 +90,21 @@ pub(super) fn again(
     quiet: &BTreeMap<&String, &(String, String)>,
     pitted: &mut Pitted,
 ) -> Result<()> {
+    let quiet = &initializing(pit, dir, quiet);
+    if quiet.is_empty() {
+        return Ok(());
+    }
     let classes: Vec<&str> = quiet.values().map(|(class, _)| class.as_str()).collect();
     let profile = profiled(pom, &pit.policy.java, &classes, pit.jobs, &["-FSTATI"])?;
     let path = dir.join("pom.xml");
     std::fs::write(&path, profile).with_context(|| format!("cannot write {}", path.display()))?;
     let (ran, reports, log) = maven(pit, dir, "pit-statics")?;
     let read = std::fs::read_to_string(reports.join("mutations.xml"));
-    let how = match (&read, ran.timed_out, ran.succeeded()) {
-        (_, true, _) => Some("the budget ran out".to_string()),
-        (Err(_), false, _) | (Ok(_), false, false) => {
-            Some(format!("it failed; its log is {}", log.display()))
-        }
-        (Ok(_), false, true) => None,
+    // PIT writes no report when it made no mutant.
+    let how = match (ran.timed_out, ran.succeeded()) {
+        (true, _) => Some("the budget ran out".to_string()),
+        (false, false) => Some(format!("it failed; its log is {}", log.display())),
+        (false, true) => None,
     };
     if let Some(how) = how {
         pitted.unmutated.retain(|file| !quiet.contains_key(file));

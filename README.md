@@ -173,7 +173,7 @@ merged, judged once by 0.7.2, as they came: 22 `PASS`, 21 `FAIL`, 46
    and the policy with `CODEOWNERS`.
 
 On GitHub's runners, a change only to docs or tests takes about a second and
-a one-line Rust change in flot 20 s in a file with tests of its own and 94 s
+a one-line Rust change in flot 15 s in a file with tests of its own and 32 s
 in one without ([what it costs](docs/ci.md#what-the-gate-costs)). What
 stays fixed between releases, which way the gate fails, and what an agent
 cannot get past are in [Trusting the gate](docs/trust.md).

@@ -13,6 +13,9 @@ together, as before. On this repository, with the cache warm on 4 CPUs, a
 one-line change to a file with no tests of its own took 9.9 s instead of
 34.2 s, with the same verdict and the same mutants caught: the CLI's
 binary caught them, and the library's 745 tests no longer ran (#167).
+On GitHub's runners, with the gate's cache from main, the same change
+took the gate 32 s instead of 94 s on 0.7.5 (#169 against #163), and a
+one-line change to a file with tests of its own 15 s (#168).
 
 On the schemata, the mutants that would run a test binary whole, as those
 of a function only a thread or a process no test is named for reached, are

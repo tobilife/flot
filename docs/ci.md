@@ -147,6 +147,8 @@ tests it reaches, not the size of the repository. Measured:
 | Change | Mutants | Where | Gate's cache | Time |
 |---|---|---|---|---|
 | only docs, tests or moved code ([#135](https://github.com/tobilife/flot/pull/135)) | 0 | GitHub's `ubuntu-latest` | | about 1 s: nothing is built |
+| one line of a Rust file with tests of its own, after [#167](https://github.com/tobilife/flot/pull/167) ([#168](https://github.com/tobilife/flot/pull/168)) | 5 | GitHub's `ubuntu-latest` | from main | 15 s: build 14 s; the tests near the change caught every mutant in under 1 s |
+| one line of a Rust file with no tests of its own, #146's change after [#167](https://github.com/tobilife/flot/pull/167) ([#169](https://github.com/tobilife/flot/pull/169)) | 3 | GitHub's `ubuntu-latest` | from main | 32 s: build 15 s, tests 16 s, a binary at a time until one caught every mutant, mutants under 1 s |
 | one line of a Rust file with tests of its own, 0.7.5 ([#162](https://github.com/tobilife/flot/pull/162)) | 5 | GitHub's `ubuntu-latest` | from main | 20 s: build 19 s; the tests near the change caught every mutant in under 1 s |
 | one line of a Rust file with no tests of its own, #146's change on 0.7.5 ([#163](https://github.com/tobilife/flot/pull/163)) | 3 | GitHub's `ubuntu-latest` | from main | 94 s: build 14 s, tests 79 s, mutants under 1 s |
 | one line of Rust, 0.7.1 ([#146](https://github.com/tobilife/flot/pull/146)) | 3 | GitHub's `ubuntu-latest` | from main | 88 s: build 16 s, tests 70 s, mutants under 1 s; the same change took 108 s before [#145](https://github.com/tobilife/flot/pull/145) ([#138](https://github.com/tobilife/flot/pull/138)) |

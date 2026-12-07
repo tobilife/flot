@@ -33,20 +33,14 @@ fn initializing<'a>(
     let read = |class: &str| -> Option<Vec<(u32, u32)>> {
         let (package, name) = class.rsplit_once('.').unwrap_or(("", class));
         let at = dir.join("target/classes").join(package.replace('.', "/"));
-        let mut files: Vec<String> = std::fs::read_dir(&at)
+        let listed: Vec<String> = std::fs::read_dir(&at)
             .ok()?
             .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-            .filter(|file| {
-                file.strip_suffix(".class").is_some_and(|stem| {
-                    stem == name
-                        || stem
-                            .strip_prefix(name)
-                            .is_some_and(|rest| rest.starts_with('$'))
-                })
-            })
+            .collect();
+        let files: Vec<String> = pit::class_files(name, &listed)
+            .iter()
             .map(|file| quoted(&at.join(file).to_string_lossy()))
             .collect();
-        files.sort();
         if files.is_empty() {
             return None;
         }
@@ -61,13 +55,7 @@ fn initializing<'a>(
     quiet
         .iter()
         .filter(|(file, (class, _))| {
-            read(class).is_none_or(|lines| {
-                pit.ranges[file.as_str()].iter().any(|&(from, to)| {
-                    lines
-                        .iter()
-                        .any(|&(first, last)| from <= last && first <= to)
-                })
-            })
+            read(class).is_none_or(|lines| pit::meet(&pit.ranges[file.as_str()], &lines))
         })
         .map(|(&file, &classes)| (file, classes))
         .collect()

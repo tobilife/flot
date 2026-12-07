@@ -10,6 +10,18 @@ repository, with the cache warm on 4 CPUs, a one-line change to a file
 with tests of its own took 3.0 s instead of 33.6 s. When those tests catch
 every mutant, a test elsewhere that fails is no longer run by the gate.
 
+PIT runs again with its filter of static initializers off only for a
+changed Java file whose changed lines are in its class's static
+initializer or a lambda it makes, as `javap -p -l` reads them; 0.7.4 ran it
+for every changed file with no mutant on its changed lines. On the 20
+commons-cli changes of the study of public changes, 6 run it instead of
+13, with the same verdicts, in 237 s instead of 301 s; the slowest took
+30 s instead of 57 s.
+
+A change whose Java classes PIT makes no mutant of at all, as an interface
+of only declarations, is `UNPROVEN`, no longer an `ERROR`: PIT writes no
+report then, which the gate took for PIT failing.
+
 ## 0.7.4
 
 A mutant in code a `cfg` leaves out of `cargo test` here, in a file it

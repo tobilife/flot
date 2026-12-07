@@ -29,6 +29,34 @@ pub fn initialized(text: &str) -> Vec<(u32, u32)> {
     runs
 }
 
+/// Of `files`, the names of the files of a directory, those of the class
+/// `name`'s and those inside it, `name$*.class`, sorted.
+pub fn class_files(name: &str, files: &[String]) -> Vec<String> {
+    let mut of: Vec<String> = files
+        .iter()
+        .filter(|file| {
+            file.strip_suffix(".class").is_some_and(|stem| {
+                stem == name
+                    || stem
+                        .strip_prefix(name)
+                        .is_some_and(|rest| rest.starts_with('$'))
+            })
+        })
+        .cloned()
+        .collect();
+    of.sort();
+    of
+}
+
+/// Whether a run of `runs` shares a line with one of `others`.
+pub fn meet(runs: &[(u32, u32)], others: &[(u32, u32)]) -> bool {
+    runs.iter().any(|&(from, to)| {
+        others
+            .iter()
+            .any(|&(first, last)| from <= last && first <= to)
+    })
+}
+
 /// The run of `lines`, of a member that initializes, added to `runs`.
 fn close(lines: Option<Vec<u32>>, runs: &mut Vec<(u32, u32)>) {
     let lines = lines.unwrap_or_default();
@@ -39,7 +67,7 @@ fn close(lines: Option<Vec<u32>>, runs: &mut Vec<(u32, u32)>) {
 
 #[cfg(test)]
 mod tests {
-    use super::initialized;
+    use super::{class_files, initialized, meet};
 
     const JAVAP: &str = "Compiled from \"Rules.java\"
 public interface a.Rules {
@@ -85,5 +113,38 @@ public final class a.Limits {
         );
         assert!(initialized("  static {};\n}\n").is_empty());
         assert!(initialized("").is_empty());
+        // A line deeper in that ends with `;` declares nothing.
+        let deeper =
+            "  static {};\n    LineNumberTable:\n      line 3: 0\n   x;\n      line 9: 2\n";
+        assert_eq!(initialized(deeper), [(3, 9)]);
+    }
+
+    #[test]
+    fn the_files_of_a_class_are_its_own_and_those_inside_it() {
+        let files: Vec<String> = [
+            "A$1.class",
+            "A.class",
+            "AB.class",
+            "A.java",
+            "A$B.class",
+            "B$A.class",
+        ]
+        .map(String::from)
+        .into();
+        assert_eq!(
+            class_files("A", &files),
+            ["A$1.class", "A$B.class", "A.class"]
+        );
+        assert!(class_files("C", &files).is_empty());
+    }
+
+    #[test]
+    fn runs_meet_when_they_share_a_line() {
+        assert!(meet(&[(5, 7)], &[(7, 9)]));
+        assert!(meet(&[(5, 7)], &[(1, 5)]));
+        assert!(meet(&[(1, 2), (6, 6)], &[(4, 8)]));
+        assert!(!meet(&[(5, 7)], &[(8, 9)]));
+        assert!(!meet(&[(5, 7)], &[(1, 4)]));
+        assert!(!meet(&[], &[(1, 4)]));
     }
 }

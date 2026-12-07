@@ -201,7 +201,7 @@ pub fn mutation(reported: &Reported) -> String {
 
 mod initialized;
 
-pub use initialized::initialized;
+pub use initialized::{class_files, initialized, meet};
 
 #[cfg(test)]
 mod tests;

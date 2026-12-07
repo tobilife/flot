@@ -349,17 +349,23 @@ runs and what only it calls, since a static initializer runs once in a JVM,
 before PIT puts a mutant in. That leaves out a lambda kept in a static
 field of a type of the project's too, as each of commons-cli's
 `Converter`s, though its tests run it as any other. So for a changed file
-PIT made no mutant of on its changed lines, the gate runs PIT again on
-those files' classes with the filter off (`pit-statics.log`), and judges
+PIT made no mutant of on its changed lines, whose changed lines are in the
+lines of its class's static initializer or a lambda it makes, as `javap
+-p -l` reads them from the build (`javap.log`; a file whose classes it
+cannot read is run again too), the gate runs PIT again on those files'
+classes with the filter off (`pit-statics.log`), and judges
 the mutants of their changed lines: one a test caught, or one no test ran,
 as ever; one the tests ran and did not catch, which may be of code that ran
 only before it was put in, proves nothing, and its file is unproven, naming
 its lines. When that run fails, or the budget runs out in it, the file is
-unproven, saying so. It costs a second run of PIT, only when a changed file
-has no mutant on its changed lines.
+unproven, saying so. It costs a second run of PIT, only for such files: on
+the 20 commons-cli changes of the study of public changes, 6 ran it, and
+the 20 took 237 s together, against 301 s when every file with no mutant
+on its changed lines ran it.
 
 A changed file PIT makes no mutant of either way, as `package-info.java` or
-one of only declarations, is unproven. Tests that fail unmutated, and code
+one of only declarations, is unproven; PIT writes no report when it makes
+no mutant at all, which the gate reads as none. Tests that fail unmutated, and code
 that does not build, are an `ERROR` that shows Maven's log.
 
 ## The policy

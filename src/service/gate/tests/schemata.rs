@@ -89,22 +89,22 @@ pub fn options() -> Opts {
         log.contains("built in 2 tries, 4 mutants left out, 0 unviable, 1 test binary\n"),
         "{log}"
     );
-    assert!(log.contains("s  ran 6 mutants, 6 caught\n"), "{log}");
-    // Threads no test is named for reach triple: the binary's tests run
-    // alone first, so its mutants run the three tests that reached it,
-    // not the whole binary, stopped at the first that fails, not after
-    // the one that sleeps a minute.
-    assert!(log.contains("s  ran 7 tests alone, unmutated\n"), "{log}");
+    // Threads no test is named for reach triple: its 4 mutants are tried
+    // first on the whole binary, stopped at the first test that fails, not
+    // after the one that sleeps a minute, and no test needs to run alone.
+    assert!(
+        log.contains("s  tried 4 mutants before running tests alone, 4 caught\n"),
+        "{log}"
+    );
+    assert!(!log.contains("alone, unmutated"), "{log}");
+    assert!(log.contains("s  ran 2 mutants, 2 caught\n"), "{log}");
     let each: Vec<&str> = log
         .lines()
         .filter(|line| line.contains("  mutant "))
         .collect();
     assert_eq!(each.len(), 6, "{log}");
-    assert!(
-        each.iter()
-            .all(|line| line.ends_with(", 0 of whole binaries")),
-        "{log}"
-    );
+    let whole = |line: &&&str| line.ends_with(", 1 of whole binaries");
+    assert_eq!(each.iter().filter(whole).count(), 4, "{log}");
     for line in &each {
         assert!(line.contains(" caught in 1 runs, "), "{log}");
         let secs: f64 = line
@@ -225,4 +225,54 @@ fn a_policy_naming_the_test_threads_runs_the_mutants_with_them_and_an_arm_that_d
     let gated = fixture.gate(&policy, None).unwrap();
     let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
     assert!(log.contains("s  ran 4 mutants, 4 caught\n"), "{log}");
+}
+
+#[test]
+fn mutants_a_try_does_not_catch_in_its_time_run_on_the_tests_that_reached_them_alone() {
+    let fixture = Fixture::new();
+    fixture.edit(
+        "#[cfg(test)]",
+        "pub fn triple(x: u32) -> u32 {
+    x * 3
+}
+
+#[cfg(test)]",
+    );
+    fixture.edit(
+        "        assert_eq!(super::add(2, 3), 5);\n    }",
+        "        assert_eq!(super::add(2, 3), 5);
+    }
+
+    #[test]
+    fn triples_in_a_thread_slowly_mutated() {
+        if std::env::var(\"FLOT_SCHEMATA_MUTANT\").is_ok_and(|m| m != \"0\") {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+        assert_eq!(std::thread::spawn(|| super::triple(3)).join().unwrap(), 9);
+    }",
+    );
+    fixture.commit("triple");
+    let gated = fixture.gate(&fixture.policy(""), None).unwrap();
+    let receipt = &gated.envelope.receipt;
+    assert_eq!(receipt.verdict, Verdict::Pass, "{receipt:#?}");
+    let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
+    // The test that reaches triple sleeps past the 2 s the try has: its
+    // tests run alone, and each mutant then runs the one that reached it,
+    // not the whole binary.
+    assert!(
+        log.contains("s  tried 4 mutants before running tests alone, 0 caught\n"),
+        "{log}"
+    );
+    assert!(log.contains("s  ran 2 tests alone, unmutated\n"), "{log}");
+    assert!(log.contains("s  ran 4 mutants, 4 caught\n"), "{log}");
+    let each: Vec<&str> = log
+        .lines()
+        .filter(|line| line.contains("  mutant "))
+        .collect();
+    assert_eq!(each.len(), 4, "{log}");
+    assert!(
+        each.iter()
+            .all(|line| line.ends_with(" caught in 1 runs, 0 of whole binaries")),
+        "{log}"
+    );
 }

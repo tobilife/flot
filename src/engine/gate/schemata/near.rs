@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
 
@@ -15,6 +16,10 @@ use crate::core::words::counted;
 
 use super::trace::{self, Reached, NAMED};
 use super::{alone, Binary, Fast};
+
+/// The least time the mutants that would run a binary whole are tried in
+/// first, however short the tests ran unmutated.
+const TRIED_AT_LEAST: Duration = Duration::from_secs(2);
 
 /// The indexes of `mutants`, each in the function `functions` places it,
 /// that a test caught, and what testing each took: the tests near the
@@ -53,21 +58,77 @@ pub(super) fn tested(
             Err(error) => return Err(error),
         };
         note("ran the tests unmutated".into());
-        let whole = alone::whole(&reached, binaries, mutants, &functions);
-        if whole.values().any(|&mutants| mutants >= alone::WORTH) {
+        if worth_alone(&reached, binaries, mutants, &functions) {
+            let (by, took, said) = tried(fast, binaries, &reached, mutants, &functions);
+            note(said);
+            functions.retain(|&mutant, _| !by.contains(&(mutant as usize - 1)));
+            caught.extend(by);
+            each.extend(took);
+        }
+        if worth_alone(&reached, binaries, mutants, &functions) {
+            let whole = alone::whole(&reached, binaries, mutants, &functions);
             let ran = alone::attribute(fast, binaries, &mut reached, &whole)?;
             note(format!("ran {} alone, unmutated", counted(ran, "test")));
         }
-        let (more, took) = trace::run_mutants(fast, binaries, &reached, mutants, &functions);
-        note(format!(
-            "ran {}, {} caught",
-            counted(functions.len(), "mutant"),
-            more.len()
-        ));
-        caught.extend(more);
-        each.extend(took);
+        if !functions.is_empty() {
+            let (more, took) =
+                trace::run_mutants(fast, binaries, &reached, mutants, (&functions, None));
+            note(format!(
+                "ran {}, {} caught",
+                counted(functions.len(), "mutant"),
+                more.len()
+            ));
+            caught.extend(more);
+            each.extend(took);
+        }
     }
     Ok((caught, each))
+}
+
+/// Whether running a binary's tests alone is worth it for `mutants`, each
+/// in the function `functions` places it: [`alone::WORTH`] of them would
+/// run it whole.
+fn worth_alone(
+    reached: &Reached,
+    binaries: &[Binary],
+    mutants: &[CargoMutant],
+    functions: &BTreeMap<u32, u32>,
+) -> bool {
+    let whole = alone::whole(reached, binaries, mutants, functions);
+    whole.values().any(|&mutants| mutants >= alone::WORTH)
+}
+
+/// The mutants that would run a binary whole, tried first as the tests
+/// reached them, for as long as the tests took unmutated: most that a test
+/// catches, one does at once, and those need no test run alone. The
+/// indexes of those caught, what testing each took, and what it came to.
+fn tried(
+    fast: &Fast,
+    binaries: &[Binary],
+    reached: &Reached,
+    mutants: &[CargoMutant],
+    functions: &BTreeMap<u32, u32>,
+) -> (BTreeSet<usize>, Vec<String>, String) {
+    let wholly: BTreeMap<u32, u32> = functions
+        .iter()
+        .filter(|(&mutant, &function)| {
+            let mutant = &mutants[mutant as usize - 1];
+            alone::wholly(reached, binaries, mutant, function)
+                .next()
+                .is_some()
+        })
+        .map(|(&mutant, &function)| (mutant, function))
+        .collect();
+    let took: Duration = reached.took.iter().sum();
+    let until = Instant::now() + took.max(TRIED_AT_LEAST);
+    let (caught, each) =
+        trace::run_mutants(fast, binaries, reached, mutants, (&wholly, Some(until)));
+    let said = format!(
+        "tried {} before running tests alone, {} caught",
+        counted(wholly.len(), "mutant"),
+        caught.len()
+    );
+    (caught, each, said)
 }
 
 /// What running the tests near the change first came to: the indexes of
@@ -173,7 +234,7 @@ fn ran(
         }
     }
     reached.tests = near.into_iter().map(Arc::new).collect();
-    let (caught, each) = trace::run_mutants(fast, binaries, &reached, mutants, functions);
+    let (caught, each) = trace::run_mutants(fast, binaries, &reached, mutants, (functions, None));
     let said = format!(
         "ran the {} near the change, which caught {}",
         counted(count, "test"),

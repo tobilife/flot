@@ -20,8 +20,7 @@ use super::{command, test_args, watched, Binary, Fast, TRACE};
 pub(super) const WORTH: usize = 2;
 
 /// How many of `mutants`, each in the function `functions` places it,
-/// would run each binary whole: one of its package that a thread or a
-/// process no test is named for reached.
+/// would run each binary whole.
 pub(super) fn whole(
     reached: &Reached,
     binaries: &[Binary],
@@ -29,15 +28,32 @@ pub(super) fn whole(
     functions: &BTreeMap<u32, u32>,
 ) -> BTreeMap<usize, usize> {
     let mut whole = BTreeMap::new();
-    for (&mutant, function) in functions {
-        let package = mutants[mutant as usize - 1].package.as_deref();
-        for (&at, tests) in reached.by.get(function).into_iter().flatten() {
-            if tests.is_none() && package.is_none_or(|p| p == binaries[at].package) {
-                *whole.entry(at).or_default() += 1;
-            }
+    for (&mutant, &function) in functions {
+        for at in wholly(reached, binaries, &mutants[mutant as usize - 1], function) {
+            *whole.entry(at).or_default() += 1;
         }
     }
     whole
+}
+
+/// The binaries `mutant`, in `function`, would run whole: those of its
+/// package that a thread or a process no test is named for reached it in.
+pub(super) fn wholly<'a>(
+    reached: &'a Reached,
+    binaries: &'a [Binary],
+    mutant: &'a CargoMutant,
+    function: u32,
+) -> impl Iterator<Item = usize> + 'a {
+    let package = mutant.package.as_deref();
+    reached
+        .by
+        .get(&function)
+        .into_iter()
+        .flatten()
+        .filter(move |(&at, tests)| {
+            tests.is_none() && package.is_none_or(|p| p == binaries[at].package)
+        })
+        .map(|(&at, _)| at)
 }
 
 /// What running one test alone came to: the functions it reached, or none

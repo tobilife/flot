@@ -664,9 +664,14 @@ reached which function, then each mutant runs on the tests that reached its func
 and stops at the first test libtest says failed. A function reached by a
 thread a test started, or by a process it ran (a CLI's tests running its
 binary), is reached by no test by name. When two mutants or more would run
-a test binary whole for it, each test of that binary first runs alone,
-unmutated, tracing into a directory of its own, so whatever it started is
-its own; the function is then the tests' that reached it alone, and the
+a test binary whole for it, those mutants are first tried as the tests
+reached them, the binary whole, for as long as all the tests took
+unmutated and 2 s at least: most that a test catches, one does at once,
+and a mutant caught so needs nothing more. A try cut short at that time
+catches nothing, and what it did not catch is tested on as follows. When
+two or more left would still run a test binary whole, each test of that
+binary runs alone, unmutated, tracing into a directory of its own, so
+whatever it started is its own; the function is then the tests' that reached it alone, and the
 whole binary's still when none did, when one of the binary's tests fails
 alone, or when the budget runs out before they have all run. Tests run alone
 as many at once as libtest runs them in their binary: `RUST_TEST_THREADS`

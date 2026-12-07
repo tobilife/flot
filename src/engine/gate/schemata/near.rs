@@ -42,8 +42,16 @@ pub(super) fn tested(
         }
         First::Not(said) => note(said),
     }
-    if !functions.is_empty() && !(fast.left().is_zero() && !caught.is_empty()) {
-        let mut reached = trace::baseline(fast, binaries, None)?;
+    if !functions.is_empty() {
+        let mut reached = match trace::baseline(fast, binaries, None) {
+            Ok(reached) => reached,
+            // Past the budget, what the tests near caught stands.
+            Err(error) if !caught.is_empty() && fast.left().is_zero() => {
+                note(format!("{error:#}"));
+                return Ok((caught, each));
+            }
+            Err(error) => return Err(error),
+        };
         note("ran the tests unmutated".into());
         let whole = alone::whole(&reached, binaries, mutants, &functions);
         if whole.values().any(|&mutants| mutants >= alone::WORTH) {
@@ -75,8 +83,9 @@ pub(super) enum First {
 }
 
 /// The tests near `mutants`, each in the function `functions` places it,
-/// of each binary built in `copy`: those of the modules they are in. None
-/// for a binary all of whose tests, or more than [`NAMED`], are near.
+/// of each binary built in `copy`: those of the modules they are in, but
+/// its root. None for a binary all of whose tests, or more than [`NAMED`],
+/// are near.
 pub(super) fn picked(
     copy: &Path,
     binaries: &[Binary],
@@ -96,6 +105,8 @@ pub(super) fn picked(
                 .map(|&mutant| &mutants[mutant as usize - 1])
                 .filter(|m| m.package.as_ref().is_none_or(|p| *p == binary.package))
                 .filter_map(|m| module_of(root, &m.file))
+                // The root's tests are all of them: none is nearer.
+                .filter(|module| !module.is_empty())
                 .collect();
             let near = nearby(tests, &modules);
             match near.len() > NAMED || near.len() == tests.len() {
@@ -163,3 +174,6 @@ fn ran(
     );
     Ok(First::Ran { caught, each, said })
 }
+
+#[cfg(test)]
+mod tests;

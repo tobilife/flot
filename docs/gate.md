@@ -678,8 +678,9 @@ unmutated, tracing, then on each mutant they reached; what a thread no test
 is named for reached, one of them did. When they catch every mutant, the
 whole of the tests never runs, which in a large crate is most of the
 gate's time. The rest of the mutants run as above, after the whole of the
-tests unmutated. A binary is left out of this when all its tests, or more
-than 100, are near: a mutant in its root file is near all of them. When the
+tests unmutated. A mutant in a binary's root file, as `src/lib.rs`, is near
+no test of it, as all are in its module; a binary is left out of this when
+all its tests, or more than 100, are near. When the
 tests near fail unmutated, or cannot be run, nothing is concluded from
 them, and the whole of the tests runs as before. So when the tests near the
 change catch every mutant, a test elsewhere that fails is not run, nor

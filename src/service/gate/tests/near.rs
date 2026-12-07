@@ -3,8 +3,9 @@
 //! run on, as before.
 
 use crate::core::gate::Verdict;
+use crate::core::mutants::Tested;
 
-use super::Fixture;
+use super::{short, Fixture};
 
 /// `a`, whose own test catches only some of the mutants of `double`, and
 /// `b`, whose test catches the rest.
@@ -65,4 +66,50 @@ fn tests_near_that_fail_unmutated_conclude_nothing() {
         log.contains("s  ran the tests near the change, which failed: the tests of "),
         "{log}"
     );
+}
+
+/// Before the budget ran out in the whole of the tests, unmutated, what the
+/// tests near caught stands, and the rest is untested.
+#[test]
+fn what_the_tests_near_caught_stands_when_the_budget_runs_out_in_the_rest() {
+    let fixture = fixture("assert_eq!(super::double(3), 6);");
+    fixture.edit(
+        "#[cfg(test)]",
+        "pub fn seven() -> u32 {\n    7\n}\n\n#[cfg(test)]",
+    );
+    fixture.edit(
+        "        assert_eq!(super::add(2, 3), 5);\n    }",
+        "        assert_eq!(super::add(2, 3), 5);\n    }\n\n    #[test]\n    fn waits() {\n        std::thread::sleep(std::time::Duration::from_secs(600));\n    }",
+    );
+    fixture.commit("seven, and a test that waits");
+    fixture.git(&["branch", "-f", "main", "HEAD~2"]);
+    let (_, gated) = short(
+        |budget| {
+            let policy = format!("budget_secs = {budget}\n[rust]\ntimeout_secs = 900");
+            fixture.gate(&fixture.policy(&policy), None)
+        },
+        |gated| {
+            gated.as_ref().is_ok_and(|gated| {
+                let receipt = &gated.envelope.receipt;
+                receipt.mutants.len() == 4 && receipt.untested.len() == 2
+            })
+        },
+    );
+    let gated = gated.unwrap();
+    let receipt = &gated.envelope.receipt;
+    assert_eq!(receipt.verdict, Verdict::Unproven, "{receipt:#?}");
+    assert!(
+        receipt
+            .mutants
+            .iter()
+            .all(|m| m.file == "src/a.rs" && m.result == Tested::Caught),
+        "{receipt:#?}"
+    );
+    assert!(
+        receipt.untested.iter().all(|m| m.contains("seven")),
+        "{:?}",
+        receipt.untested
+    );
+    let log = std::fs::read_to_string(gated.path.with_file_name("schemata.log")).unwrap();
+    assert!(log.contains("s  the gate ran past its budget"), "{log}");
 }

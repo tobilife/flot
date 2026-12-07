@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+On GitHub's runners, with the gate's cache from main, a one-line Rust
+change in flot takes the gate 20 s on 0.7.5 in a file with tests of its
+own, whose tests near the change catch its mutants (#162), and 94 s in a
+file with none, where the whole of the tests still runs (#163; #146
+measured 88 s for the same change on 0.7.1).
+
 ## 0.7.5
 
 On the schemata, the tests of the modules a change's mutants are in run

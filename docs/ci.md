@@ -147,7 +147,9 @@ tests it reaches, not the size of the repository. Measured:
 | Change | Mutants | Where | Gate's cache | Time |
 |---|---|---|---|---|
 | only docs, tests or moved code ([#135](https://github.com/tobilife/flot/pull/135)) | 0 | GitHub's `ubuntu-latest` | | about 1 s: nothing is built |
-| one line of Rust ([#146](https://github.com/tobilife/flot/pull/146)) | 3 | GitHub's `ubuntu-latest` | from main | 88 s: build 16 s, tests 70 s, mutants under 1 s; the same change took 108 s before [#145](https://github.com/tobilife/flot/pull/145) ([#138](https://github.com/tobilife/flot/pull/138)) |
+| one line of a Rust file with tests of its own, 0.7.5 ([#162](https://github.com/tobilife/flot/pull/162)) | 5 | GitHub's `ubuntu-latest` | from main | 20 s: build 19 s; the tests near the change caught every mutant in under 1 s |
+| one line of a Rust file with no tests of its own, #146's change on 0.7.5 ([#163](https://github.com/tobilife/flot/pull/163)) | 3 | GitHub's `ubuntu-latest` | from main | 94 s: build 14 s, tests 79 s, mutants under 1 s |
+| one line of Rust, 0.7.1 ([#146](https://github.com/tobilife/flot/pull/146)) | 3 | GitHub's `ubuntu-latest` | from main | 88 s: build 16 s, tests 70 s, mutants under 1 s; the same change took 108 s before [#145](https://github.com/tobilife/flot/pull/145) ([#138](https://github.com/tobilife/flot/pull/138)) |
 | 12 files of Rust (`2489d22`), tests run as many at once as `RUST_TEST_THREADS` says ([#145](https://github.com/tobilife/flot/pull/145)) | 25 | 4 cores, WSL2 | built | 75 s, against 130 s before: tests alone 48 s to 28 s, mutants 44 s to 12 s |
 | 5 files of Rust ([#134](https://github.com/tobilife/flot/pull/134)) | 15 | GitHub's `ubuntu-latest` | none | 125 s: build 41 s |
 | 12 files of Rust ([#129](https://github.com/tobilife/flot/pull/129)) | 25 | 4 cores, WSL2 | none | 154 s |
@@ -162,7 +164,9 @@ goes to four things: building every mutant at once as
 alone, once, each test of a binary whose tests reach the changed code
 through a thread or a process (flot's CLI tests run its binary, so in
 flot that is most of them); and running each mutant on the tests that reach
-it. The least it can take is a build and one run of the tests.
+it. The least it can take is a build and one run of the tests of the
+changed module, when those catch every mutant
+([#162](https://github.com/tobilife/flot/pull/162)).
 
 **When the budget runs out.** `budget_secs` (3600 s by default) bounds the
 whole gate. Past it, a change with a mutant no test caught is `FAIL`, and

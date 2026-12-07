@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+On the schemata, the tests run unmutated one test binary at a time, the
+one of the fewest tests first, and the mutants each reached are tried on it
+right after; the next binary runs only for the mutants left. When one
+binary's tests catch every mutant, the others never run, and a test of
+theirs that fails is not run, nor told, as #158 has it for the tests near
+the change: the gate judges mutants, and the tests are the test step's to
+run. `rust.timeout_secs` bounds the runs unmutated of all the binaries
+together, as before. On this repository, with the cache warm on 4 CPUs, a
+one-line change to a file with no tests of its own took 9.9 s instead of
+34.2 s, with the same verdict and the same mutants caught: the CLI's
+binary caught them, and the library's 745 tests no longer ran (#167).
+
 On the schemata, the mutants that would run a test binary whole, as those
 of a function only a thread or a process no test is named for reached, are
 tried first as the tests reached them, for as long as all the tests took

@@ -667,22 +667,23 @@ mutant of it runs the binary whole. After each binary, the mutants it
 reached are tried on it, as its tests reached them, each stopped at the
 first test libtest says failed, for as long as its tests took unmutated
 and 2 s at least: most that a test catches, one does at once. A try cut
-short at that time catches nothing. The next binary runs only for the
-mutants left, so when one binary's tests catch every mutant, the others
-never run: a test of theirs that fails is not run, nor told, as with the
-tests near the change below. The policy's `rust.timeout_secs` bounds the
-runs unmutated of all the binaries together. When two mutants or more left
-after every binary would still run a test binary whole, each test of that
-binary runs alone, unmutated, tracing into a directory of its own, so
-whatever it started is its own; the function is then the tests' that
-reached it alone, and the whole binary's still when none did, when one of
-the binary's tests fails alone, or when the budget runs out before they
-have all run. Each mutant left then runs on the tests that reached its
-function, in every binary. On this
-repository, on 4 CPUs with the cache warm, a one-line change to
-`src/core/words.rs`, whose 3 mutants a test of the CLI's binary caught on
-the first try, took the gate 34.7 s instead of 65.9 s: its 946 tests no
-longer ran alone (27.6 s). Tests run alone
+short at that time catches nothing, and its mutant is left open. The next
+binary runs only for the mutants left, so when one binary's tests catch
+every mutant, the others never run: a test of theirs that fails is not run,
+nor told, as with the tests near the change below. A mutant every binary
+that reached it ran to the end on, no test failing, is not run again: that
+tells no more. The policy's `rust.timeout_secs` bounds the runs unmutated of
+all the binaries together. When two mutants or more left open after every
+binary would still run a test binary whole, each test of that binary runs
+alone, unmutated, tracing into a directory of its own, so whatever it
+started is its own; the function is then the tests' that reached it alone,
+and the whole binary's still when none did, when one of the binary's tests
+fails alone, or when the budget runs out before they have all run. Each
+mutant left open then runs on the tests that reached its function, in every
+binary. On this repository, on 4 CPUs with the cache warm, a one-line change
+to `src/core/words.rs`, whose 3 mutants the tests of the CLI's binary caught
+on their first try, took the gate 9.9 s instead of 65.9 s: the library's 745
+tests no longer ran, nor 946 tests alone. Tests run alone
 as many at once as libtest runs them in their binary: `RUST_TEST_THREADS`
 as cargo's `[env]` or the gate's environment sets it, else one a core. Each
 mutant's tests run with that many threads shared among the mutants run at

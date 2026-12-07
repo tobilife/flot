@@ -169,6 +169,21 @@ fix, it is a `FAIL`: 19 mutants, 11 caught, 7 missed, 1 timed out.
 StrykerJS 9's vitest runner refused the older vitest of 6 of ufo's 20
 commits; the study then ran StrykerJS 8, which judged 5 of them.
 
+**Run again with 0.7.4.** The same 100, as `run.sh` runs them, by the 0.7.4
+release (its Linux build, checked against its checksum), on the same
+machine: 24 `PASS`, 21 `FAIL`, 45 `UNPROVEN`, 10 `ERROR`
+([results-0.7.4.txt](study/public-changes/results-0.7.4.txt): language,
+repository, commit, policy, exit code, seconds). Four verdicts changed, each
+by a fix this study led to: httparse's `a51172d` from `FAIL` to `UNPROVEN`
+(#154, #155), in 21 s instead of 52 s; ufo's `0181677` from `ERROR` to
+`FAIL` (#150); commons-cli's `03960a4` and `8010193` from `UNPROVEN` to
+`PASS` (#156). No other verdict changed. The 10 `ERROR`s are still
+humanize's, now the policy's: the gate's checkout installs it since #151,
+and its tests then need the `benchmark` fixture of its test extras, which
+the preregistered policy does not install. With them, the 10 come to 4
+`PASS`, 1 `FAIL` and 5 `UNPROVEN` with 0.7.4 too: 28 `PASS`, 22 `FAIL`,
+50 `UNPROVEN` and no `ERROR` of the 100.
+
 **Agents.** 6 of the 100 changes name an agent as co-author, all in
 commons-cli: 5 with Claude (4 `UNPROVEN`, 1 `PASS`) and one Copilot
 Autofix, the overflow fix above, a `FAIL` whose one missed mutant is

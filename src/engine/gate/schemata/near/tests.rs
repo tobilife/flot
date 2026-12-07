@@ -74,3 +74,22 @@ fn the_tests_near_are_those_of_the_modules_of_the_mutants_of_each_binary_s_packa
     let listed = [tests("a", 2)];
     assert!(picked("/other".as_ref(), &elsewhere, &listed, &mutants, &functions)[0].is_empty());
 }
+
+/// cargo names a root as the file system resolves it, as `/private/var`
+/// for `/var` on macOS.
+#[cfg(unix)]
+#[test]
+fn a_root_is_found_in_the_copy_through_a_link() {
+    let dir = tempfile::tempdir().unwrap();
+    let copy = dir.path().join("copy");
+    std::fs::create_dir_all(copy.join("src")).unwrap();
+    std::fs::write(copy.join("src/lib.rs"), "").unwrap();
+    std::os::unix::fs::symlink(&copy, dir.path().join("link")).unwrap();
+    let mut linked = binary("p", "src/lib.rs");
+    linked.root = dir.path().join("link/src/lib.rs");
+    let copy = copy.canonicalize().unwrap();
+    let mutants = [mutant("src/a.rs", "p")];
+    let functions = BTreeMap::from([(1, 1)]);
+    let near = picked(&copy, &[linked], &[tests("a", 2)], &mutants, &functions);
+    assert_eq!(near[0].len(), 2);
+}

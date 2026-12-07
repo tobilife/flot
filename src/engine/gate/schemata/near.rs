@@ -97,7 +97,13 @@ pub(super) fn picked(
         .iter()
         .zip(tests)
         .map(|(binary, tests)| {
-            let Some(root) = binary.root.strip_prefix(copy).ok().and_then(Path::to_str) else {
+            // cargo names the root as the file system resolves it, as
+            // `/private/var` for `/var` on macOS.
+            let resolved = binary
+                .root
+                .canonicalize()
+                .unwrap_or_else(|_| binary.root.clone());
+            let Some(root) = resolved.strip_prefix(copy).ok().and_then(Path::to_str) else {
                 return BTreeSet::new();
             };
             let modules: BTreeSet<String> = functions
@@ -152,7 +158,8 @@ fn ran(
         );
         tests.push(names);
     }
-    let near = picked(copy, binaries, &tests, mutants, functions);
+    let copy = copy.canonicalize()?;
+    let near = picked(&copy, binaries, &tests, mutants, functions);
     let count: usize = near.iter().map(BTreeSet::len).sum();
     if count == 0 {
         return Ok(First::Not("no test is near the change alone".into()));

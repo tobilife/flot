@@ -14,7 +14,7 @@ use super::{command, test_args, watched, Binary, Fast, TRACE};
 
 mod run;
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(super) use run::{failed, failed_line};
 pub(super) use run::{run_mutants, timeout};
 

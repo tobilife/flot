@@ -1,5 +1,6 @@
 //! Tests run alone: which functions they name, which binaries are worth
-//! it, and what a test that fails alone, or a budget spent, leaves.
+//! it, what a test that fails alone, or a budget spent, leaves, and how
+//! many binaries a mutant then runs whole.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -10,6 +11,8 @@ use crate::core::gate::{parse_policy, Policy};
 use crate::core::mutants::CargoMutant;
 use crate::engine::exec::StopSignal;
 
+#[cfg(unix)]
+use super::super::trace::run_mutants;
 use super::super::trace::Reached;
 use super::super::{Binary, Fast};
 use super::{name, run, whole};
@@ -170,4 +173,54 @@ fn nothing_runs_alone_past_the_budget_or_once_stopped() {
     assert!(run(&stopped, (0, &none), &reached, &tests)
         .unwrap()
         .is_empty());
+}
+
+/// A test binary that says, as libtest does, that a test failed, or
+/// passes.
+#[cfg(unix)]
+fn libtest(dir: &Path, fails: bool) -> PathBuf {
+    let path = dir.join(format!("libtest-{fails}"));
+    let body = if fails {
+        "printf '\\ntest result: FAILED.\\n'\nexit 101"
+    } else {
+        "exit 0"
+    };
+    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+#[cfg(unix)]
+#[test]
+fn a_mutant_counts_the_binaries_it_ran_whole_until_one_caught_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let policy = parse_policy("").unwrap();
+    let (cache, stop) = (dir.path().join("cache"), StopSignal::default());
+    let fast = fast(&policy, &cache, Duration::from_secs(30), &stop);
+    let binaries = [
+        binary("a", libtest(dir.path(), false)),
+        binary("a", libtest(dir.path(), true)),
+    ];
+    // Function 1 runs both binaries whole; function 2 names the first's
+    // test, and runs the second whole.
+    let reached = reached(
+        BTreeMap::from([
+            (1, BTreeMap::from([(0, None), (1, None)])),
+            (2, BTreeMap::from([(0, set(&["t::a"])), (1, None)])),
+        ]),
+        &["t::a"],
+    );
+    let mutants = [mutant(Some("a")), mutant(Some("a"))];
+    let functions = BTreeMap::from([(1, 1), (2, 2)]);
+    let (caught, notes) = run_mutants(&fast, &binaries, &reached, &mutants, &functions);
+    assert_eq!(caught, BTreeSet::from([0, 1]));
+    assert!(
+        notes[0].ends_with("mutant 1 caught in 2 runs, 2 of whole binaries"),
+        "{notes:?}"
+    );
+    assert!(
+        notes[1].ends_with("mutant 2 caught in 2 runs, 1 of whole binaries"),
+        "{notes:?}"
+    );
 }

@@ -673,7 +673,11 @@ two or more left would still run a test binary whole, each test of that
 binary runs alone, unmutated, tracing into a directory of its own, so
 whatever it started is its own; the function is then the tests' that reached it alone, and the
 whole binary's still when none did, when one of the binary's tests fails
-alone, or when the budget runs out before they have all run. Tests run alone
+alone, or when the budget runs out before they have all run. On this
+repository, on 4 CPUs with the cache warm, a one-line change to
+`src/core/words.rs`, whose 3 mutants a test of the CLI's binary caught on
+the first try, took the gate 34.7 s instead of 65.9 s: its 946 tests no
+longer ran alone (27.6 s). Tests run alone
 as many at once as libtest runs them in their binary: `RUST_TEST_THREADS`
 as cargo's `[env]` or the gate's environment sets it, else one a core. Each
 mutant's tests run with that many threads shared among the mutants run at

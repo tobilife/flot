@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+On the schemata, the mutants that would run a test binary whole, as those
+of a function only a thread or a process no test is named for reached, are
+tried first as the tests reached them, for as long as all the tests took
+unmutated and 2 s at least; only what that does not catch has the binary's
+tests run alone. On this repository, with the cache warm on 4 CPUs, a
+one-line change to a file with no tests of its own took 34.7 s instead of
+65.9 s, with the same verdict and the same mutants caught: its 946 tests no
+longer ran alone (#166).
+
 On GitHub's runners, with the gate's cache from main, a one-line Rust
 change in flot takes the gate 20 s on 0.7.5 in a file with tests of its
 own, whose tests near the change catch its mutants (#162), and 94 s in a

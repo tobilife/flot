@@ -87,7 +87,7 @@ fn element(mutation: &str, name: &str) -> Result<Option<String>> {
     let Some(at) = mutation.find(&open) else {
         return Ok(None);
     };
-    let start = at + open.len();
+    let start = at + open.len(); // probe: time the gate on 0.7.5
     let end = mutation[start..]
         .find(&format!("</{name}>"))
         .with_context(|| format!("<{name}> is not closed"))?;

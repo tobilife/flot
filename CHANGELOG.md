@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.5
 
 On the schemata, the tests of the modules a change's mutants are in run
 first, unmutated and then on each mutant they reach; the whole of the tests

@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-최신 릴리스 **0.7.4**: `cfg`가 빼거나 `if cfg!`가 실행하지 않는 코드의 뮤턴트를 놓친 것이 아니라 증명할 수 없는 것으로 판정하고, PIT가 static initializer로 보고 변형하지 않은 Java 코드(commons-cli의 `Converter` 등)를 다시 돌려 판정합니다. [공개 프로젝트의 머지된 변경 100개](../case-studies.md#100-merged-changes-as-they-came)를 골라내지 않고 판정했습니다 · [변경 기록](../../CHANGELOG.md)
+최신 릴리스 **0.7.5**: 스키마타가 Rust 변경이 있는 모듈의 테스트를 먼저 돌리고, 그 테스트가 놓친 뮤턴트에 대해서만 전체 테스트를 돌립니다(자기 테스트가 있는 파일의 한 줄 변경: 33.6초 → 3.0초). PIT는 `javap`가 정적 초기화를 보여 주는 곳에서만 두 번째로 실행됩니다. [공개 프로젝트의 머지된 변경 100개](../case-studies.md#100-merged-changes-as-they-came)를 골라내지 않고 판정했고, 0.7.4로 다시 판정했습니다 · [변경 기록](../../CHANGELOG.md)
 
 </div>
 
@@ -88,7 +88,7 @@ pull request에서는 action이 gate를 돌리고, 정책을 base 브랜치의 �
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # HEAD가 base를 떠난 지점
-      - uses: tobilife/flot/gate@v0.7.4
+      - uses: tobilife/flot/gate@v0.7.5
         with:
           policy: .github/flot-gate.toml   # 선택
 ```

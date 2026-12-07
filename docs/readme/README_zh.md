@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-最新版本 **0.7.4**：`cfg` 排除或 `if cfg!` 从不执行的代码中的变异体，判为无法证明而非漏检；PIT 视为静态初始化而未变异的 Java 代码（如 commons-cli 的 `Converter`）会再运行一次来判定；[公开项目合并的 100 个改动](../case-studies.md#100-merged-changes-as-they-came)，不加挑选地判定 · [更新日志](../../CHANGELOG.md)
+最新版本 **0.7.5**：schemata 先运行 Rust 改动所在模块的测试，只对它们漏掉的变异体运行全部测试（有自身测试的文件的一行改动：33.6 秒 → 3.0 秒）；PIT 只在 `javap` 显示静态初始化时才运行第二次；[公开项目合并的 100 个改动](../case-studies.md#100-merged-changes-as-they-came)，不加挑选地判定，并用 0.7.4 再判定一次 · [更新日志](../../CHANGELOG.md)
 
 </div>
 
@@ -85,7 +85,7 @@ flot gate --base origin/develop         # 相对另一个分支或提交
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # HEAD 离开 base 的位置
-      - uses: tobilife/flot/gate@v0.7.4
+      - uses: tobilife/flot/gate@v0.7.5
         with:
           policy: .github/flot-gate.toml   # 可选
 ```

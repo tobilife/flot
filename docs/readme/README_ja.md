@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-最新リリース **0.7.4**：`cfg` が外す、または `if cfg!` が実行しないコードのミュータントを見逃しではなく証明できないものと判定し、PIT が static initializer とみなして変異しなかった Java のコード（commons-cli の `Converter` など）をもう一度走らせて判定します。[公開プロジェクトのマージ済み変更 100 件](../case-studies.md#100-merged-changes-as-they-came)を選ばずに判定しました · [変更履歴](../../CHANGELOG.md)
+最新リリース **0.7.5**：スキーマタは Rust の変更があるモジュールのテストを先に走らせ、それが見逃したミュータントにだけテスト全体を走らせます（自分のテストを持つファイルの一行の変更：33.6 秒 → 3.0 秒）。PIT の二度目の実行は `javap` が静的初期化を示す場合に限ります。[公開プロジェクトのマージ済み変更 100 件](../case-studies.md#100-merged-changes-as-they-came)を選ばずに判定し、0.7.4 でもう一度判定しました · [変更履歴](../../CHANGELOG.md)
 
 </div>
 
@@ -88,7 +88,7 @@ pull request では、action がゲートを実行し、ポリシーを base ブ
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # HEAD が base から分かれた地点
-      - uses: tobilife/flot/gate@v0.7.4
+      - uses: tobilife/flot/gate@v0.7.5
         with:
           policy: .github/flot-gate.toml   # 省略可
 ```

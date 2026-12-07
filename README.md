@@ -16,7 +16,7 @@
 
 <code>cargo install flot-cli</code>
 
-Latest release **0.7.4**: a mutant in code a `cfg` leaves out, or `if cfg!` never runs, is unproven rather than missed, and PIT runs again on a Java file whose changed code it took for a static initializer's, as commons-cli's `Converter`s; [100 merged changes of public projects](docs/case-studies.md#100-merged-changes-as-they-came), judged as they came · [changelog](CHANGELOG.md)
+Latest release **0.7.5**: on the schemata, the tests of the modules a Rust change is in run first, and the whole of the tests only for the mutants they miss (a one-line change to a file with its own tests: 3.0 s instead of 33.6 s); PIT runs a second time only where `javap` shows static initialization; [100 merged changes of public projects](docs/case-studies.md#100-merged-changes-as-they-came), judged as they came, and again with 0.7.4 · [changelog](CHANGELOG.md)
 
 </div>
 
@@ -88,7 +88,7 @@ has it, and comments on each line no test caught a mutant of:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0       # where HEAD left the base
-      - uses: tobilife/flot/gate@v0.7.4
+      - uses: tobilife/flot/gate@v0.7.5
         with:
           policy: .github/flot-gate.toml   # optional
 ```
